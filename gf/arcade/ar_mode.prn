@@ -1,0 +1,127 @@
+;; gf/arcade/ar_mode.prn -- ARCADE: the level, the run, the title's picture, and the engine's hooks (contract: gf/engine/sp_mods.prn).
+;;
+;; ARCADE is a build of its own (gf/arcade.modules -> arcade.wasm), one game for one page, so it fills the hooks itself instead of going
+;; through the router. The page draws the HUD: this file only says what there is to show.
+;;
+;; First slice (2026-12-25): moving. Walk, jump, slide, run, over, up. Nobody shoots at you yet and you have nothing to shoot with; the next
+;; ones are cover and The Men.
+
+(defn ar-start! [(demo : I32)] : Unit
+  (do
+    (ac-build!)
+    (clear-world!)
+    (gi! (g-mode) 5)
+    (gi! (g-me) 0) (gi! (g-view-slot) 0)
+    (gi! (g-tick) 0)
+    (gi! (g-kill-limit) 1000000)
+    (gi! (g-match-total) 1000000000) (gi! (g-match-left) 1000000000)
+    (gi! (g-winner) -1) (gi! (g-end-reason) 0)
+    (gi! (g-countdown) 0)
+    (gi! (g-death-cam) 0) (gi! (g-streak) 0) (gi! (g-feed-head) 0)
+    (zero-words! (feed-base) 32)
+    (respawn-at! 0 0.0 0.0 0.0)
+    (set-p-spawn-prot! 0 0)
+    (set-p-yaw! 0 0.0)
+    (name-local! 0)
+    (set-p-weapon! 0 (w-knife)) (gi! (want-weapon) (w-knife))
+    (dotimes [p 11] (ab-clear! p))
+    (dotimes [p 10] (do (abi! p (ab-rest) 1000) (apf! p 30 0.0)))
+    (gf! (g-cam-yaw) 0.0) (gf! (g-cam-pitch) 0.0)
+    (gi! (g-ar-on) 1)
+    (gi! (g-ar-demo) demo)
+    (arv-reset!)
+    (gi! (g-phase) 1) (gi! (g-ui-t) 0) (gi! (g-paused) 0) (gi! (g-q-state) 0) (gi! (g-want-queue) 0)))
+
+;; ---- the title's picture: he runs the square by himself, as a machine in an arcade does while nobody plays it ----------------------------------------
+(defn g-ard-still [] : I32 835)       ; ticks he has got nowhere
+(defn g-ard-t [] : I32 836)           ; ticks since he set off
+(defn g-ard-cx [] : I32 837) (defn g-ard-cy [] : I32 838) (defn g-ard-cz [] : I32 839)     ; F32: the camera that goes along
+(defn ard-cmd! [] : Unit
+  (let [t (gi (g-ard-t))
+        (z : F32) (p-z 0)
+        near (abi 0 (ab-near))
+        gap (and (!= (p-on-ground 0) 0) (< (arw-floor (p-x 0) (- z 3.4) (+ (p-y 0) 0.5)) (- (p-y 0) 3.0)))]
+    (gi! (g-ard-t) (+ t 1))
+    (gf! (g-cam-yaw) 0.0)
+    (gf! (g-arv-hyaw) (norm-yaw (* (p-x 0) 3.0)))                                   ; keeps to the middle
+    (gf! (g-cmd-fwd) 1.0) (gf! (g-cmd-str) 0.0)
+    (gi! (g-cmd-crouch) (b2i (and (> z -76.0) (< z -65.0))))
+    (abi! 0 (ab-key-run) 1)
+    ;; the jump key when there is something to take hold of, and off the edge of a roof; held till he is nearly down
+(gi! (g-cmd-jump) (b2i (or (and (and (> near 0) (or (> z -62.0) (< z -77.0))) (= (mod t 2) 0))
+                               (or gap (and (= (p-on-ground 0) 0) (or (> (p-vy 0) 0.0) (> (- (p-y 0) (arw-floor (p-x 0) z (p-y 0))) 4.0)))))))
+    (abf! 0 (ab-spent) 0.0)
+    (gi! (g-ard-still) (if (and (= (abi 0 (ab-st)) 0) (< (fabs (p-vz 0)) 0.1)) (+ (gi (g-ard-still)) 1) 0))
+    (when (or (> t 2400) (or (< z -238.0) (> (gi (g-ard-still)) 90)))
+      (gi! (g-ard-t) 0) (gi! (g-ard-still) 0)
+      (respawn-at! 0 0.0 0.0 -2.0) (set-p-spawn-prot! 0 0) (set-p-yaw! 0 0.0)
+      (ar-let-go! 0) (abf! 0 (ab-spent) 0.0) (abi! 0 (ab-rest) 1000)
+      (gf! (g-ard-cx) 0.0) (gf! (g-ard-cy) 0.0) (gf! (g-ard-cz) 0.0))))
+(defn ard-camera! [(alpha : F32)] : Unit
+  (let [(hx : F32) (lerp-pos 0 0 alpha) (hy : F32) (+ (lerp-pos 0 1 alpha) 3.6) (hz : F32) (lerp-pos 0 2 alpha)
+        first (= (gf (g-ard-cy)) 0.0)
+        (tx : F32) 25.0 (tz : F32) (- hz 17.0)
+        (ty : F32) (fmax2 (+ hy 4.0) (+ (arw-under tx (gf (g-ard-cz)) 90.0 9.0) 5.0))]        ; over whatever stands where it goes
+    (gf! (g-ard-cx) (if first tx (+ (gf (g-ard-cx)) (* 0.03 (- tx (gf (g-ard-cx)))))))
+    (gf! (g-ard-cy) (if first ty (+ (gf (g-ard-cy)) (* 0.03 (- ty (gf (g-ard-cy)))))))
+    (gf! (g-ard-cz) (if first tz (+ (gf (g-ard-cz)) (* 0.05 (- tz (gf (g-ard-cz)))))))
+    (let [(cx : F32) (gf (g-ard-cx)) (cy : F32) (gf (g-ard-cy)) (cz : F32) (gf (g-ard-cz))
+          (dx : F32) (- hx cx) (dy : F32) (- hy cy) (dz : F32) (- hz cz)]
+      (gf! (g-fov) 62.0)
+      ;; he runs to the right of the middle, clear of the words
+      (set-camera! cx cy cz (norm-yaw (+ (yaw-to dx dz) 0.0)) (* (atan2f dy (len2 dx dz)) (rad2deg)) 62.0))))
+
+;; the hands and the eyes: yours, or the title's
+(defn mod-cmd! [] : Unit (when (arv-live?) (if (!= (gi (g-ar-demo)) 0) (ard-cmd!) (arv-cmd!))))
+(defn mod-camera! [(alpha : F32)] : Bool (if (and (arv-live?) (!= (gi (g-ar-demo)) 0)) (do (ard-camera! alpha) true) (arv-camera! alpha)))
+
+;; ---- the hooks -------------------------------------------------------------------------------------------------------------------------------------
+(defn mod-init! [] : Unit (do (ac-build!) (gi! (g-ar-on) 0)))
+(defn mod-active? [] : Bool (arv-live?))
+(defn mod-begin! [] : Bool (do (ar-start! 0) true))
+(defn mod-move! [] : Unit (when (arv-live?) (ar-move-all!)))
+(defn mod-tick! [] : Unit (when (arv-live?) (ar-tick-all!)))
+(defn mod-bot-think! [(p : I32)] : Bool false)
+(defn mod-respawn? [(p : I32)] : Bool true)
+(defn mod-weapon-ok? [(p : I32) (w : I32)] : Bool (= w (w-knife)))
+(defn mod-bounds [] : F32 (+ (ac-edge) 10.0))
+(defn mod-hitscan! [(p : I32) (ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32)] : Unit unit)
+(defn mod-box-color [(i : I32)] : I32 (ac-color i))
+(defn mod-box-kind [(i : I32)] : I32 (ac-kind i))
+(defn mod-floor-kind [] : I32 6)
+(defn mod-floor-color [] : I32 (rgb 196 190 180))
+(defn mod-sky-top [] : I32 (rgb 74 126 190))
+(defn mod-sky-mid [] : I32 (rgb 158 192 220))
+(defn mod-sky-horizon [] : I32 (rgb 240 224 198))
+(defn mod-draw-world! [] : Unit
+  ;; where you clicked to go
+  (when (and (= (gi (g-arv-dest)) 1) (arv-tp?))
+    (draw-aabb! (gf (g-arv-dx)) 0.1 (gf (g-arv-dz)) 3.0 0.2 3.0 (rgb 246 196 58) 1)))
+(defn mod-draw-player! [(p : I32) (alpha : F32)] : Bool
+  ;; the camera pushed right up to him by a wall: you see past him, not through him
+  (if (and (= p 0) (and (= (gi (g-ar-demo)) 0) (< (gf (g-arv-free)) 2.4))) true (do (ap-draw! p alpha) true)))
+(defn mod-viewmodel! [(p : I32)] : Bool true)
+(defn mod-unarmed? [(p : I32)] : Bool true)
+(defn mod-weapon-strip? [] : Bool false)
+(defn mod-hud! [(me : I32)] : Unit unit)
+(defn mod-own-hud? [] : Bool true)
+(defn mod-title! [] : Bool true)
+(defn mod-end! [(alpha : F32)] : Bool true)
+(defn mod-atmo-tick! [] : Unit unit)
+(defn mod-atmo-fog! [] : Unit (do (gf! (g-fog-near) 150.0) (gf! (g-fog-far) 900.0) (gf! (g-fog-inv) (/ 1.0 750.0))))
+(defn mod-atmo! [] : Unit unit)
+
+;; ---- what the page asks ------------------------------------------------------------------------------------------------------------------------------
+(defn sp-play [] : Unit (ar-start! 0))
+(defn sp-attract [] : Unit (do (ar-start! 1) (gi! (g-ard-t) 0) (gf! (g-ard-cy) 0.0)))
+(defn sp-pause [(on : I32)] : Unit (gi! (g-paused) (if (= on 0) 0 1)))
+(defn sp-breath [] : I32 (- 1000 (i32 (* 1000.0 (abf 0 (ab-spent))))))      ; 1000 = all of it
+(defn sp-running [] : I32 (abi 0 (ab-run)))
+(defn sp-near [] : I32 (abi 0 (ab-near)))                                    ; what the jump key would do: 0 jump, 1 over, 2 up
+(defn sp-moving [] : I32 (abi 0 (ab-st)))
+(defn sp-sliding [] : I32 (b2i (and (!= (p-crouching 0) 0) (and (!= (p-on-ground 0) 0) (> (len2 (p-vx 0) (p-vz 0)) 0.72)))))
+;; tests: the city without the square; what is worked out for a body; a question to the world
+(defn sp-t-plain [(on : I32)] : Unit (gi! (g-ar-plain) on))
+(defn sp-t-row [(p : I32)] : I32 (+ (ab-base) (* p 128)))
+(defn sp-t-free [(x : F32) (y : F32) (z : F32) (h : F32)] : I32 (b2i (arw-free? x y z h)))
+(defn sp-t-boxes [] : I32 (map-count))

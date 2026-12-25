@@ -1,0 +1,102 @@
+;; gf/arcade/ar_move.prn -- how a body moves: one machine for everything ARCADE's people do.
+;;
+;; Every tick, for everybody:
+;;   before the engine's step (mod-move!)  he is on foot -> the engine moves him, as ever; running gives him a push first, and the jump key
+;;                                         may begin a move of ours
+;;                                         he is in a move of ours -> the engine is told nothing (no keys, no speed)
+;;   after it (mod-tick!)                  a move of ours says where he is now
+;; So "on foot" is SURVIVAL's movement to the last bit (gf/tests/arcade_test.mjs plays the same keys into both), and the next move -- cover,
+;; swimming, a car -- is a state, a step and a look in the world, not a change to any of this.
+
+(defn ar-way-x [(p : I32)] : F32 (+ (* (fwd-x (p-yaw p)) (p-in-fwd p)) (* (right-x (p-yaw p)) (p-in-strafe p))))
+(defn ar-way-z [(p : I32)] : F32 (+ (* (fwd-z (p-yaw p)) (p-in-fwd p)) (* (right-z (p-yaw p)) (p-in-strafe p))))
+
+(defn ar-let-go! [(p : I32)] : Unit
+  (do (abi! p (ab-st) (st-foot)) (abi! p (ab-k) 0) (abi! p (ab-rest) 0) (abi! p (ab-run) 0)))
+
+;; somebody put him somewhere else (a respawn, a teleport): whatever he was doing, he is not doing it there
+(defn ar-moved-off? [(p : I32)] : Bool
+  (> (len3 (- (p-x p) (abf p (ab-lx))) (- (p-y p) (abf p (ab-ly))) (- (p-z p) (abf p (ab-lz)))) 3.0))
+
+;; the jump key and a way to go
+(defn ar-try-climb! [(p : I32)] : Unit
+  (let [(x : F32) (ar-way-x p)
+        (z : F32) (ar-way-z p)
+        (l : F32) (len2 x z)
+        jump (!= (p-in-jump p) 0)
+        now (and jump (= (abi p (ab-jump-was)) 0))
+        up (or (!= (p-on-ground p) 0) (< (abi p (ab-air)) 6))              ; a moment off the edge still counts as standing
+        (c : F32) (mu (climb-catch-mu))]
+    (when (and jump (and (> l 0.3) (and (<= (p-dash-timer p) 0) (> (abi p (ab-rest)) (ticks-of (climb-again-ms))))))
+      (when (if up now (and (< (p-vy p) c) (> (p-vy p) (* -3.0 c))))
+        (let [kind (arcl-look! p (/ x l) (/ z l) (b2i up))]
+          (when (> kind 0) (arcl-begin! p kind)))))))
+
+;; what the jump key would do here: for the button's face, and for bots that want to know
+(defn ar-prompt! [(p : I32)] : Unit
+  (do
+    (abi! p (ab-look) (- (abi p (ab-look)) 1))
+    (when (<= (abi p (ab-look)) 0)
+      (abi! p (ab-look) (ar-look-every))
+      (let [(x : F32) (ar-way-x p)
+            (z : F32) (ar-way-z p)
+            (l : F32) (len2 x z)
+            moving (> l 0.3)
+            ground (b2i (!= (p-on-ground p) 0))]
+        (abi! p (ab-near) (if (!= (abi p (ab-st)) (st-foot)) 0
+                              (if moving (arcl-look! p (/ x l) (/ z l) ground)
+                                         (arcl-look! p (fwd-x (p-yaw p)) (fwd-z (p-yaw p)) ground))))))))
+
+(defn ar-hands-full! [(p : I32)] : Unit
+  (do (set-p-in-fwd! p 0.0) (set-p-in-strafe! p 0.0)
+      (set-p-in-jump! p 0) (set-p-in-shoot! p 0) (set-p-in-reload! p 0) (set-p-in-ability! p 0)
+      (set-p-crouching! p 0)
+      (set-p-vx! p 0.0) (set-p-vy! p 0.0) (set-p-vz! p 0.0)))
+
+;; A head is not a shoulder. The engine takes anything a body runs into for a wall and puts him beside it, so somebody who jumps under a landing
+;; is shoved sideways, into the house if there is one. It never came up: SURVIVAL's streets have nothing overhead. Here the step is only let
+;; carry him up as far as there is room; then he comes down again. Under the sky this does nothing at all.
+(defn ar-head! [(p : I32)] : Unit
+  (let [up (and (!= (p-in-jump p) 0) (!= (p-on-ground p) 0))
+        (g : F32) (* 2.0 (if (!= (p-in-jump p) 0) (c-gravity-float) (c-gravity-drop)))
+        (rise : F32) (+ (- (p-vy p) g) (if up (+ (c-jump-force) 0.1) 0.0))]
+    (when (> rise 0.0)
+      (let [(h : F32) (arw-tall p)
+            out (arw-outside! (p-x p) (p-y p) (p-z p) h)
+            (room : F32) (- (- (arw-ceiling (gf (g-aro-x)) (gf (g-aro-z)) (- (+ (p-y p) h) 0.1)) (+ (p-y p) h)) 0.02)]
+        (when (> rise room) (set-p-vy! p (- (p-vy p) (- rise (fmax2 0.0 room)))))))))
+
+;; ... and he does not stand up where there is no room to: under a bar, under a landing, he stays down till he is out
+(defn ar-stay-low! [(p : I32)] : Unit
+  (do
+    (when (and (= (p-crouching p) 0) (!= (abi p (ab-low)) 0))
+      (let [out (arw-outside! (p-x p) (p-y p) (p-z p) (/ (c-player-height) 2.0))]
+        (when (< (- (arw-ceiling (gf (g-aro-x)) (gf (g-aro-z)) (+ (p-y p) 0.5)) (p-y p)) (c-player-height)) (set-p-crouching! p 1))))
+    (abi! p (ab-low) (p-crouching p))))
+
+;; before the step
+(defn ar-before! [(p : I32)] : Unit
+  (let [jump (p-in-jump p)]
+    (when (and (!= (abi p (ab-st)) (st-foot)) (ar-moved-off? p)) (ar-let-go! p))
+    (abf! p (ab-land) (if (and (!= (p-on-ground p) 0) (> (abi p (ab-air)) 10)) (clamp-f (* (f32 (abi p (ab-air))) 0.03) 0.3 1.0) (* (abf p (ab-land)) 0.88)))
+    (abi! p (ab-air) (if (!= (p-on-ground p) 0) 0 (min-i 1000 (+ (abi p (ab-air)) 1))))
+    (abi! p (ab-rest) (min-i 1000 (+ (abi p (ab-rest)) 1)))
+    (if (= (abi p (ab-st)) (st-foot)) (ar-stay-low! p) (abi! p (ab-low) 0))
+    (when (= (abi p (ab-st)) (st-foot))
+      (do (ar-prompt! p)
+          (ar-try-climb! p)))
+    (if (= (abi p (ab-st)) (st-foot))
+        (do (ar-run! p) (ar-head! p))
+        (do (ar-run-breath! p) (ar-hands-full! p)))
+    (abi! p (ab-jump-was) jump)))
+
+;; after it
+(defn ar-after! [(p : I32)] : Unit
+  (when (!= (abi p (ab-st)) (st-foot)) (arcl-step! p)))
+
+(defn ar-move-all! [] : Unit
+  (dotimes [p (max-players)]
+    (when (!= (p-active p) 0) (if (alive? p) (ar-before! p) (ar-let-go! p)))))
+(defn ar-tick-all! [] : Unit
+  (dotimes [p (max-players)]
+    (when (and (!= (p-active p) 0) (alive? p)) (ar-after! p))))

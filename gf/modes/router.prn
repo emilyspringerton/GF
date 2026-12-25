@@ -76,3 +76,5 @@
 (defn mod-atmo-tick! [] : Unit unit)
 (defn mod-atmo-fog! [] : Unit unit)
 (defn mod-atmo! [] : Unit unit)
+(defn mod-box-kind [(i : I32)] : I32 1)
+(defn mod-floor-kind [] : I32 0)

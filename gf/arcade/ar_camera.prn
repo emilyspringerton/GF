@@ -1,0 +1,279 @@
+;; gf/arcade/ar_camera.prn -- where you see it from, and what your hands do.
+;;
+;; The scheme and every number of its feel come from SURVIVAL's camera (PARENA stdlib/shankpit_survival/sv_camera.prn, over the shared camera
+;; rules in shared/): the wheel's zoom and its easing, first person at the near end of it, the top-down view that swings in behind the hero,
+;; WASD against the camera, a click to walk somewhere, the drag that looks round, both buttons to run. What was about Hamr World's servers,
+;; mobs, spells and menus stayed there.
+;;
+;; ARCADE's own:
+;;   three views      third person (the start), top-down, first person. V, or the page's button, goes round them (sp_view_next).
+;;   thumb            a thumb on the picture turns the view and the hero together (sp_cam_steer with sp_cam_hold: the page says which)
+;;   walls            the camera never goes into a house: the arm shortens to what is free and comes out again gently
+;;   the hero's eyes  his body is drawn as tall as it is (6.4 units), so the view hangs higher behind him than SURVIVAL's does
+
+(defn g-arv-arm [] : I32 810)         ; the arm shown, milli
+(defn g-arv-target [] : I32 811)      ; the arm the wheel asked for, milli
+(defn g-arv-fp [] : I32 812)          ; 1 = first person
+(defn g-arv-dest [] : I32 813)        ; 1 = walking to where you clicked
+(defn g-arv-dx [] : I32 814)          ; F32
+(defn g-arv-dz [] : I32 815)          ; F32
+(defn g-arv-stuck [] : I32 816)       ; ms
+(defn g-arv-hyaw [] : I32 817)        ; F32: the way the hero faces in third person
+(defn g-arv-px [] : I32 818)          ; F32: where he was last tick (stuck?)
+(defn g-arv-pz [] : I32 819)          ; F32
+(defn g-arv-view [] : I32 820)        ; 0 top-down, 1 the regular scheme (third person, and first at the near end), 2 top-down, being set up
+(defn g-arv-hold [] : I32 821)        ; 1 = a drag has the camera
+(defn g-arv-follow [] : I32 822)      ; top-down: 0 the camera swings in behind while he moves, 1 always, 2 never
+(defn g-arv-moved [] : I32 823)
+(defn g-arv-run [] : I32 824)         ; 1 = both mouse buttons: forward, the way the camera looks
+(defn g-arv-turned [] : I32 825)
+(defn g-arv-steer [] : I32 826)       ; 1 = the drag turns the hero too
+(defn g-arv-plast [] : I32 827)       ; F32: the pitch the camera was last given
+(defn g-arv-free [] : I32 828)        ; F32: how much of the arm the walls leave, easing out
+(defn g-arv-alpha [] : I32 829)       ; F32: this frame's place between two ticks
+(defn g-arv-stick [] : I32 830)       ; ms the stick has been pushed right up
+(defn g-arv-runkey [] : I32 831)      ; 1 = the page's run button is down
+(defn g-arv-fov [] : I32 832)         ; F32
+(defn g-arv-eye [] : I32 833)         ; F32: how high over his feet the camera hangs, easing
+
+(defn arv-max-arm [] : I32 90000)
+(defn arv-third-arm [] : I32 15000)   ; where third person starts
+(defn arv-third-pitch [] : F32 -14.0)
+(defn arv-top-arm [] : I32 26000)
+(defn arv-top-pitch [] : F32 -55.0)
+(defn arv-turn [] : F32 2.6)          ; degrees a tick at full Q / E (top-down)
+(defn arv-lag [] : F32 0.12)          ; top-down: the share of its lag behind the hero the camera makes up each tick
+(defn arv-pitch-min [] : F32 -85.0)
+(defn arv-pitch-max [] : F32 40.0)
+(defn arv-scale [] : I32 5)           ; the click rules count in REDGARDEN's units, five to one of these
+(defn arv-focus [] : F32 4.7)         ; over his feet: his shoulders
+(defn kc-v [] : I32 86)
+(defn arv-pb-stick [] : I32 10)       ; the left stick, pressed in
+
+(defn arv-live? [] : Bool (and (!= (gi (g-ar-on)) 0) (= (gi (g-mode)) 5)))
+(defn arv-tp? [] : Bool (and (arv-live?) (= (gi (g-arv-fp)) 0)))
+(defn arv-top? [] : Bool (!= (gi (g-arv-view)) 1))
+(defn arv-held? [] : Bool (or (right-down?) (!= (gi (g-arv-hold)) 0)))
+(defn arv-dyaw [(a : F32) (b : F32)] : F32
+  (let [(d : F32) (norm-yaw (- b a))] (if (> d 180.0) (- d 360.0) d)))
+;; the engine levelled the camera (a respawn): a pitch of exactly 0, not a drag
+(defn arv-levelled? [] : Bool
+  (and (= (gf (g-cam-pitch)) 0.0) (or (> (gf (g-arv-plast)) 8.0) (< (gf (g-arv-plast)) -8.0))))
+
+;; ---- the views -------------------------------------------------------------------------------------------------------------------------------
+(defn arv-third! [] : Unit
+  (do (gi! (g-arv-view) 1) (gi! (g-arv-target) (arv-third-arm)) (gi! (g-arv-dest) 0)
+      (gf! (g-cam-pitch) (arv-third-pitch))))
+(defn arv-topdown! [] : Unit
+  (do (gi! (g-arv-view) 2) (gi! (g-arv-target) (arv-top-arm)) (gi! (g-arv-fp) 0) (gi! (g-arv-dest) 0)))
+(defn arv-first! [] : Unit
+  (do (gi! (g-arv-view) 1) (gi! (g-arv-target) 0) (gi! (g-arv-dest) 0) (gf! (g-cam-pitch) 0.0) (gf! (g-arv-plast) 0.0)))
+;; 0 third person, 1 top-down, 2 first person
+(defn arv-now [] : I32 (cond (arv-top?) 1 (= (gi (g-arv-target)) 0) 2 :else 0))
+(defn arv-set! [(v : I32)] : Unit (case v 1 (arv-topdown!) 2 (arv-first!) (arv-third!)))
+(defn sp-view-next [] : I32 (do (arv-set! (mod (+ (arv-now) 1) 3)) (snd-ui! 15) (arv-now)))
+(defn sp-view-get [] : I32 (arv-now))
+(defn sp-view-set [(v : I32)] : Unit (arv-set! (clamp-i v 0 2)))
+
+(defn arv-reset! [] : Unit
+  (let [v (if (= (gi (g-arv-fov)) 0) 0 (arv-now))]                                  ; a new run keeps the view you chose
+    (gi! (g-arv-stuck) 0) (gf! (g-arv-hyaw) 0.0) (gf! (g-arv-free) 1000.0) (gi! (g-arv-stick) 0)
+    (gf! (g-arv-fov) 75.0) (gf! (g-arv-eye) (arv-focus))
+    (gi! (g-arv-fp) (if (= v 2) 1 0))
+    (arv-set! v)
+    (gi! (g-arv-arm) (gi (g-arv-target)))))
+
+;; ---- what the page says ------------------------------------------------------------------------------------------------------------------------
+(defn sp-cam-hold [(on : I32)] : Unit (gi! (g-arv-hold) (if (= on 0) 0 1)))
+(defn sp-cam-steer [(on : I32)] : Unit (gi! (g-arv-steer) (if (= on 0) 0 1)))
+(defn sp-cam-run [(on : I32)] : Unit (gi! (g-arv-run) (if (= on 0) 0 1)))
+(defn sp-cam-follow [(m : I32)] : Unit (gi! (g-arv-follow) (clamp-i m 0 2)))
+(defn sp-cam-follow-get [] : I32 (gi (g-arv-follow)))
+(defn sp-run [(on : I32)] : Unit (gi! (g-arv-runkey) (if (= on 0) 0 1)))
+
+(defn mod-wheel! [(dir : I32)] : Bool
+  (if (arv-live?)
+      (do (gi! (g-arv-target) (zoom-cam-wheel-target-milli (gi (g-arv-target)) dir 1500 0 (arv-max-arm))) true)
+      false))
+
+;; ---- the camera --------------------------------------------------------------------------------------------------------------------------------
+(defn mod-third-person? [] : Bool (or (!= (gi (g-ar-demo)) 0) (and (arv-tp?) (alive? 0))))
+
+;; how much of `arm`, back from (x, y, z) against the way it looks, is free of walls. Not one line but five, a hand apart: a corner that only
+;; brushes the picture's edge counts
+(defn arv-room [(x : F32) (y : F32) (z : F32) (fx : F32) (fy : F32) (fz : F32) (arm : F32)] : F32
+  (let [(best : F32) arm
+        (h : F32) (fmax2 0.001 (len2 fx fz))
+        (rx : F32) (/ (- 0.0 fz) h)
+        (rz : F32) (/ fx h)]
+    (dotimes [k 5]
+      (let [(s : F32) (case k 1 0.9 2 -0.9 0.0)
+            (u : F32) (case k 3 0.7 4 -0.7 0.0)
+            (t : F32) (ray-world (+ x (* rx s)) (+ y u) (+ z (* rz s)) (- 0.0 fx) (- 0.0 fy) (- 0.0 fz) (+ arm 0.7))]
+        (when (< (- t 0.7) best) (set! best (- t 0.7)))))
+    (fmax2 0.0 best)))
+
+(defn arv-in-wall? [(x : F32) (y : F32) (z : F32)] : Bool
+  (let [hit false]
+    (loop [i 1]
+      (when (and (< i (map-count)) (not hit))
+        (when (and (and (> x (- (arw-x0 i) 0.25)) (< x (+ (arw-x1 i) 0.25))) (and (and (> z (- (arw-z0 i) 0.25)) (< z (+ (arw-z1 i) 0.25))) (and (> y (- (arw-y0 i) 0.25)) (< y (+ (arw-y1 i) 0.25)))))
+          (set! hit true))
+        (recur (+ i 1))))
+    hit))
+(defn arv-stand! [(alpha : F32)] : I32
+  (if (= (abi 0 (ab-st)) (st-foot))
+      (arw-outside! (lerp-pos 0 0 alpha) (lerp-pos 0 1 alpha) (lerp-pos 0 2 alpha) (arw-tall 0))
+      (do (gf! (g-aro-x) (lerp-pos 0 0 alpha)) (gf! (g-aro-z) (lerp-pos 0 2 alpha)) 0)))
+;; through his own eyes, where the engine always had them
+(defn arv-eyes! [(alpha : F32)] : Bool
+  (do (arv-stand! alpha)
+      (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (if (!= (p-crouching 0) 0) 1.6 (c-eye-height)) (gf (g-arv-eye))))))
+      (gf! (g-arv-fov) (+ (gf (g-arv-fov)) (* 0.10 (- (if (!= (abi 0 (ab-run)) 0) (f32 (run-view-fov)) 75.0) (gf (g-arv-fov))))))
+      (gf! (g-fov) (gf (g-arv-fov)))
+      (set-camera! (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
+      true))
+(defn arv-behind! [(alpha : F32)] : Bool
+  (let [out (arv-stand! alpha)
+        (hx : F32) (gf (g-aro-x))
+        (feet : F32) (lerp-pos 0 1 alpha)
+        (hz : F32) (gf (g-aro-z))
+        (pitch : F32) (clamp-f (gf (g-cam-pitch)) (arv-pitch-min) (arv-pitch-max))
+        (yaw : F32) (gf (g-cam-yaw))
+        (arm0 : F32) (/ (f32 (gi (g-arv-arm))) 1000.0)
+        (want-eye : F32) (if (!= (p-crouching 0) 0) 3.0 (arv-focus))
+        (hy : F32) (+ feet (gf (g-arv-eye)))
+        (r : F32) (* (- 0.0 yaw) 0.0174533)
+        (p : F32) (* pitch 0.0174533)
+        (fx : F32) (* (sinf r) (cosf p))
+        (fy : F32) (sinf p)
+        (fz : F32) (* (- 0.0 (cosf r)) (cosf p))
+        (free : F32) (arv-room hx hy hz fx fy fz arm0)
+        (want-fov : F32) (if (!= (abi 0 (ab-run)) 0) (f32 (run-view-fov)) 75.0)]
+    (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.18 (- want-eye (gf (g-arv-eye))))))
+    (gf! (g-arv-free) (if (< free (gf (g-arv-free))) free (fmin2 free (+ (gf (g-arv-free)) (fmax2 0.12 (* 0.10 (- free (gf (g-arv-free)))))))))
+    (gf! (g-arv-fov) (+ (gf (g-arv-fov)) (* 0.10 (- want-fov (gf (g-arv-fov))))))
+    (gf! (g-cam-pitch) pitch)
+    (gf! (g-arv-plast) pitch)
+    (gf! (g-fov) (gf (g-arv-fov)))
+    ;; and if a corner slipped between the five lines all the same, a little nearer still
+    (dotimes [k 24]
+      (let [(m : F32) (fmin2 arm0 (gf (g-arv-free)))]
+        (when (and (> m 0.3) (arv-in-wall? (- hx (* m fx)) (- hy (* m fy)) (- hz (* m fz)))) (gf! (g-arv-free) (fmax2 0.0 (- m 0.6))))))
+    (let [(arm : F32) (fmin2 arm0 (gf (g-arv-free)))]
+      (set-camera! (- hx (* arm fx)) (- hy (* arm fy)) (- hz (* arm fz)) yaw pitch (gf (g-arv-fov))))
+    true))
+
+(defn arv-camera! [(alpha : F32)] : Bool
+  (if (not (arv-live?))
+      false
+      (let [was (gi (g-arv-fp))]
+        (gf! (g-arv-alpha) alpha)
+        (gi! (g-arv-arm) (zoom-cam-ease-arm-milli (gi (g-arv-arm)) (gi (g-arv-target)) 16 (zoom-cam-tau-ms)))
+        (gi! (g-arv-fp) (zoom-cam-is-first-person (gi (g-arv-arm)) was))
+        ;; out of first person: he goes on facing where you looked, and you look down at him a little
+        (when (and (= was 1) (= (gi (g-arv-fp)) 0))
+          (do (gf! (g-arv-hyaw) (gf (g-cam-yaw)))
+              (when (> (gf (g-cam-pitch)) -10.0) (gf! (g-cam-pitch) (arv-third-pitch)))))
+        (when (and (= was 0) (= (gi (g-arv-fp)) 1)) (gi! (g-arv-dest) 0))
+        (cond (not (alive? 0)) false (= (gi (g-arv-fp)) 1) (arv-eyes! alpha) :else (arv-behind! alpha)))))
+
+;; ---- a click on the picture: walk there ----------------------------------------------------------------------------------------------------------
+(defn arv-click! [(px : I32) (py : I32)] : Unit
+  (when (and (arv-tp?) (alive? 0))
+    (let [(a : F32) (/ (- (f32 px) (half-w)) (gf (g-proj-scale)))
+          (b : F32) (/ (- (half-h) (f32 py)) (gf (g-proj-scale)))
+          (sy : F32) (gf (g-cam-sy)) (cy : F32) (gf (g-cam-cy))
+          (sp : F32) (gf (g-cam-sp)) (cp : F32) (gf (g-cam-cp))
+          (dx : F32) (+ (+ (* sy cp) (* a cy)) (* b (* (- 0.0 sy) sp)))
+          (dy : F32) (+ sp (* b cp))
+          (dz : F32) (+ (+ (* (- 0.0 cy) cp) (* a sy)) (* b (* cy sp)))
+          (ox : F32) (gf (g-cam-x)) (oy : F32) (gf (g-cam-y)) (oz : F32) (gf (g-cam-z))
+          (t : F32) (ray-world ox oy oz dx dy dz 100000.0)
+          hit (< t 99000.0)
+          (hl : F32) (fmax2 0.0001 (len2 dx dz))
+          (rx : F32) (if hit (+ ox (* dx t)) (+ ox (* 600.0 (/ dx hl))))
+          (rz : F32) (if hit (+ oz (* dz t)) (+ oz (* 600.0 (/ dz hl))))
+          (e : F32) (- (ac-edge) 3.0)]
+      (when (> hl 0.001)
+        (gf! (g-arv-dx) (clamp-f rx (- 0.0 e) e))
+        (gf! (g-arv-dz) (clamp-f rz (- 0.0 e) e))
+        (gi! (g-arv-dest) 1)
+        (gi! (g-arv-stuck) 0)
+        (gf! (g-arv-px) (p-x 0)) (gf! (g-arv-pz) (p-z 0))
+        (snd-ui! 15)))))
+(defn mod-click! [(px : I32) (py : I32)] : Unit (arv-click! px py))
+(defn mod-rclick! [(px : I32) (py : I32)] : Unit (arv-click! px py))
+
+;; ---- what the hands say, each tick (the end of gather-cmd!) -----------------------------------------------------------------------------------------
+;; top-down: Q and E turn him, A and D step sideways (sv_camera.prn svc-td-cmd!)
+(defn arv-top-cmd! [] : Unit
+  (when (and (arv-top?) (arv-tp?))
+    (when (= (gi (g-arv-view)) 2)
+      (do (gi! (g-arv-view) 0) (gf! (g-arv-hyaw) (gf (g-cam-yaw))) (gf! (g-cam-pitch) (arv-top-pitch))))
+    (let [(turn : F32) (- (bool-f (key-down? (kc-e))) (bool-f (key-down? (kc-q))))]
+      (gi! (g-arv-moved) (b2i (!= turn 0.0)))
+      (when (!= turn 0.0)
+        (do (gi! (g-arv-turned) 1)
+            (gf! (g-arv-hyaw) (norm-yaw (- (gf (g-arv-hyaw)) (* turn (arv-turn)))))
+            (gi! (g-arv-dest) 0))))))
+;; ... and the camera swings in behind him
+(defn arv-top-follow! [] : Unit
+  (when (and (= (gi (g-arv-view)) 0) (arv-tp?))
+    (do (when (or (arv-held?) (< (fabs (arv-dyaw (gf (g-cam-yaw)) (gf (g-arv-hyaw)))) 0.5)) (gi! (g-arv-turned) 0))
+        (when (arv-levelled?) (gf! (g-cam-pitch) (arv-top-pitch)))
+        (when (and (not (arv-held?))
+                   (case (gi (g-arv-follow)) 1 true 2 false
+                     (or (!= (gi (g-arv-turned)) 0) (or (!= (gi (g-arv-moved)) 0) (or (!= (gf (g-cmd-fwd)) 0.0) (!= (gf (g-cmd-str)) 0.0))))))
+          (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) (* (arv-lag) (arv-dyaw (gf (g-cam-yaw)) (gf (g-arv-hyaw)))))))))))
+;; both mouse buttons: forward, the way the camera looks
+(defn arv-run-cmd! [] : Unit
+  (when (and (!= (gi (g-arv-run)) 0) (arv-tp?))
+    (do (when (= (gf (g-cmd-fwd)) 0.0) (gf! (g-cmd-fwd) 1.0))
+        (gf! (g-arv-hyaw) (gf (g-cam-yaw)))
+        (gi! (g-arv-moved) 1))))
+(defn arv-steer-cmd! [] : Unit
+  (when (and (!= (gi (g-arv-steer)) 0) (arv-tp?)) (gf! (g-arv-hyaw) (gf (g-cam-yaw)))))
+;; the keys and the stick against the camera, and the way to where you clicked
+(defn arv-walk-cmd! [] : Unit
+  (when (arv-tp?)
+    (let [wasd (b2i (or (!= (gf (g-cmd-fwd)) 0.0) (!= (gf (g-cmd-str)) 0.0)))]
+      (when (and (= wasd 1) (not (arv-top?))) (gf! (g-arv-hyaw) (gf (g-cam-yaw))))
+      (when (= (gi (g-arv-dest)) 1)
+        (let [(dx : F32) (- (gf (g-arv-dx)) (p-x 0))
+              (dz : F32) (- (gf (g-arv-dz)) (p-z 0))
+              dxm (i32 (* dx 1000.0))
+              dzm (i32 (* dz 1000.0))
+              moved (i32 (* 1000.0 (len2 (- (p-x 0) (gf (g-arv-px))) (- (p-z 0) (gf (g-arv-pz))))))]
+          (gi! (g-arv-stuck) (click-move-stuck-update (gi (g-arv-stuck)) 16 moved))
+          (gf! (g-arv-px) (p-x 0)) (gf! (g-arv-pz) (p-z 0))
+          (if (or (= (click-move-should-cancel 1 0 wasd (gi (g-arv-stuck))) 1)
+                  (= (click-move-arrived dxm dzm (* (arv-scale) (click-move-arrive-radius-milli))) 1))
+              (gi! (g-arv-dest) 0)
+              (let [dist (click-move-isqrt (+ (* (/ dxm 4) (/ dxm 4)) (* (/ dzm 4) (/ dzm 4))))]
+                (gf! (g-arv-hyaw) (yaw-to dx dz))
+                (gf! (g-cmd-fwd) (/ (f32 (click-move-steer-scale-permille (/ (* dist 4) (arv-scale)))) 1000.0))
+                (gf! (g-cmd-str) 0.0))))))))
+
+;; running: Shift, the left stick pressed in, the page's button; or the stick pushed right up for a while (shared/cover_rules.prn run-thumb-ms)
+(defn arv-run-key! [] : Unit
+  (let [up (and (< (any-pad-axis 2) -0.88) (< (fabs (any-pad-axis 1)) 0.5))]
+    (gi! (g-arv-stick) (if up (min-i 5000 (+ (gi (g-arv-stick)) 16)) 0))
+    (abi! 0 (ab-key-run) (b2i (or (or (key-down? (kc-shift)) (any-pad-btn? (arv-pb-stick)))
+                                  (or (!= (gi (g-arv-runkey)) 0) (>= (gi (g-arv-stick)) (run-thumb-ms))))))))
+
+(defn arv-cmd! [] : Unit
+  (do
+    (when (key-hit? (kc-v)) (sp-view-next))
+    (arv-run-key!)
+    ;; Shift runs here, it does not kneel; and there is nothing to shoot with yet (movement first)
+    (gi! (g-cmd-crouch) (b2i (or (key-down? (kc-ctrl)) (or (key-down? (kc-c)) (any-pad-btn? (pb-b))))))
+    (gi! (g-cmd-fire) 0) (gi! (g-cmd-ability) 0) (gi! (g-cmd-reload) 0) (gi! (g-zoom) 0)
+    (arv-top-cmd!)
+    (arv-run-cmd!)
+    (arv-steer-cmd!)
+    (arv-walk-cmd!)
+    (arv-top-follow!)))
+
+(defn mod-cmd-yaw! [] : F32 (if (or (!= (gi (g-ar-demo)) 0) (arv-tp?)) (gf (g-arv-hyaw)) (gf (g-cam-yaw))))
+(defn mod-cmd-pitch! [] : F32 (if (arv-tp?) 0.0 (gf (g-cam-pitch))))

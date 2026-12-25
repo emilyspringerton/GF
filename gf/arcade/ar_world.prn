@@ -1,0 +1,111 @@
+;; gf/arcade/ar_world.prn -- the one way ARCADE asks the world anything.
+;;
+;; The native game grew a feeler for every new move (a ray here, seven there), because nobody knew yet what the moves would be. Here the
+;; world is boxes that stand square, so a question gets an exact answer, and there are four of them:
+;;   arw-face!   what does a level line from here meet, how far, and which way does it look?
+;;   arw-top     what is under this point, coming down from there?
+;;   arw-floor   the same for a whole body's width: what would it stand on?
+;;   arw-free?   is there room for a body here?
+;; Whatever is in the engine's box list is asked: put a crate, a ledge or (later) a parked car in it and every move knows about it.
+
+(defn g-arw-t [] : I32 840)           ; F32: how far (arw-face!)
+(defn g-arw-nx [] : I32 841)          ; F32: the face's normal
+(defn g-arw-nz [] : I32 842)
+(defn arw-skin [] : F32 0.03)         ; touching is not being inside
+
+(defn arw-x0 [(i : I32)] : F32 (- (bx i) (/ (bw i) 2.0)))
+(defn arw-x1 [(i : I32)] : F32 (+ (bx i) (/ (bw i) 2.0)))
+(defn arw-y0 [(i : I32)] : F32 (- (by i) (/ (bh i) 2.0)))
+(defn arw-y1 [(i : I32)] : F32 (+ (by i) (/ (bh i) 2.0)))
+(defn arw-z0 [(i : I32)] : F32 (- (bz i) (/ (bd i) 2.0)))
+(defn arw-z1 [(i : I32)] : F32 (+ (bz i) (/ (bd i) 2.0)))
+
+;; along one axis: when does a line from o along d enter lo..hi, and when does it leave
+(defn arw-in [(o : F32) (d : F32) (lo : F32) (hi : F32)] : F32
+  (if (< (fabs d) 0.000001)
+      (if (and (> o lo) (< o hi)) -1000000.0 1000000.0)
+      (fmin2 (/ (- lo o) d) (/ (- hi o) d))))
+(defn arw-out [(o : F32) (d : F32) (lo : F32) (hi : F32)] : F32
+  (if (< (fabs d) 0.000001)
+      (if (and (> o lo) (< o hi)) 1000000.0 -1000000.0)
+      (fmax2 (/ (- lo o) d) (/ (- hi o) d))))
+
+;; the box a level line from (x, y, z) along the unit (dx, dz) meets within far: its number, 0 none
+(defn arw-face! [(x : F32) (y : F32) (z : F32) (dx : F32) (dz : F32) (far : F32)] : I32
+  (let [best 0
+        (bt : F32) far]
+    (loop [i 1]
+      (when (< i (map-count))
+        (when (and (> y (arw-y0 i)) (< y (arw-y1 i)))
+          (let [(ex : F32) (arw-in x dx (arw-x0 i) (arw-x1 i))
+                (ez : F32) (arw-in z dz (arw-z0 i) (arw-z1 i))
+                (t : F32) (fmax2 ex ez)
+                (o : F32) (fmin2 (arw-out x dx (arw-x0 i) (arw-x1 i)) (arw-out z dz (arw-z0 i) (arw-z1 i)))]
+            (when (and (<= t o) (and (>= t 0.0) (< t bt)))
+              (set! best i) (set! bt t)
+              (if (> ex ez)
+                  (do (gf! (g-arw-nx) (if (> dx 0.0) -1.0 1.0)) (gf! (g-arw-nz) 0.0))
+                  (do (gf! (g-arw-nx) 0.0) (gf! (g-arw-nz) (if (> dz 0.0) -1.0 1.0)))))))
+        (recur (+ i 1))))
+    (gf! (g-arw-t) bt)
+    best))
+
+;; the highest thing under (x, z) that is not over `from`; the street is 0. pad: how much wider than the point
+(defn arw-under [(x : F32) (z : F32) (from : F32) (pad : F32)] : F32
+  (let [(best : F32) 0.0]
+    (loop [i 1]
+      (when (< i (map-count))
+        (when (and (and (> (+ x pad) (arw-x0 i)) (< (- x pad) (arw-x1 i))) (and (> (+ z pad) (arw-z0 i)) (< (- z pad) (arw-z1 i))))
+          (when (and (<= (arw-y1 i) from) (> (arw-y1 i) best)) (set! best (arw-y1 i))))
+        (recur (+ i 1))))
+    best))
+(defn arw-top [(x : F32) (z : F32) (from : F32)] : F32 (arw-under x z from 0.0))
+(defn arw-floor [(x : F32) (z : F32) (from : F32)] : F32 (arw-under x z from (- (c-player-width) (arw-skin))))
+
+;; the first box a body's width at (x, z) and from y0 up to y1 runs into: its number, 0 none
+(defn arw-hit [(x : F32) (y0 : F32) (z : F32) (y1 : F32)] : I32
+  (let [hit 0
+        (r : F32) (- (c-player-width) (arw-skin))
+        (a : F32) (+ y0 (arw-skin))
+        (b : F32) (- y1 (arw-skin))]
+    (loop [i 1]
+      (when (and (< i (map-count)) (= hit 0))
+        (when (and (and (> b (arw-y0 i)) (< a (arw-y1 i)))
+                   (and (and (> (+ x r) (arw-x0 i)) (< (- x r) (arw-x1 i))) (and (> (+ z r) (arw-z0 i)) (< (- z r) (arw-z1 i)))))
+          (set! hit i))
+        (recur (+ i 1))))
+    hit))
+(defn arw-free? [(x : F32) (y : F32) (z : F32) (h : F32)] : Bool (= (arw-hit x y z (+ y h)) 0))
+;; Where he stands really. The engine lets a body into a wall for one tick (it moves him, and pushes him out at the start of the next): at a
+;; run that is a whole body's half. Every question about what is in front, and every picture, is asked from outside again -- pushed out the way
+;; sp_phys.prn resolve-collision! will push him. The body itself is left alone: that is the engine's movement, and it stays.
+(defn g-aro-x [] : I32 846)           ; F32
+(defn g-aro-z [] : I32 847)           ; F32
+(defn arw-outside! [(x : F32) (y : F32) (z : F32) (h : F32)] : I32
+  (let [(ox : F32) x (oz : F32) z
+        (w : F32) (c-player-width)]
+    (dotimes [k 3]
+      (let [i (arw-hit ox (+ y 0.30) oz (+ y h))]
+        (when (> i 0)
+          (let [(dx : F32) (- ox (bx i))
+                (dz : F32) (- oz (bz i))]
+            (if (> (/ (fabs dx) (fmax2 0.1 (bw i))) (/ (fabs dz) (fmax2 0.1 (bd i))))
+                (set! ox (if (> dx 0.0) (+ (arw-x1 i) w) (- (arw-x0 i) w)))
+                (set! oz (if (> dz 0.0) (+ (arw-z1 i) w) (- (arw-z0 i) w))))))))
+    (gf! (g-aro-x) ox) (gf! (g-aro-z) oz)
+    0))
+
+;; the lowest thing over his head at (x, z), from `head` up: 1000000 = the sky
+(defn arw-ceiling [(x : F32) (z : F32) (head : F32)] : F32
+  (let [(best : F32) 1000000.0
+        (r : F32) (- (c-player-width) (arw-skin))]
+    (loop [i 1]
+      (when (< i (map-count))
+        (when (and (and (>= (arw-y0 i) head) (< (arw-y0 i) best))
+                   (and (and (> (+ x r) (arw-x0 i)) (< (- x r) (arw-x1 i))) (and (> (+ z r) (arw-z0 i)) (< (- z r) (arw-z1 i)))))
+          (set! best (arw-y0 i)))
+        (recur (+ i 1))))
+    best))
+
+;; how tall he is right now: down on one knee, half
+(defn arw-tall [(p : I32)] : F32 (if (!= (p-crouching p) 0) (/ (c-player-height) 2.0) (c-player-height)))

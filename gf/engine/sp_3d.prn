@@ -136,6 +136,70 @@
           (cond (< d e) (shade base 288)
                 (< band 0.07) (shade base 236)
                 :else base))
+      ;; ---- the city's (a mode asks for them with mod-box-kind / mod-floor-kind) ----
+      ;; 3: a house front: windows in rows, a plain edge, the odd one lit
+      (= kind 3)
+        (let [(w : F32) (gf (g-pw))
+              (h : F32) (gf (g-ph))
+              (d : F32) (fmin2 (fmin2 u (- w u)) (fmin2 v (- h v)))]
+          (if (< d 2.0)
+              (if (< d (+ 0.4 (* z 0.0016))) (shade base 282) base)
+              (let [(su : F32) (* (- u 2.0) 0.16)
+                    (sv : F32) (* (- v 2.0) 0.125)
+                    (iu : F32) (floor su)
+                    (iv : F32) (floor sv)
+                    (fu : F32) (- su iu)
+                    (fv : F32) (- sv iv)
+                    n (+ (* (i32 iu) 7) (* (i32 iv) 13))]
+                (cond (> z 420.0) (shade base 226)
+                      (and (and (> fu 0.24) (< fu 0.76)) (and (> fv 0.22) (< fv 0.74)))
+                        (if (= (mod n 11) 4) (mix base (rgb 255 226 158) 150) (shade base (if (> fv 0.62) 128 150)))
+                      :else base))))
+      ;; 4: ribbed steel (containers, shutters)
+      (= kind 4)
+        (let [(w : F32) (gf (g-pw))
+              (h : F32) (gf (g-ph))
+              (e : F32) (+ 0.35 (* z 0.0016))
+              (d : F32) (fmin2 (fmin2 u (- w u)) (fmin2 v (- h v)))]
+          (cond (< d e) (shade base 280)
+                (> z 120.0) base
+                (< (fract (* u 0.8)) 0.34) (shade base 214)
+                :else base))
+      ;; 5: painted concrete: the edge you can take hold of or go over is marked
+      (= kind 5)
+        (let [(w : F32) (gf (g-pw))
+              (h : F32) (gf (g-ph))
+              (d : F32) (- h v)]
+          (cond (< d (+ 0.42 (* z 0.0012))) (rgb 246 196 58)
+                (< (fmin2 u (- w u)) (+ 0.1 (* z 0.0010))) (shade base 274)
+                :else base))
+      ;; 7: a roof: a parapet's light edge, and felt laid in strips.  8: the top of painted concrete
+      (= kind 7)
+        (let [(d : F32) (fmin2 (fmin2 u (- (gf (g-pw)) u)) (fmin2 v (- (gf (g-ph)) v)))]
+          (cond (< d (+ 0.9 (* z 0.0016))) (shade base 276)
+                (and (< z 200.0) (< (fract (* u 0.125)) 0.03)) (shade base 232)
+                :else (shade base 246)))
+      (= kind 8)
+        (let [(d : F32) (fmin2 (fmin2 u (- (gf (g-pw)) u)) (fmin2 v (- (gf (g-ph)) v)))]
+          (if (< d (fmin2 (+ 0.36 (* z 0.0012)) (* 0.3 (fmin2 (gf (g-pw)) (gf (g-ph)))))) (rgb 246 196 58) base))
+      ;; 6: the city's ground: a road every 284 with a broken line down the middle, kerbs, paving between
+      (= kind 6)
+        (let [(ru : F32) (* (- (fract (* u 0.0035211)) 0.5) 284.0)
+              (rv : F32) (* (- (fract (* v 0.0035211)) 0.5) 284.0)
+              (au : F32) (fabs ru)
+              (av : F32) (fabs rv)
+              (e : F32) (+ 0.35 (* z 0.0035))]
+          (cond (or (< au 27.0) (< av 27.0))
+                  (cond (and (< au 27.0) (< av 27.0)) (shade base 138)
+                        (and (and (< au 27.0) (< au e)) (< (fract (* v 0.055)) 0.5)) (shade base 246)
+                        (and (and (< av 27.0) (< av e)) (< (fract (* u 0.055)) 0.5)) (shade base 246)
+                        (and (and (< au 24.0) (< av 40.0)) (< (fract (* u 0.16)) 0.5)) (if (> av 30.0) (shade base 240) (shade base 138))
+                        (and (and (< av 24.0) (< au 40.0)) (< (fract (* v 0.16)) 0.5)) (if (> au 30.0) (shade base 240) (shade base 138))
+                        :else (shade base 138))
+                (or (< au (+ 27.0 (+ e 0.6))) (< av (+ 27.0 (+ e 0.6)))) (shade base 270)
+                (> z 260.0) base
+                (or (< (fract (* u 0.0625)) (+ 0.012 (* z 0.0002))) (< (fract (* v 0.0625)) (+ 0.012 (* z 0.0002)))) (shade base 232)
+                :else base))
       :else base)))
 
 (defn fog-mix [(c : I32) (z : F32)] : I32
@@ -247,6 +311,10 @@
   (let [(d : F32) (+ (+ (* nx -0.42) (* ny 0.80)) (* nz 0.43))]
     (i32 (+ 150.0 (* 106.0 (clamp-f (+ 0.35 d) 0.0 1.0))))))
 
+;; the city's kinds look different from above: a house has a roof (7), painted concrete a yellow line all round (8)
+(defn surface-top [(kind : I32) (ny : F32)] : I32
+  (if (< ny 0.9) kind (cond (= kind 3) 7 (= kind 5) 8 :else kind)))
+
 ;; one face: centre + n*half-extent, spanned by axes (a1 * h1) and (a2 * h2); culled when it faces away
 (defn draw-face! [(nx : F32) (ny : F32) (nz : F32) (off : F32)
                   (a1x : F32) (a1y : F32) (a1z : F32) (h1 : F32)
@@ -260,7 +328,7 @@
         (ez : F32) (if (= (gi (g-cs)) 1) 0.0 (gf (g-cam-z)))
         (facing : F32) (+ (+ (* nx (- ex fx)) (* ny (- ey fy))) (* nz (- ez fz)))]
     (when (> facing 0.0)
-      (set-surface! (shade (gi (o-col)) (face-light nx ny nz)) (gi (o-kind)) (* 2.0 h1) (* 2.0 h2))
+      (set-surface! (shade (gi (o-col)) (face-light nx ny nz)) (surface-top (gi (o-kind)) ny) (* 2.0 h1) (* 2.0 h2))
       (draw-quad! (- (- fx (* a1x h1)) (* a2x h2)) (- (- fy (* a1y h1)) (* a2y h2)) (- (- fz (* a1z h1)) (* a2z h2))
                   (- (+ fx (* a1x h1)) (* a2x h2)) (- (+ fy (* a1y h1)) (* a2y h2)) (- (+ fz (* a1z h1)) (* a2z h2))
                   (+ (+ fx (* a1x h1)) (* a2x h2)) (+ (+ fy (* a1y h1)) (* a2y h2)) (+ (+ fz (* a1z h1)) (* a2z h2))

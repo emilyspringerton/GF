@@ -70,7 +70,7 @@
 (defn draw-arena! [] : Unit
   (do
     ;; floor: one big tile field under everything (the slab at index 0 is never drawn as a box)
-    (set-surface! (floor-color) 0 0.0 0.0)
+    (set-surface! (floor-color) (mod-floor-kind) 0.0 0.0)
     (gi! (g-pa) 255)
     (let [(fe : F32) (fmax2 900.0 (* 2.0 (stadium-bounds)))]
       (pv-set! 0 (- 0.0 fe) 0.0 (- 0.0 fe) (- 0.0 fe) (- 0.0 fe))
@@ -90,7 +90,7 @@
                             (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))]
           (when (> (+ fd rad) 0.0)
             (let [mc (mod-box-color i)]
-              (draw-aabb! (bx i) (by i) (bz i) (bw i) (bh i) (bd i) (if (and (!= mc -1) (!= mc 0)) mc (box-color i)) 1))))
+              (draw-aabb! (bx i) (by i) (bz i) (bw i) (bh i) (bd i) (if (and (!= mc -1) (!= mc 0)) mc (box-color i)) (mod-box-kind i)))))
         (recur (+ i 1))))
     (mod-draw-world!)))
 

@@ -1,0 +1,182 @@
+;; gf/arcade/ar_climb.prn -- over things and up them.
+;;
+;; The jump key, with a way to go: over it if it is low and thin enough, up onto it if a hand can reach; in the air the hand takes hold at the
+;; top of the jump, so a jump and a hand together get you twice as high. What counts as low, thin and in reach, and how long it takes, are the
+;; shared rules (shared/cover_rules.prn climb-*).
+;;
+;; What is new here: a move is worked out whole before it is begun, every tick of it, and it is begun only if there is room for him at every
+;; one of them. So there is nothing to go wrong half way: he is never inside anything, and he always arrives.
+
+(defn arcl-smooth [(t : F32)] : F32 (* (* t t) (- 3.0 (* 2.0 t))))
+(defn arcl-soft [(t : F32)] : F32 (- 1.0 (* (- 1.0 t) (- 1.0 t))))
+(defn arcl-mix [(a : F32) (b : F32) (t : F32)] : F32 (+ a (* (- b a) t)))
+
+;; ---- where a move has him at tick k (into g-arc-x/y/z) -------------------------------------------------------------------------------------
+(defn g-arc-x [] : I32 843) (defn g-arc-y [] : I32 844) (defn g-arc-z [] : I32 845)
+
+;; over: a hand on it; then across, hips just over the top and the legs swung past the side
+(defn arcl-at-over! [(r : I32) (t : F32)] : Unit
+  (let [(reach : F32) (ar-over-reach)
+        (a : F32) (clamp-f (/ t reach) 0.0 1.0)
+        (b : F32) (clamp-f (/ (- t reach) (- 1.0 reach)) 0.0 1.0)
+        (low : F32) (- (abf r (ab-top)) (- (ar-tuck) 0.1))
+        (y1 : F32) (fmax2 (abf r (ab-fy)) low)
+        (sx : F32) (arcl-mix (abf r (ab-fx)) (abf r (ab-ox)) a)
+        (sz : F32) (arcl-mix (abf r (ab-fz)) (abf r (ab-oz)) a)]
+    (gf! (g-arc-x) (arcl-mix sx (abf r (ab-tx)) b))
+    (gf! (g-arc-z) (arcl-mix sz (abf r (ab-tz)) b))
+    (gf! (g-arc-y) (if (< t reach)
+                       (arcl-mix (abf r (ab-fy)) y1 (arcl-soft a))
+                       (+ (arcl-mix y1 (abf r (ab-ty)) b) (* 2.6 (* b (- 1.0 b))))))))
+
+;; up: feet up the face of it till they are level with the top, then in over the edge
+(defn arcl-at-up! [(r : I32) (t : F32)] : Unit
+  (let [(reach : F32) (ar-up-rise)
+        (a : F32) (clamp-f (/ t reach) 0.0 1.0)
+        (b : F32) (arcl-smooth (clamp-f (/ (- t reach) (- 1.0 reach)) 0.0 1.0))
+        (s : F32) (clamp-f (* a 2.5) 0.0 1.0)
+        (sx : F32) (arcl-mix (abf r (ab-fx)) (abf r (ab-ox)) s)
+        (sz : F32) (arcl-mix (abf r (ab-fz)) (abf r (ab-oz)) s)]
+    (gf! (g-arc-x) (arcl-mix sx (abf r (ab-tx)) b))
+    (gf! (g-arc-z) (arcl-mix sz (abf r (ab-tz)) b))
+    (gf! (g-arc-y) (arcl-mix (abf r (ab-fy)) (abf r (ab-ty)) (arcl-smooth a)))))
+
+(defn arcl-at! [(r : I32) (k : I32)] : Unit
+  (let [(t : F32) (clamp-f (/ (f32 k) (f32 (max-i 1 (abi r (ab-n))))) 0.0 1.0)]
+    (if (= (abi r (ab-st)) (st-over)) (arcl-at-over! r t) (arcl-at-up! r t))))
+
+;; is there room for him all the way?
+(defn arcl-room? [(r : I32)] : Bool
+  (let [bad 0
+        n (abi r (ab-n))
+        (lift : F32) (if (= (abi r (ab-st)) (st-over)) (ar-tuck) 0.0)]
+    (loop [k 1]
+      (when (and (<= k n) (= bad 0))
+        (do (arcl-at! r k)
+            (when (< (gf (g-arc-y)) -0.001) (set! bad 1))
+            (when (not (arw-free? (gf (g-arc-x)) (+ (gf (g-arc-y)) lift) (gf (g-arc-z)) (- (c-player-height) lift))) (set! bad 1)))
+        (recur (+ k 1))))
+    (and (= bad 0) (arw-free? (abf r (ab-tx)) (abf r (ab-ty)) (abf r (ab-tz)) (c-player-height)))))
+
+;; ---- what is there to climb? ---------------------------------------------------------------------------------------------------------------------
+;; something in front, felt for from the foot up to as high as a hand reaches, a hand's breadth at a time: a thin landing over his head counts
+(defn arcl-feel-at [(k : I32)] : F32 (+ 0.5 (* (f32 k) 0.7)))
+(defn arcl-feel! [(p : I32) (dx : F32) (dz : F32)] : I32
+  (let [found 0
+        (near : F32) (+ (c-player-width) (cu (climb-near-cu)))]
+    (loop [k 0]
+      (when (and (< k 12) (= found 0))
+        (let [i (arw-face! (gf (g-aro-x)) (+ (p-y p) (arcl-feel-at k)) (gf (g-aro-z)) dx dz (+ near 1.0))
+              (sq : F32) (- 0.0 (+ (* (gf (g-arw-nx)) dx) (* (gf (g-arw-nz)) dz)))]
+          (when (and (> i 0) (and (> sq 0.6) (<= (* (gf (g-arw-t)) sq) near))) (set! found i)))
+        (recur (+ k 1))))
+    found))
+
+;; how thick it is from the face at (fx, fz) in: 99 = more than anybody goes over
+(defn arcl-deep [(fx : F32) (fz : F32) (ix : F32) (iz : F32) (top : F32)] : F32
+  (let [(most : F32) (+ (cu (climb-deep-cu)) 0.8)
+        (deep : F32) 99.0]
+    (loop [(d : F32) 0.4]
+      (when (and (<= d most) (> deep 98.0))
+        (when (< (arw-top (+ fx (* ix d)) (+ fz (* iz d)) (+ top 0.5)) (- top 1.4)) (set! deep d))
+        (recur (+ d 0.2))))
+    deep))
+
+;; how high he would stand, a body's width in over the edge: the top, or the top of what stands on it, while a hand still reaches. -1: no room
+(defn arcl-stand [(x : F32) (z : F32) (top0 : F32) (most : F32)] : F32
+  (let [(top : F32) top0
+        ok 0]
+    (loop [k 0]
+      (when (and (< k 4) (= ok 0))
+        (let [i (arw-hit x (+ top 0.02) z (+ (+ top 0.02) (c-player-height)))]
+          (cond (= i 0) (set! ok 1)
+                (> (arw-y1 i) most) (set! ok 2)
+                :else (set! top (arw-y1 i))))
+        (recur (+ k 1))))
+    (if (= ok 1) top -1.0)))
+
+;; body p, that way (a unit vector), standing or in the air: 0 nothing to climb, else the move, worked out in the row (ab-cand)
+(defn arcl-look! [(p : I32) (dx : F32) (dz : F32) (ground : I32)] : I32
+  (let [r (ab-cand)
+        out (arw-outside! (p-x p) (p-y p) (p-z p) (arw-tall p))
+        i (arcl-feel! p dx dz)
+        got 0]
+    (when (> i 0)
+      (let [(nx : F32) (gf (g-arw-nx))
+            (nz : F32) (gf (g-arw-nz))
+            (t : F32) (gf (g-arw-t))
+            (px : F32) (gf (g-aro-x)) (py : F32) (p-y p) (pz : F32) (gf (g-aro-z))
+            (fx : F32) (+ px (* dx t))                                   ; where on the face
+            (fz : F32) (+ pz (* dz t))
+            (ix : F32) (- 0.0 nx)
+            (iz : F32) (- 0.0 nz)
+            (w : F32) (c-player-width)
+            (top : F32) (arw-y1 i)
+            (h : F32) (- top py)
+            quick (!= (abi p (ab-run)) 0)]
+        (ab-clear! r)
+        (abf! r (ab-fx) px) (abf! r (ab-fy) py) (abf! r (ab-fz) pz)
+        (abf! r (ab-ox) (+ fx (* nx w))) (abf! r (ab-oz) (+ fz (* nz w)))
+        (abf! r (ab-nx) nx) (abf! r (ab-nz) nz)
+        ;; over it?
+        (when (> h 0.0)
+          (let [(deep : F32) (arcl-deep fx fz ix iz top)
+                (go : F32) (+ (fmin2 deep 98.0) (+ w 0.25))
+                (lx : F32) (+ fx (* ix go))
+                (lz : F32) (+ fz (* iz go))
+                (land : F32) (arw-floor lx lz (+ top 0.5))]
+            (when (= (climb-kind (to-cu h) (to-cu (fmin2 deep 98.0)) (to-cu (- top land)) ground) 1)
+              (let [ms (climb-ms 1 (to-cu h))]
+                (abi! r (ab-st) (st-over))
+                (abi! r (ab-n) (ticks-of (if quick (/ (* ms (ar-rush-pct)) 100) ms)))
+                (abf! r (ab-top) top)
+                (abf! r (ab-tx) lx) (abf! r (ab-tz) lz)
+                (abf! r (ab-ty) (fmax2 land (- top (- (ar-tuck) 0.1))))
+                (when (arcl-room? r) (set! got (st-over)))))))
+        ;; else up onto it
+        (when (= got 0)
+          (let [(lx : F32) (+ fx (* ix (+ w 0.25)))
+                (lz : F32) (+ fz (* iz (+ w 0.25)))
+                (at : F32) (arcl-stand lx lz top (+ py (cu (climb-reach-cu ground))))
+                (up : F32) (- at py)]
+            (when (and (> at 0.0) (> up 0.0))
+              (when (> (climb-kind (to-cu up) 9900 0 ground) 0)
+                (let [ms (climb-ms 2 (to-cu up))]
+                  (abi! r (ab-st) (st-up))
+                  (abi! r (ab-n) (ticks-of (if quick (/ (* ms (ar-rush-pct)) 100) ms)))
+                  (abf! r (ab-top) at)
+                  (abf! r (ab-tx) lx) (abf! r (ab-tz) lz) (abf! r (ab-ty) (+ at 0.05))
+                  (when (arcl-room? r) (set! got (st-up))))))))))
+    got))
+
+;; ---- doing it ------------------------------------------------------------------------------------------------------------------------------------
+(defn arcl-begin! [(p : I32) (kind : I32)] : Unit
+  (let [r (ab-cand)]
+    (dotimes [k (- (ab-lx) 1)] (abi! p (+ k 1) (abi r (+ k 1))))          ; the way over it; what is his own (breath, counts) stays
+    (abi! p (ab-st) kind)
+    (abi! p (ab-k) 0)
+    (abf! p (ab-lx) (p-x p)) (abf! p (ab-ly) (p-y p)) (abf! p (ab-lz) (p-z p))
+    (if (= kind (st-over)) (abi! p (ab-overs) (+ (abi p (ab-overs)) 1)) (abi! p (ab-ups) (+ (abi p (ab-ups)) 1)))
+    (snd-ui! 15)))
+
+(defn arcl-end! [(p : I32)] : Unit
+  (let [(ix : F32) (- 0.0 (abf p (ab-nx)))
+        (iz : F32) (- 0.0 (abf p (ab-nz)))
+        over (= (abi p (ab-st)) (st-over))
+        (v : F32) (if over (fmax2 (mu (climb-hop-mu)) (if (!= (abi p (ab-key-run)) 0) (c-max-speed) 0.0)) (ar-up-hop))]
+    (set-p-vx! p (* ix v)) (set-p-vz! p (* iz v))
+    (set-p-vy! p (if over -0.05 0.0))
+    (set-p-on-ground! p (if over 0 1))
+    (abi! p (ab-st) (st-foot))
+    (abi! p (ab-rest) 0)))
+
+;; one tick of it, after the engine's step (which was told nothing and has nothing to say about where he is)
+(defn arcl-step! [(p : I32)] : Unit
+  (let [k (+ (abi p (ab-k)) 1)]
+    (abi! p (ab-k) k)
+    (arcl-at! p k)
+    (set-p-x! p (gf (g-arc-x))) (set-p-y! p (gf (g-arc-y))) (set-p-z! p (gf (g-arc-z)))
+    (set-p-vx! p 0.0) (set-p-vy! p 0.0) (set-p-vz! p 0.0)
+    (set-p-on-ground! p 0)
+    (abf! p (ab-lx) (p-x p)) (abf! p (ab-ly) (p-y p)) (abf! p (ab-lz) (p-z p))
+    (when (>= k (abi p (ab-n))) (arcl-end! p))))

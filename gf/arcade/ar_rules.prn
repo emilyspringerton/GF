@@ -1,0 +1,18 @@
+;; gf/arcade/ar_rules.prn -- the numbers that are ARCADE's own in GF. Everything SHANKPIT and GF agree on (how long a breath lasts, how high a
+;; hand reaches) is shared/cover_rules.prn, taken from PARENA as it is.
+
+;; Walking, jumping, falling, sliding: not here. They are the engine's (sp_phys.prn) and they stay as they are: "movement is actually better
+;; than natve" (founder, 2026-12-25).
+
+;; running at a thing, you are over it or up it sooner: so much of the time is left
+(defn ar-rush-pct [] : I32 72)
+;; over: the legs swing past the side, so only this much of you (from here up) has to clear the top
+(defn ar-tuck [] : F32 2.35)
+;; over: this much of the time to get a hand on it
+(defn ar-over-reach [] : F32 0.26)
+;; up: this much of the time to get your feet level with the top; the rest is in over the edge
+(defn ar-up-rise [] : F32 0.70)
+;; what is left of your way after climbing up
+(defn ar-up-hop [] : F32 0.42)
+;; how often what the jump key would do is looked at (ticks)
+(defn ar-look-every [] : I32 3)

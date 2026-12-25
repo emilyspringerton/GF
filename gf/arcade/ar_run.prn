@@ -1,0 +1,38 @@
+;; gf/arcade/ar_run.prn -- running: head down and flat out till the breath is gone.
+;;
+;; The rules are the shared ones (shared/cover_rules.prn run-*): 1.38 times as fast, for 4.2 seconds; the breath comes back in 5.2; with a
+;; quarter of it you can go again; forwards, and with your hands empty.
+;;
+;; How it is added without touching the engine: before the engine's own step, the body is given what is missing to the higher speed, by the
+;; engine's own accelerate!. The step then finds him already faster than it would make him, adds nothing, and does everything else as ever --
+;; friction, jumping (he takes the speed into the air with him) and the slide: crouch while running and he goes down on one side and slides
+;; for a good forty metres of street, because that is what the engine always did with somebody that fast.
+
+(defn ar-run-want? [(p : I32)] : Bool
+  (and (!= (abi p (ab-key-run)) 0)
+       (and (>= (p-in-fwd p) (mu (run-fwd-pm)))
+            (and (= (p-crouching p) 0) (and (= (p-in-shoot p) 0) (<= (p-dash-timer p) 0))))))
+
+(defn ar-run-breath! [(p : I32)] : Unit
+  (let [(v : F32) (+ (abf p (ab-spent))
+                     (if (!= (abi p (ab-run)) 0) (/ 16.0 (f32 (run-ms))) (/ -16.0 (f32 (run-rest-ms)))))]
+    (abf! p (ab-spent) (clamp-f v 0.0 1.0))))
+
+;; before the step
+(defn ar-run! [(p : I32)] : Unit
+  (let [want (ar-run-want? p)]
+    (when (and want (and (= (abi p (ab-run)) 0) (!= (p-on-ground p) 0)))
+      (when (<= (* (abf p (ab-spent)) 100.0) (f32 (- 100 (run-again-pct))))
+        (abi! p (ab-run) 1)
+        (abi! p (ab-runs) (+ (abi p (ab-runs)) 1))))
+    (when (or (not want) (>= (abf p (ab-spent)) 1.0)) (abi! p (ab-run) 0))
+    (ar-run-breath! p)
+    (when (and (!= (abi p (ab-run)) 0) (!= (p-on-ground p) 0))
+      (let [(fwd : F32) (clamp-f (p-in-fwd p) -1.0 1.0)
+            (str : F32) (clamp-f (p-in-strafe p) -1.0 1.0)
+            (yaw : F32) (p-yaw p)
+            (x : F32) (+ (* (fwd-x yaw) fwd) (* (right-x yaw) str))
+            (z : F32) (+ (* (fwd-z yaw) fwd) (* (right-z yaw) str))
+            (l : F32) (len2 x z)]
+        (when (> l 0.0001)
+          (accelerate! p (/ x l) (/ z l) (* (fmin2 1.0 l) (* (c-max-speed) (mu (run-pm)))) (c-accel)))))))

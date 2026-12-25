@@ -1,0 +1,235 @@
+;; gf/arcade/ar_body.prn -- the people of ARCADE, drawn: a body with hips, a chest, a head, two arms and two legs that bend where they should.
+;;
+;; The engine's own figure is three boxes on two feet; behind him in third person you look at him all day, and he now puts his hands on
+;; things. So: every pose says where the hips, the chest, the feet and the hands are, in his own frame (right, up, forward, from his feet);
+;; the knees and elbows follow from that (two bones and where the end is), and one pose eases into the next. He stands 6.3 units, which is
+;; what the engine always took him for. Nothing here moves him: drawing only.
+
+;; the frame he is drawn in
+(defn g-ap-x [] : I32 850) (defn g-ap-y [] : I32 851) (defn g-ap-z [] : I32 852)      ; F32: his feet, in the world
+(defn g-ap-c [] : I32 853) (defn g-ap-s [] : I32 854)                                 ; F32: his facing
+(defn g-ap-kx [] : I32 855) (defn g-ap-ky [] : I32 856) (defn g-ap-kz [] : I32 857)   ; F32: the knee just worked out
+(defn g-ap-ease [] : I32 858)                                                         ; F32
+
+;; what a pose is made of (rows in ar_mem.prn's table)
+(defn q-hip [] : I32 0) (defn q-chest [] : I32 3) (defn q-fl [] : I32 6) (defn q-fr [] : I32 9) (defn q-hl [] : I32 12) (defn q-hr [] : I32 15)
+(defn q! [(p : I32) (k : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (let [(e : F32) (gf (g-ap-ease))]
+    (apf! p k (+ (apf p k) (* e (- x (apf p k)))))
+    (apf! p (+ k 1) (+ (apf p (+ k 1)) (* e (- y (apf p (+ k 1))))))
+    (apf! p (+ k 2) (+ (apf p (+ k 2)) (* e (- z (apf p (+ k 2))))))))
+
+;; a bone from a to b (his frame), so thick across and through
+(defn ap-bone! [(ax : F32) (ay : F32) (az : F32) (bx : F32) (by : F32) (bz : F32) (hw : F32) (hd : F32) (col : I32)] : Unit
+  (let [up (>= by ay)
+        (dx : F32) (if up (- bx ax) (- ax bx))
+        (dy : F32) (if up (- by ay) (- ay by))
+        (dz : F32) (if up (- bz az) (- az bz))
+        (l : F32) (fmax2 0.001 (len3 dx dy dz))
+        (ux : F32) (/ dx l) (uy : F32) (/ dy l) (uz : F32) (/ dz l)
+        ;; across: his right, as square to the bone as it can be
+        (d : F32) ux
+        (rx0 : F32) (- 1.0 (* d ux)) (ry0 : F32) (- 0.0 (* d uy)) (rz0 : F32) (- 0.0 (* d uz))
+        (rl : F32) (len3 rx0 ry0 rz0)
+        side (> rl 0.05)
+        (rx : F32) (if side (/ rx0 rl) 0.0) (ry : F32) (if side (/ ry0 rl) 0.0) (rz : F32) (if side (/ rz0 rl) 1.0)
+        ;; through: what is left (u x r)
+        (tx : F32) (- (* uy rz) (* uz ry)) (ty : F32) (- (* uz rx) (* ux rz)) (tz : F32) (- (* ux ry) (* uy rx))
+        (c : F32) (gf (g-ap-c)) (s : F32) (gf (g-ap-s))
+        (mx : F32) (* 0.5 (+ ax bx)) (my : F32) (* 0.5 (+ ay by)) (mz : F32) (* 0.5 (+ az bz))]
+    ;; his frame -> the world: right (c, 0, s), forward (s, 0, -c)
+    (gf! (o-cx) (+ (gf (g-ap-x)) (+ (* c mx) (* s mz)))) (gf! (o-cy) (+ (gf (g-ap-y)) my)) (gf! (o-cz) (+ (gf (g-ap-z)) (- (* s mx) (* c mz))))
+    (gf! (o-xx) (+ (* c rx) (* s rz))) (gf! (o-xy) ry) (gf! (o-xz) (- (* s rx) (* c rz)))
+    (gf! (o-yx) (+ (* c ux) (* s uz))) (gf! (o-yy) uy) (gf! (o-yz) (- (* s ux) (* c uz)))
+    (gf! (o-zx) (+ (* c tx) (* s tz))) (gf! (o-zy) ty) (gf! (o-zz) (- (* s tx) (* c tz)))
+    (gf! (o-hw) hw) (gf! (o-hh) (* 0.5 l)) (gf! (o-hd) hd)
+    (gi! (o-col) col) (gi! (o-kind) 2)
+    (draw-obox!)))
+
+;; where the joint is: two bones l1, l2 from a towards b, bending the way (vx vy vz). b may be out of reach: then the limb is straight
+(defn ap-joint! [(ax : F32) (ay : F32) (az : F32) (bx : F32) (by : F32) (bz : F32) (l1 : F32) (l2 : F32) (vx : F32) (vy : F32) (vz : F32)] : Unit
+  (let [(dx : F32) (- bx ax) (dy : F32) (- by ay) (dz : F32) (- bz az)
+        (d0 : F32) (fmax2 0.05 (len3 dx dy dz))
+        (ux : F32) (/ dx d0) (uy : F32) (/ dy d0) (uz : F32) (/ dz d0)
+        (d : F32) (fmin2 d0 (* 0.995 (+ l1 l2)))
+        (a : F32) (/ (+ (- (* l1 l1) (* l2 l2)) (* d d)) (* 2.0 d))
+        (h : F32) (sqrt (fmax2 0.0 (- (* l1 l1) (* a a))))
+        (k : F32) (+ (+ (* vx ux) (* vy uy)) (* vz uz))
+        (px : F32) (- vx (* k ux)) (py : F32) (- vy (* k uy)) (pz : F32) (- vz (* k uz))
+        (pl : F32) (fmax2 0.05 (len3 px py pz))]
+    (gf! (g-ap-kx) (+ ax (+ (* ux a) (* (/ px pl) h))))
+    (gf! (g-ap-ky) (+ ay (+ (* uy a) (* (/ py pl) h))))
+    (gf! (g-ap-kz) (+ az (+ (* uz a) (* (/ pz pl) h))))))
+;; an end that is further than the limb is long: as far as it goes
+(defn ap-reach [(a : F32) (b : F32) (d : F32) (l : F32)] : F32 (if (> d l) (+ a (* (- b a) (/ l d))) b))
+
+(defn ap-leg! [(p : I32) (side : F32) (k : I32) (cloth : I32) (shoe : I32)] : Unit
+  (let [(hx : F32) (+ (apf p (q-hip)) (* side 0.42)) (hy : F32) (apf p (+ (q-hip) 1)) (hz : F32) (apf p (+ (q-hip) 2))
+        (fx0 : F32) (apf p k) (fy0 : F32) (+ (apf p (+ k 1)) 0.34) (fz0 : F32) (apf p (+ k 2))
+        (d : F32) (len3 (- fx0 hx) (- fy0 hy) (- fz0 hz))
+        (fx : F32) (ap-reach hx fx0 d 3.1) (fy : F32) (ap-reach hy fy0 d 3.1) (fz : F32) (ap-reach hz fz0 d 3.1)]
+    (ap-joint! hx hy hz fx fy fz 1.58 1.56 (* side 0.15) 0.1 1.0)
+    (let [(kx : F32) (gf (g-ap-kx)) (ky : F32) (gf (g-ap-ky)) (kz : F32) (gf (g-ap-kz))]
+      (ap-bone! hx hy hz kx ky kz 0.36 0.38 cloth)
+      (ap-bone! kx ky kz fx fy fz 0.28 0.30 (shade cloth 236))
+      (ap-bone! fx (- fy 0.34) (+ fz 0.2) fx (- fy 0.02) (+ fz 0.2) 0.30 0.56 shoe))))
+
+(defn ap-arm! [(p : I32) (side : F32) (k : I32) (sleeve : I32) (skin : I32)] : Unit
+  (let [(cx : F32) (apf p (q-chest)) (cy : F32) (apf p (+ (q-chest) 1)) (cz : F32) (apf p (+ (q-chest) 2))
+        (sx : F32) (+ cx (* side 1.0)) (sy : F32) (- cy 0.12) (sz : F32) cz
+        (hx0 : F32) (apf p k) (hy0 : F32) (apf p (+ k 1)) (hz0 : F32) (apf p (+ k 2))
+        (d : F32) (len3 (- hx0 sx) (- hy0 sy) (- hz0 sz))
+        (hx : F32) (ap-reach sx hx0 d 2.45) (hy : F32) (ap-reach sy hy0 d 2.45) (hz : F32) (ap-reach sz hz0 d 2.45)]
+    (ap-joint! sx sy sz hx hy hz 1.22 1.24 (* side 0.7) -0.5 -0.9)
+    (let [(ex : F32) (gf (g-ap-kx)) (ey : F32) (gf (g-ap-ky)) (ez : F32) (gf (g-ap-kz))]
+      (ap-bone! sx sy sz ex ey ez 0.27 0.28 sleeve)
+      (ap-bone! ex ey ez hx hy hz 0.22 0.22 (shade sleeve 240))
+      (ap-bone! hx (- hy 0.17) hz hx (+ hy 0.17) hz 0.2 0.22 skin))))
+
+;; ---- the poses -----------------------------------------------------------------------------------------------------------------------------------
+(defn ap-stand! [(p : I32) (sx : F32) (sz : F32) (speed : F32)] : Unit
+  (let [(k : F32) (clamp-f (/ speed 0.75) 0.0 1.0)
+        run (!= (abi p (ab-run)) 0)
+        low (!= (p-crouching p) 0)
+        (a : F32) (* (p-step-phase p) (if run 0.62 0.72))
+        (sa : F32) (sinf a) (ca : F32) (cosf a)
+        (stride : F32) (* k (cond run 2.05 low 0.8 :else 1.35))
+        (lift : F32) (* k (cond run 1.35 low 0.4 :else 0.75))
+        (t : F32) (* (f32 (gi (g-ticker))) 0.0021)
+        (breathe : F32) (* 0.05 (sinf t))
+        (give : F32) (* 1.15 (abf p (ab-land)))
+        (hip : F32) (+ (- (- (if low 1.95 3.1) give) (* k 0.16)) (* (* k (if run 0.20 0.12)) (fabs ca)))
+        (lean : F32) (+ (* k (if run 1.15 0.42)) (+ (if low 0.75 0.0) (* give 0.5)))
+        (up : F32) (+ hip (- (if low 1.72 1.95) (* 0.16 lean)))
+        (tw : F32) (* (* k (if run 0.30 0.16)) sa)
+        (hs : F32) (* k (if run 1.45 0.85))]
+    (q! p (q-hip) (* tw 0.3) hip 0.0)
+    (q! p (q-chest) (* (* lean 0.5) sx) (+ up breathe) (* lean (fmax2 -0.4 sz)))
+    (q! p (q-fl) (+ -0.46 (* (* stride sa) sx)) (* lift (fmax2 0.0 ca)) (+ (* (* stride sa) sz) (* k -0.15)))
+    (q! p (q-fr) (+ 0.46 (* (* stride (- 0.0 sa)) sx)) (* lift (fmax2 0.0 (- 0.0 ca))) (+ (* (* stride (- 0.0 sa)) sz) (* k -0.15)))
+    (let [(hy : F32) (- up (if run 1.15 (- 2.05 (* 0.5 k))))
+          (hz : F32) (+ (* lean (fmax2 -0.4 sz)) (+ (* k (if run 0.75 0.45)) (if low 0.9 0.12)))]
+      (q! p (q-hl) (- (* (* hs sa) 0.18) 1.12) (+ hy (* (* k 0.25) (- 0.0 sa))) (- hz (* hs sa)))
+      (q! p (q-hr) (- 1.12 (* (* hs sa) -0.18)) (+ hy (* (* k 0.25) sa)) (+ hz (* hs sa))))))
+
+(defn ap-slide! [(p : I32)] : Unit
+  (do (q! p (q-hip) 0.1 0.72 -0.3)
+      (q! p (q-chest) -0.25 2.15 -1.75)
+      (q! p (q-fl) -0.35 0.05 2.6)
+      (q! p (q-fr) 0.55 0.45 1.55)
+      (q! p (q-hl) -1.35 0.2 -2.5)
+      (q! p (q-hr) 1.15 2.1 -0.2)))
+
+(defn ap-air! [(p : I32)] : Unit
+  (let [(v : F32) (p-vy p)
+        up (> v 0.0)
+        (sway : F32) (* 0.25 (sinf (* (f32 (gi (g-ticker))) 0.012)))]
+    (q! p (q-hip) 0.0 3.15 0.0)
+    (q! p (q-chest) 0.0 5.0 (if up 0.5 0.2))
+    (if up
+        (do (q! p (q-fl) -0.45 1.35 0.85) (q! p (q-fr) 0.45 0.25 -0.95)
+            (q! p (q-hl) -1.35 4.0 0.7) (q! p (q-hr) 1.35 4.3 -0.5))
+        (do (q! p (q-fl) -0.55 0.55 0.55) (q! p (q-fr) 0.55 0.2 -0.35)
+            (q! p (q-hl) -2.2 (+ 4.9 sway) 0.1) (q! p (q-hr) 2.2 (- 4.9 sway) 0.1)))))
+
+;; a hand on it, hips over the top, both legs past the side
+(defn ap-over! [(p : I32) (t : F32) (y : F32)] : Unit
+  (let [(reach : F32) (ar-over-reach)
+        (top : F32) (- (abf p (ab-top)) y)
+        ;; the wall's near edge, in front of him (behind him once he is past)
+        (wx : F32) (- (- (abf p (ab-ox)) (* (abf p (ab-nx)) (+ (c-player-width) 0.45))) (gf (g-ap-x)))
+        (wz : F32) (- (- (abf p (ab-oz)) (* (abf p (ab-nz)) (+ (c-player-width) 0.45))) (gf (g-ap-z)))
+        (near : F32) (- 0.0 (+ (* wx (abf p (ab-nx))) (* wz (abf p (ab-nz)))))
+        (s : F32) (clamp-f (/ (- t (* reach 0.6)) 0.25) 0.0 1.0)
+        (out : F32) (clamp-f (/ (- t 0.82) 0.18) 0.0 1.0)
+        (g : F32) (* s (- 1.0 out))
+        (hip : F32) (+ (arcl-mix 2.7 3.0 s) (* 0.2 g))]
+    (q! p (q-hip) (* 0.35 g) hip 0.1)
+    (q! p (q-chest) (* -0.55 g) (+ hip 1.75) (+ 0.35 (* 0.35 g)))
+    (q! p (q-fl) (arcl-mix -0.45 1.55 g) (arcl-mix 0.6 (+ top 0.45) g) (arcl-mix -0.5 0.75 g))
+    (q! p (q-fr) (arcl-mix 0.45 2.25 g) (arcl-mix 1.1 (+ top 0.75) g) (arcl-mix 0.7 0.05 g))
+    (q! p (q-hl) -0.95 (+ top 0.12) near)
+    (q! p (q-hr) (arcl-mix 0.9 1.75 g) (arcl-mix (+ top 0.12) 4.9 g) (arcl-mix near -0.4 g))))
+
+;; up: hands over the edge, feet on the wall; then a knee on top and stand
+(defn ap-up! [(p : I32) (t : F32) (y : F32)] : Unit
+  (let [(top : F32) (- (abf p (ab-top)) y)
+        (a : F32) (clamp-f (/ t (ar-up-rise)) 0.0 1.0)
+        (b : F32) (clamp-f (/ (- t (ar-up-rise)) (- 1.0 (ar-up-rise))) 0.0 1.0)
+        (w : F32) (* a 9.0)
+        (sw : F32) (sinf w)
+        (edge : F32) (+ (c-player-width) 0.28)
+        over (> a 0.72)
+        (hip : F32) (if over (arcl-mix 2.3 3.05 b) 2.95)]
+    (q! p (q-hip) 0.0 hip (if over 0.25 -0.15))
+    (q! p (q-chest) 0.0 (+ hip (if over 1.45 2.0)) (if over (arcl-mix 1.0 0.2 b) 0.25))
+    (if over
+        (do (q! p (q-fl) -0.45 (arcl-mix (- top 0.6) 0.0 b) (arcl-mix 0.2 -0.2 b))
+            (q! p (q-fr) 0.5 (arcl-mix (+ top 0.05) 0.0 b) (arcl-mix 1.05 0.3 b)))
+        (do (q! p (q-fl) -0.45 (+ 0.75 (* 0.6 sw)) 0.72)
+            (q! p (q-fr) 0.45 (- 0.75 (* 0.6 sw)) 0.72)))
+    (q! p (q-hl) -0.8 (fmax2 (+ top 0.1) (* b 2.6)) edge)
+    (q! p (q-hr) 0.8 (fmax2 (+ top 0.1) (* b 2.6)) edge)))
+
+(defn ap-shadow! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [(f : F32) (arw-floor x z (+ y 0.4))
+        (up : F32) (- y f)
+        (r : F32) (* 1.5 (clamp-f (- 1.0 (* up 0.02)) 0.4 1.0))]
+    (gi! (g-pa) (clamp-i (i32 (- 96.0 (* up 2.0))) 34 96))
+    (set-surface! (rgb 20 18 30) 2 0.0 0.0)
+    (let [(h : F32) (+ f 0.07) (k : F32) (* r 0.45)]
+      (pv-set! 0 (- x r) h (- z k) 0.0 0.0) (pv-set! 1 (- x k) h (- z r) 0.0 0.0) (pv-set! 2 (+ x k) h (- z r) 0.0 0.0) (pv-set! 3 (+ x r) h (- z k) 0.0 0.0)
+      (pv-set! 4 (+ x r) h (+ z k) 0.0 0.0) (pv-set! 5 (+ x k) h (+ z r) 0.0 0.0) (pv-set! 6 (- x k) h (+ z r) 0.0 0.0) (pv-set! 7 (- x r) h (+ z k) 0.0 0.0))
+    (draw-poly! 8)
+    (gi! (g-pa) 255)))
+
+(defn ap-draw! [(p : I32) (alpha : F32)] : Unit
+  (let [(y : F32) (lerp-pos p 1 alpha)
+        st (abi p (ab-st))
+        out (if (= st (st-foot)) (arw-outside! (lerp-pos p 0 alpha) y (lerp-pos p 2 alpha) (arw-tall p))
+                (do (gf! (g-aro-x) (lerp-pos p 0 alpha)) (gf! (g-aro-z) (lerp-pos p 2 alpha)) 0))
+        (x : F32) (gf (g-aro-x)) (z : F32) (gf (g-aro-z))
+        busy (!= st (st-foot))
+        ;; climbing, he faces the wall whatever way you look
+        (yaw : F32) (if busy (yaw-to (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz)))) (p-yaw p))
+        (r : F32) (* (- 0.0 yaw) 0.0174533)
+        (c : F32) (cosf r) (s : F32) (sinf r)
+        (vx : F32) (p-vx p) (vz : F32) (p-vz p)
+        (speed : F32) (len2 vx vz)
+        (vr : F32) (if (> speed 0.02) (/ (+ (* vx c) (* vz s)) speed) 0.0)
+        (vf : F32) (if (> speed 0.02) (/ (- (* vx s) (* vz c)) speed) 1.0)
+        (t : F32) (/ (+ (f32 (max-i 0 (- (abi p (ab-k)) 1))) alpha) (f32 (max-i 1 (abi p (ab-n)))))
+        jacket (if (= p 0) (rgb 226 84 58) (player-hue (p-color p)))
+        cloth (rgb 52 58 78)
+        shoe (rgb 238 236 228)
+        skin (rgb 206 156 122)]
+    (ap-shadow! x y z)
+    (gf! (g-ap-x) x) (gf! (g-ap-y) y) (gf! (g-ap-z) z) (gf! (g-ap-c) c) (gf! (g-ap-s) s)
+    (gf! (g-ap-ease) (if (= (apf p 30) 0.0) 1.0 (if busy 0.42 0.34)))
+    (apf! p 30 1.0)
+    (cond (= st (st-over)) (ap-over! p t y)
+          (= st (st-up)) (ap-up! p t y)
+          (> (abi p (ab-air)) 2) (ap-air! p)
+          (and (!= (p-crouching p) 0) (> speed 0.72)) (ap-slide! p)
+          :else (ap-stand! p vr vf speed))
+    (let [(hx : F32) (apf p (q-hip)) (hy : F32) (apf p (+ (q-hip) 1)) (hz : F32) (apf p (+ (q-hip) 2))
+          (cx : F32) (apf p (q-chest)) (cy : F32) (apf p (+ (q-chest) 1)) (cz : F32) (apf p (+ (q-chest) 2))
+          (nx : F32) (- cx hx) (ny : F32) (- cy hy) (nz : F32) (- cz hz)
+          (nl : F32) (fmax2 0.1 (len3 nx ny nz))
+          (ux : F32) (/ nx nl) (uy : F32) (/ ny nl) (uz : F32) (/ nz nl)
+          ;; the head goes along with the chest half way, and stays over it
+          (ex : F32) (+ cx (* 0.42 ux)) (ey : F32) (+ cy (* 0.42 (fmax2 0.5 uy))) (ez : F32) (+ cz (* 0.36 uz))]
+      (ap-leg! p -1.0 (q-fl) cloth shoe)
+      (ap-leg! p 1.0 (q-fr) cloth shoe)
+      (ap-bone! hx (- hy 0.25) hz (+ hx (* 0.5 ux)) (+ hy (* 0.5 uy)) (+ hz (* 0.5 uz)) 0.62 0.42 cloth)
+      (ap-bone! (+ hx (* 0.42 ux)) (+ hy (* 0.42 uy)) (+ hz (* 0.42 uz)) (+ cx (* 0.22 ux)) (+ cy (* 0.22 uy)) (+ cz (* 0.22 uz)) 0.80 0.48 jacket)
+      ;; what you see of him all day is his back: a yellow bag on it
+      (ap-bone! (- (+ hx (* 0.9 ux)) (* 0.0 uy)) (+ hy (+ (* 0.9 uy) (* 0.78 uz))) (- (+ hz (* 0.9 uz)) (* 0.78 uy))
+                (+ cx (* 0.08 ux)) (+ cy (+ (* 0.08 uy) (* 0.78 uz))) (- (+ cz (* 0.08 uz)) (* 0.78 uy)) 0.52 0.30 (rgb 246 196 58))
+      (ap-arm! p -1.0 (q-hl) jacket skin)
+      (ap-arm! p 1.0 (q-hr) jacket skin)
+      (ap-bone! (+ cx (* 0.2 ux)) (+ cy 0.15) (+ cz (* 0.2 uz)) ex ey ez 0.22 0.22 skin)
+      (ap-bone! ex ey ez (+ ex (* 0.12 ux)) (+ ey 0.86) (+ ez (* 0.22 uz)) 0.44 0.46 skin)
+      ;; hair, and a cap's peak so you can tell which way he looks
+      (ap-bone! (- ex 0.0) (+ ey 0.52) (- ez 0.06) (+ ex (* 0.12 ux)) (+ ey 0.98) (+ (- ez 0.06) (* 0.22 uz)) 0.49 0.50 (rgb 46 38 44))
+      (ap-bone! ex (+ ey 0.62) (+ ez 0.62) ex (+ ey 0.72) (+ ez 0.64) 0.40 0.24 (rgb 46 38 44)))))

@@ -135,6 +135,8 @@
 (defn sp-t-play [(n : I32)] : Unit
   (dotimes [i n] (sim-tick!)))
 (defn sp-t-poke [(k : I32) (v : I32)] : Unit (gi! k v))
+;; ticks exactly as sp-frame takes them -- the hands, the step -- and where the camera would be, without the picture (thousands of runs a minute)
+(defn sp-t-run [(n : I32)] : Unit (dotimes [i n] (do (step-once!) (when (= (gi (g-phase)) 1) (game-camera! 1.0)))))
 
 ;; sound events: the page plays them (sp_host.prn)
 (defn sp-snd-addr [] : I32 (snd-base))

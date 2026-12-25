@@ -1,0 +1,170 @@
+;; gf/arcade/ar_city.prn -- where ARCADE happens: SHANKPIT's CITY, and a square in the middle of it with something to do for hands and feet.
+;;
+;; The houses are init_city_geo on the C game's own seed, 7 x 7 blocks of it: SURVIVAL's city (sv_city.prn), with its four floating towers
+;; put on the ground.
+;; The square is new and made by hand. Every height in it is there for a reason (shared/cover_rules.prn, the engine's jump):
+;;     1.6   a bench: too low for a hand, you jump it
+;;     3.7   the underside of a bar: down on one knee you are 3.2
+;;     2.6 .. 5.0   walls, planters, crates: over them with a hand on top. (Up to 5.05 they will be cover too: you shoot over them)
+;;     6.8 .. 8.0   containers, landings: up onto them from the street
+;;    12 .. 16      low roofs: a jump and a hand
+;; Yellow edges are the ones a hand can take from where you stand.
+
+(defn ac-col-base [] : I32 548864)            ; 0x086000: a colour for every box
+(defn ac-kind-base [] : I32 549376)           ; 0x086200: how its faces are drawn (sp_3d.prn surface)
+(defn ac-color [(i : I32)] : I32 (load32 (+ (ac-col-base) (shl (clamp-i i 0 127) 2))))
+(defn ac-kind [(i : I32)] : I32 (load32 (+ (ac-kind-base) (shl (clamp-i i 0 127) 2))))
+(defn ac-pitch [] : F32 284.0)
+(defn ac-edge [] : F32 994.0)
+
+(defn ac-push! [(x : F32) (y : F32) (z : F32) (w : F32) (h : F32) (d : F32) (c : I32) (kind : I32)] : Unit
+  (let [n (gi (g-box-n))]
+    (when (< n 128)
+      (map-set-box! n x y z w h d)
+      (store32! (+ (ac-col-base) (shl n 2)) c)
+      (store32! (+ (ac-kind-base) (shl n 2)) kind)
+      (gi! (g-box-n) (+ n 1)))))
+;; the same, standing on something at height `on`
+(defn ac-put! [(x : F32) (on : F32) (z : F32) (w : F32) (h : F32) (d : F32) (c : I32) (kind : I32)] : Unit
+  (ac-push! x (+ on (/ h 2.0)) z w h d c kind))
+
+;; ---- the houses (sv_city.prn's sums, ARCADE's paint) ----------------------------------------------------------------------------------------
+(defn ac-house-color [(district : I32) (h : F32)] : I32
+  (let [k (clamp-i (i32 (* h 0.4)) 0 46)]
+    (case district
+      0 (rgb (- 158 (/ k 2)) (- 170 (/ k 2)) (- 190 (/ k 3)))      ; downtown: glass and steel
+      1 (rgb 200 (- 176 (/ k 3)) 148)                                ; midtown: sandstone
+      2 (rgb 206 (- 150 (/ k 3)) 112)                                ; the market: ochre
+      3 (rgb (- 176 (/ k 4)) 104 88)                                 ; old town: brick
+      (rgb (- 214 (/ k 2)) (- 208 (/ k 2)) (- 198 (/ k 2))))))       ; the heights: white
+
+(defn ac-block! [(gx : I32) (gz : I32)] : Unit
+  (let [seed 1337
+        (block : F32) 230.0
+        (cx : F32) (* (f32 gx) (ac-pitch))
+        (cz : F32) (* (f32 gz) (ac-pitch))
+        district (mod (abs-i (bit-xor (+ (+ (* gx 131) (* gz 197)) (* seed 17)) (- (* gx 53) (* gz 61)))) 5)
+        (hmin : F32) (case district 0 42.0 1 18.0 2 12.0 3 14.0 36.0)
+        (hvar : F32) (case district 0 95.0 1 42.0 2 28.0 3 36.0 70.0)
+        (dens : F32) (case district 0 1.2 1 1.0 2 0.75 3 0.65 0.9)
+        (alley : F32) (case district 0 0.0 1 0.07 2 0.18 3 0.26 0.09)
+        (landmark : F32) (case district 0 0.11 1 0.04 2 0.06 3 0.03 0.12)
+        (n1 : F32) (sinf (* (f32 (+ (+ (* gx 17) (* gz 31)) seed)) 0.13))
+        (n2 : F32) (cosf (* (f32 (+ (- (* gx 11) (* gz 23)) seed)) 0.19))
+        (n3 : F32) (sinf (* (f32 (+ (+ (* gx 37) (* gz 13)) seed)) 0.29))
+        (h : F32) (+ (+ hmin (* (+ n1 1.0) (* hvar 0.6))) (* (+ n2 1.0) (* hvar 0.4)))
+        (w : F32) (+ 34.0 (* (fabs n1) 54.0))
+        (d : F32) (+ 34.0 (* (fabs n2) 54.0))
+        col (ac-house-color district h)]
+    (when (not (or (> n3 (- 0.58 alley))
+                   (or (and (< dens 1.0) (> n1 dens))
+                       (and (= district 2) (> (fabs n2) 0.82)))))
+      (ac-push! cx (* h 0.5) cz w h d col 3)
+      (when (= (mod (+ gx gz) 3) 0)
+        (ac-push! (+ cx (* 0.35 block)) (* h 0.35) (- cz (* 0.3 block)) (* w 0.55) (* h 0.7) (* d 0.55) (shade col 228) 3))
+      (when (and (= district 0) (< n3 -0.72))
+        ;; the C game hangs this one in the air (its middle at h + 26, nothing under it); here it stands on the street, as high
+        (let [(th : F32) (+ (+ h 26.0) (* h 0.45))]
+          (ac-push! (- cx (* 0.26 block)) (* th 0.5) (+ cz (* 0.22 block)) 24.0 th 24.0 (shade col 240) 3)))
+      (when (and (= district 1) (= (mod (+ gx gz) 4) 0))
+        (ac-push! (+ cx (* 0.44 block)) 4.0 cz 32.0 8.0 72.0 (rgb 150 146 140) 5))
+      (when (and (= district 3) (= (mod (* gx gz) 5) 0))
+        (ac-push! cx 5.0 (- cz (* 0.45 block)) 120.0 10.0 20.0 (rgb 140 132 120) 1))
+      (when (< (fabs n2) landmark)
+        (let [(th : F32) (+ (+ h 80.0) (* (fabs n1) 120.0))]
+          (ac-push! cx (* th 0.5) cz 22.0 th 22.0 (rgb 210 200 184) 3))))))
+
+;; ---- the square ---------------------------------------------------------------------------------------------------------------------------------
+(defn ac-concrete [] : I32 (rgb 188 184 176))
+(defn ac-brick [] : I32 (rgb 178 96 78))
+(defn ac-blue [] : I32 (rgb 58 96 164))
+(defn ac-red [] : I32 (rgb 196 74 58))
+(defn ac-green [] : I32 (rgb 70 126 96))
+(defn ac-wood [] : I32 (rgb 190 146 92))
+(defn ac-hedge [] : I32 (rgb 92 132 78))
+(defn ac-steel [] : I32 (rgb 122 130 144))
+
+(defn ac-wall! [(x : F32) (z : F32) (w : F32) (h : F32) (d : F32)] : Unit (ac-put! x 0.0 z w h d (ac-concrete) 5))
+(defn ac-crate! [(x : F32) (on : F32) (z : F32) (s : F32)] : Unit (ac-put! x on z s s s (ac-wood) 1))
+(defn ac-can! [(x : F32) (on : F32) (z : F32) (w : F32) (d : F32) (c : I32)] : Unit (ac-put! x on z w 7.4 d c 4))
+
+(defn ac-square! [] : Unit
+  (do
+    ;; north (the way you look when you start): a run. Walls to go over at full tilt, then up, along and off the roofs
+    (ac-wall! 0.0 -30.0 20.0 3.4 1.2)
+    (ac-wall! -7.0 -58.0 18.0 2.8 3.0)
+    (ac-put! 0.0 3.7 -73.0 22.0 1.1 1.1 (ac-steel) 5)                 ; a bar: slide under it (or go over it)
+    (ac-put! -11.0 0.0 -73.0 1.0 6.0 1.0 (ac-steel) 2)
+    (ac-put! 11.0 0.0 -73.0 1.0 6.0 1.0 (ac-steel) 2)
+    (ac-wall! 9.0 -92.0 20.0 4.2 1.4)
+    (ac-can! 0.0 0.0 -122.0 10.0 30.0 (ac-red))
+    (ac-can! 0.0 0.0 -166.0 10.0 30.0 (ac-blue))
+    (ac-can! 0.0 7.4 -172.0 10.0 18.0 (ac-green))
+    (ac-put! 0.0 0.0 -214.0 46.0 21.0 36.0 (ac-brick) 3)
+    (ac-put! -12.0 21.0 -212.0 7.0 3.4 5.0 (ac-steel) 4)
+    (ac-put! 14.0 21.0 -218.0 5.0 7.0 5.0 (ac-steel) 4)
+    ;; east: the yard. Crates every which way, two low houses with a lane between them, and a wall across it
+    (ac-crate! 40.0 0.0 -12.0 3.2)
+    (ac-crate! 46.0 0.0 -10.0 4.6)
+    (ac-crate! 46.0 4.6 -10.0 3.2)
+    (ac-crate! 58.0 0.0 6.0 4.6)
+    (ac-crate! 63.0 0.0 8.0 6.8)
+    (ac-put! 104.0 0.0 -24.0 44.0 13.6 32.0 (ac-brick) 3)
+    (ac-put! 104.0 0.0 24.0 44.0 15.4 34.0 (rgb 206 164 112) 3)
+    (ac-wall! 96.0 -0.5 2.0 5.6 15.0)
+    (ac-wall! 114.0 -0.5 1.2 3.4 15.0)
+    (ac-put! 112.0 13.6 -26.0 6.0 3.0 6.0 (ac-steel) 4)
+    (ac-put! 96.0 15.4 26.0 5.0 4.4 8.0 (ac-steel) 4)
+    (ac-can! 146.0 0.0 0.0 30.0 10.0 (ac-blue))
+    ;; west: the site. Landings that go round and up the front of a house, floor by floor
+    (ac-put! -118.0 0.0 0.0 40.0 30.0 46.0 (rgb 176 170 160) 3)
+    (ac-put! -92.0 6.7 14.0 12.0 1.0 14.0 (ac-wood) 5)
+    (ac-put! -92.0 14.4 0.0 12.0 1.0 12.0 (ac-wood) 5)
+    (ac-put! -92.0 22.1 -14.0 12.0 1.0 14.0 (ac-wood) 5)
+    (ac-wall! -56.0 -14.0 1.2 3.4 16.0)
+    (ac-wall! -66.0 14.0 1.2 3.4 14.0)
+    (ac-crate! -74.0 0.0 -30.0 4.6)
+    ;; south: the park. Benches to jump, hedges to go over, a stage, and a bus shelter
+    (ac-put! -14.0 0.0 34.0 9.0 1.6 2.4 (ac-wood) 1)
+    (ac-put! 14.0 0.0 34.0 9.0 1.6 2.4 (ac-wood) 1)
+    (ac-put! 0.0 0.0 56.0 26.0 3.0 3.0 (ac-hedge) 1)
+    (ac-put! -26.0 0.0 70.0 3.0 3.0 26.0 (ac-hedge) 1)
+    (ac-put! 26.0 0.0 70.0 3.0 3.0 26.0 (ac-hedge) 1)
+    (ac-put! 0.0 0.0 92.0 24.0 5.0 16.0 (ac-concrete) 5)
+    (ac-put! 0.0 5.0 97.0 8.0 7.0 6.0 (rgb 214 206 190) 1)
+    (ac-put! 58.0 7.0 70.0 9.0 0.8 18.0 (ac-steel) 5)
+    (ac-put! 62.0 0.0 62.0 0.8 7.0 0.8 (ac-steel) 2)
+    (ac-put! 62.0 0.0 78.0 0.8 7.0 0.8 (ac-steel) 2)
+    ;; further out: a way up where the houses are low enough
+    (ac-crate! -196.0 0.0 190.0 4.6)
+    (ac-can! 0.0 0.0 252.0 12.0 30.0 (ac-red))
+    (ac-wall! 142.0 -60.0 24.0 3.4 1.2)
+    (ac-wall! 142.0 60.0 24.0 3.4 1.2)
+    (ac-wall! -142.0 -60.0 24.0 3.4 1.2)
+    (ac-wall! -142.0 60.0 24.0 3.4 1.2)))
+
+(defn ac-build! [] : Unit
+  (let [(e : F32) (ac-edge)]
+    (gi! (g-box-n) 0)
+    (ac-push! 0.0 -2.0 0.0 (* e 4.0) 4.0 (* e 4.0) (ac-concrete) 1)   ; slot 0: the ground slab (never drawn, never asked)
+    (ac-push! 0.0 5.0 (- 0.0 e) (* e 2.0) 10.0 4.0 (ac-concrete) 1)
+    (ac-push! 0.0 5.0 e (* e 2.0) 10.0 4.0 (ac-concrete) 1)
+    (ac-push! (- 0.0 e) 5.0 0.0 4.0 10.0 (* e 2.0) (ac-concrete) 1)
+    (ac-push! e 5.0 0.0 4.0 10.0 (* e 2.0) (ac-concrete) 1)
+    (loop [gx -3]
+      (when (<= gx 3)
+        (loop [gz -3]
+          (when (<= gz 3)
+            (when (not (or (and (<= (abs-i gx) 1) (= gz 0)) (and (<= (abs-i gz) 1) (= gx 0)))) (ac-block! gx gz))
+            (recur (+ gz 1))))
+        (recur (+ gx 1))))
+    (gi! (g-rock-lo) 5)
+    (gi! (g-rock-hi) (gi (g-box-n)))
+    (when (= (gi (g-ar-plain)) 0) (ac-square!))
+    (map-set-spawn! 0 0.0 0.5 0.0)
+    (map-set-spawn! 1 30.0 0.5 -40.0)
+    (map-set-spawn! 2 -40.0 0.5 30.0)
+    (map-set-spawn! 3 30.0 0.5 40.0)
+    (gi! (g-spawn-n) 4)
+    (map-set-crown! 0.0 0.0 0.0)
+    (gi! (g-map-id) 4)))

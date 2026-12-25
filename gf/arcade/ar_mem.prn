@@ -1,0 +1,62 @@
+;; gf/arcade/ar_mem.prn -- where ARCADE keeps things.
+;;
+;; Two places, and nothing else: G words 800..899 (one of each: the camera, what the page asks for) and a table with a row for every body
+;; at 0x085000 (one for each: how it moves right now). Row 10 is nobody's: a move is worked out there before it is begun.
+;; Both are in the table in docs/GF_REWRITE_PLAN.md §9.
+
+;; ---- one of each ----------------------------------------------------------------------------------------------------------------------
+(defn g-ar-on [] : I32 800)           ; 1 = a run of ARCADE is on
+(defn g-ar-plain [] : I32 801)        ; tests: 1 = the city without what stands in its streets (SURVIVAL's city, box for box)
+(defn g-ar-demo [] : I32 802)         ; the title's picture: 1 = the runner behind the menu is moving
+
+;; ---- a row for every body ---------------------------------------------------------------------------------------------------------------
+(defn ab-base [] : I32 544768)        ; 0x085000: 11 rows of 128 bytes
+(defn ab-cand [] : I32 10)            ; the row a move is worked out in
+(defn abi [(p : I32) (k : I32)] : I32 (load32 (+ (ab-base) (+ (* p 128) (shl k 2)))))
+(defn abi! [(p : I32) (k : I32) (v : I32)] : Unit (store32! (+ (ab-base) (+ (* p 128) (shl k 2))) v))
+(defn abf [(p : I32) (k : I32)] : F32 (loadf32 (+ (ab-base) (+ (* p 128) (shl k 2)))))
+(defn abf! [(p : I32) (k : I32) (v : F32)] : Unit (storef32! (+ (ab-base) (+ (* p 128) (shl k 2))) v))
+
+;; what the body is doing. On foot the engine moves it, exactly as it moves everybody else; anything else is a move of ARCADE's, and then
+;; the engine is told nothing and the move says where the body is. Cover, swimming and riding have their number already.
+(defn ab-st [] : I32 0)
+(defn st-foot [] : I32 0)
+(defn st-over [] : I32 1)             ; over something with a hand on top
+(defn st-up [] : I32 2)               ; up onto something
+(defn st-cover [] : I32 3)            ; (next)
+(defn st-swim [] : I32 4)             ; (later)
+(defn st-ride [] : I32 5)             ; (later)
+
+(defn ab-k [] : I32 1)                ; ticks into the move
+(defn ab-n [] : I32 2)                ; ... of this many
+(defn ab-fx [] : I32 3) (defn ab-fy [] : I32 4) (defn ab-fz [] : I32 5)      ; F32: where it began
+(defn ab-ox [] : I32 6) (defn ab-oz [] : I32 7)                              ; F32: against the wall
+(defn ab-tx [] : I32 8) (defn ab-ty [] : I32 9) (defn ab-tz [] : I32 10)     ; F32: where it ends
+(defn ab-nx [] : I32 11) (defn ab-nz [] : I32 12)                            ; F32: the wall's face looks this way
+(defn ab-top [] : I32 13)             ; F32: the top of it
+(defn ab-lx [] : I32 14) (defn ab-ly [] : I32 15) (defn ab-lz [] : I32 16)   ; F32: where the last tick of the move left the body
+
+(defn ab-key-run [] : I32 17)         ; 1 = wants to run (the key, the button, or the stick pushed right up)
+(defn ab-run [] : I32 18)             ; 1 = running
+(defn ab-spent [] : I32 19)           ; F32: how much of the breath is gone, 0..1
+(defn ab-jump-was [] : I32 20)
+(defn ab-air [] : I32 21)             ; ticks since the feet were on something
+(defn ab-rest [] : I32 22)            ; ticks since the last move ended
+(defn ab-near [] : I32 23)            ; what the jump key would do here, now: 0 jump, 1 over, 2 up
+(defn ab-look [] : I32 24)            ; ticks till that is looked at again
+(defn ab-overs [] : I32 25) (defn ab-ups [] : I32 26) (defn ab-runs [] : I32 27)    ; how often, for the tests and the page
+(defn ab-low [] : I32 28)             ; 1 = he was down on one knee last tick
+(defn ab-land [] : I32 29)            ; F32: how hard it came down just now, going away again (the knees give)
+
+;; ... and where its hands and feet are drawn (ar_body.prn), easing from pose to pose: 0x085800, 10 rows of 32 F32
+(defn ap-base [] : I32 546816)
+(defn apf [(p : I32) (k : I32)] : F32 (loadf32 (+ (ap-base) (+ (* p 128) (shl k 2)))))
+(defn apf! [(p : I32) (k : I32) (v : F32)] : Unit (storef32! (+ (ap-base) (+ (* p 128) (shl k 2))) v))
+
+(defn ab-clear! [(p : I32)] : Unit (dotimes [k 32] (abi! p k 0)))
+
+;; hundredths and thousandths of a unit, as the shared rules count
+(defn cu [(v : I32)] : F32 (* (f32 v) 0.01))
+(defn mu [(v : I32)] : F32 (* (f32 v) 0.001))
+(defn to-cu [(v : F32)] : I32 (i32 (+ (* v 100.0) 0.5)))
+(defn ticks-of [(ms : I32)] : I32 (/ (+ ms 15) 16))
