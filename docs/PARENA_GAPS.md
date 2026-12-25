@@ -96,3 +96,11 @@ describe the memory core as present.
 Fixing 1, 2 and 5 turns `PARENA/stdlib/shankpit460/` from a prebuilt `.wasm` into 19 modules this fork
 can compile: simulation, bots, the 640x360 software rasteriser, HUD and net. Items 3 and 4 matter for
 any program that uses conversions or `min`/`max`.
+
+## ARCADE (2026-12-25, PARENA `0a4f3c5`): the other way round, on the LLVM backend
+
+`shankpit/cover_rules.prn` writes `(cond ((test) result) (true result))`, which the C backend reads. The LLVM backend stops at it (`emit_llvm:
+unsupported expression form ... in defn cover-kind`) and reads only the flat form `(cond test result :else result)`, which is what gap 1 above says the C
+backend refused. So one rules file cannot serve both. GF's copy (`gf/arcade/shared/cover_rules.prn`) is the same file with every `cond` written flat;
+the numbers and choices are untouched. Not fixed in PARENA from here (nothing is pushed there from GF). Two smaller ones: `tr` is a reserved word that
+a parameter may not be called, and a call that returns `Unit` cannot be bound in a `let` (`let/loop binding initializer has no value`).

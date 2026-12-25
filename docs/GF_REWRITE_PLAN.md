@@ -77,6 +77,7 @@ clean-room rebuild in PARENA (72 commits). It was pushed with its full history t
    and `survival_test.mjs`.
 5. **Do not edit generated files.** The game's JS host is generated from `sp_host.prn`; regenerate it instead.
 6. **Do not push to WOTAN or SHANKPIT `master` from GF work**, and do not touch the live servers, DNS, Vultr or Cloudflare. If a task needs
+   (Founder 2026-12-25: "YOU MUST PUBLISH TO ONLY GF REPO". That is SHANKPIT, PARENA, WOTAN and every other repo. The SHANKPHONE is GF's own.)
    one of those, write it in `docs/QUESTIONS.md` and move on.
 7. **No secrets** in the repo, in logs or in commit messages. Tickets and tokens for tests come from environment variables.
 8. **Stuck for more than an hour, or need a decision?** Write the question in `docs/QUESTIONS.md` with the task ID, then take the next task.
@@ -409,6 +410,10 @@ Milestone 5, **survival parity and the bigger world**:
 Milestone 6, **the construct, portals and voxworld**:
 - [x] V1 (`06c7cca`) · [x] V2 (`8bed6d6`) · [x] V3 (`c3886a8`) · [ ] V4 · [ ] V5 · [ ] V6
 
+Milestone 0, **ARCADE on the phone** (founder 2026-12-25; before everything else. `docs/ARCADE_NORTHSTAR.md`):
+- [x] R1 movement: run, over, up, slide, on SURVIVAL's feet (`2d192e8`) · [x] R2 the raptor (`876acaf`) · [x] R3 SHANKPHONE GF (`7eeac92`)
+- [ ] R4 cover · [ ] R5 The Men, and the raptor's attacks · [ ] R6 sound in the app · [ ] R7 swimming · [ ] R8 cars and boats
+
 Milestone 7, **ships and water** (the tanker off the Osaka garage):
 - [x] W1 (`608cb5f`) · [x] W2 (`79a3477`) · [x] W3 (`6943a6e`)
 
@@ -451,11 +456,16 @@ Claimed by GF:
 | G words 660..699 | queue (Q; reserve) |
 | G words 700..759 | playground (P; reserve) |
 | G words 760..779 | construct (`construct.prn`: scene, on, viewers, bots, portals) |
+| G words 800..899 | ARCADE (`gf/arcade/ar_mem.prn`, `ar_camera.prn`; 834..848 title, world questions, raptor's clock; 850..858 the man's frame) |
 | `0x080000`..`0x081FFF` | survival region (box colours, guns, chests, per-slot) |
 | `0x083000`..`0x0831FF` | construct box colours (V3 reserved it; W1's tanker uses it, the garage and voxworld still take the engine palette) |
 | `0x084000`..`0x0840FF` | water: each player's previous position as the swim hook saw it (W1) |
 | `0x084100`..`0x0841FF` | boats: the launch's state -- position, heading, speed, rider (W2) |
 | `0x082000`..`0x082FFF` | settings block (G4) |
+| `0x085000`..`0x085D7F` | ARCADE: a row for every body (`0x085000`, 11 x 128 bytes), and how each is drawn (`0x085800`) |
+| `0x086000`..`0x0863FF` | ARCADE: a colour and a surface for every box |
+| `0x2E8000`..`0x2FAFFF` | ARCADE: the raptor, unpacked, its joints and its corners |
+| `0x500000`.. | ARCADE's build only: the wasm's own data and stack (`# global-base` in `gf/arcade.modules`) |
 | `0x090000`..`0x0BFFFF` | rigid bodies (P2) |
 | `0x0C0000`..`0x0FFFFF` | audio PCM out (E4) |
 
@@ -467,6 +477,9 @@ E3 moves the engine's own regions: update this table in the same commit.
 |---|---|
 | `gf/engine/` | The 460 engine in PARENA (parity path: `sp_phys`, `sp_sim` `world-step!`, `sp_map*`) |
 | `gf/modes/` | The router (`router.prn`), the mode registry (`modes.prn`, G3), the legacy portal table (`portals.prn`, V1), SURVIVAL (`survival/`) and CONSTRUCT (`construct/`: garage, voxworld, mode) |
+| `gf/arcade/` | ARCADE (`docs/ARCADE_NORTHSTAR.md`); `gf/arcade/shared/`: rules copied from PARENA `0a4f3c5` |
+| `shankphone/` | The app: page, look, Android shell |
+| `gf/art/`, `gf/tools/` | The raptor's model as it was given; what packs it and cuts the icon from it |
 | `gf/ref/c460/` | The 460 C reference headers (parity) · `gf/ref/parity_ref.c` · `gf/ref/v0_shankpit.map` |
 | `gf/tests/` | parity, engine, soak, survival, router, modes, portals, voxworld, construct (node) |
 | `gf/*.modules` | Build manifests (file lists, in order) |

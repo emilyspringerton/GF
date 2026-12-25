@@ -1,3 +1,17 @@
+## 2026-12-25
+
+- **feat(gf): ARCADE, and the app that carries it** (`docs/ARCADE_NORTHSTAR.md`; founder: "movement is actually better than natve", "this is a second
+  chance", "YOU MUST PUBLISH TO ONLY GF REPO"). (sess-20261225-1231-bcf1ed43)
+  - **R1 movement.** On foot SURVIVAL's engine, untouched: `arcade_feel_test` plays the same keys, stick, drags and views into both, and 3,700 ticks are
+    the same 32 bits. On top of it one machine for every move (`gf/arcade/ar_move.prn`): running with a breath, over things, up things, sliding under
+    things. A climb is worked out whole before it is begun. 148 checks, 20,000 random runs: never inside anything, never stuck.
+  - **R2 the raptor.** The founder's rigged model, drawn by the game's own renderer through a skeleton player in PARENA (`ar_model.prn`): 368 faces, 29
+    joints, 13 animations, 58 KB packed.
+  - **R3 SHANKPHONE GF.** A page of its own (host in PARENA, no hand-written JavaScript), a new look, an Android shell cut down from SHANKPIT's, and
+    `.github/workflows/shankphone.yml`, which builds, tests and puts the APK on the release `shankphone-latest`.
+  - The engine is today's shankpit-460 (PARENA `0a4f3c5`) with four more hooks: `mod-move!`, `mod-own-hud?`, `mod-box-kind`, `mod-floor-kind`. Parity unchanged.
+  - Fixed on the way: SURVIVAL's city hangs four towers in the air (so does the C game); here they stand on the street.
+
 ## 2026-11-26
 
 - **feat(gf): SURVIVAL trees and wood** (`gf/modes/survival/sv_trees.prn`, rules from `../PARENA/stdlib/shankpit/tree_rules.prn`):

@@ -2,6 +2,11 @@
 > physics playground. It was forked from `garyredg/SPGF`, Gary's clean-room PARENA rebuild of SHANKPIT; his history is kept and his
 > remote is `gary`. **Plan of record: [`docs/GF_REWRITE_PLAN.md`](docs/GF_REWRITE_PLAN.md). Agents start at [`FREEBUFF.md`](FREEBUFF.md).**
 > The new game lives in `gf/`. `scripts/gf_test.sh` is the bar. The text below this box describes SHANKPIT as it was when it was forked.
+>
+> **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**
+> It is **ARCADE**: you are a raptor in SHANKPIT's city, and you run, slide, go over walls, climb containers and jump from roof to roof. Offline,
+> 365 KB of WebAssembly written in PARENA with its own renderer, no imports. It moves exactly as SURVIVAL does on foot (tested to the bit). Not in it
+> yet: anybody to fight, cover, cars, sound, other players. [`docs/ARCADE_NORTHSTAR.md`](docs/ARCADE_NORTHSTAR.md) · [`shankphone/`](shankphone/README.md)
 
 # SHANKPIT Game Architecture Document
 
