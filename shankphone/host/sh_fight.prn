@@ -129,7 +129,7 @@
               (show! "over" (= ph 3))))
         (toast-show! t)
         (bar! "bar-hp" (/ (* 100 (h 1)) (math/max 1 (h 2)))) (bar! "bar-shield" (h 3)) (bar! "bar-xp" (/ (* 100 (h 8)) (math/max 1 (h 9))))
-        (put! "num-hp" (h 1)) (put! "num-level" (h 10)) (put! "num-time" (clock (h 14))) (put! "num-kills" (h 13))
+        (put! "num-hp" (h 1)) (put! "num-level" (h 10)) (put! "num-time" (clock (h 14))) (put! "num-kills" (h 13)) (put! "word-kills" (if (= (h 13) 1) "kill" "kills"))
         (mark! "bar-hp" "low" (< (* 3 (h 1)) (h 2)))
         ;; the ultimate: the ring is Flow, three times round
         (let [f (h 11)] (do (put! "ult-word" (if (>= f 100) (* 100 (math/floor (/ f 100.0))) "Flow")) (mark! "btn-ult" "ready" (> (h 38) 0))

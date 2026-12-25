@@ -172,7 +172,9 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   .thumb, #stick { margin-bottom: 6vh; }
   .set { gap: 12px; }
   .hand { grid-template-columns: minmax(0, 420px); gap: 12px; } .card { min-height: 0; padding: 20px 18px 14px; } #cards { align-content: center; } #cards-sub { margin-bottom: 14px; }
-  .gun { bottom: calc(var(--foot) + 21vh + 90px); left: 26%; } #boss { bottom: 52vh; width: 60vw; } body[data-mode="run"] #tip { top: calc(var(--top) + 116px); left: 18px; right: 18px; max-width: none; }
+  .gun { bottom: calc(var(--foot) + 21vh + 148px); left: 24%; } #stick { left: 14px; } #boss { bottom: 52vh; width: 60vw; } body[data-mode="run"] #tip { top: calc(var(--top) + 116px); left: 18px; right: 18px; max-width: none; }
+  body[data-mode="run"] .corner { top: calc(50vh - 62px); } .bars { width: min(178px, 44vw); }
+  body[data-mode="run"] #btn-slide { right: 196px; bottom: 188px; } #btn-raise { right: 106px; bottom: 182px; } #btn-car { right: 18px; bottom: 306px; } body[data-drive="1"] #btn-car { bottom: 0; }
   #hurt { top: 25vh; } #warn { top: 17vh; } #fare { top: 42vh; } dl { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

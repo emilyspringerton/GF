@@ -92,8 +92,10 @@
 (defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 (town-ground u v z))
 (defn mod-floor-color [] : I32 (if (rw-on?) (tw-tint (rgb 104 104 110) 1) (rgb 196 190 180)))
 (defn mod-sky-top [] : I32 (rgb 74 126 190))
-(defn mod-sky-mid [] : I32 (rgb 158 192 220))
-(defn mod-sky-horizon [] : I32 (rgb 240 224 198))
+;; in a run the air has the colour its kind of city has (rules/bigo_city_rules.prn, bigo-kind-tint-pm 6)
+(defn haze [] : I32 (let [k (ri (tw-kind))] (mix (tw-pm (bigo-kind-tint-pm k 6 0) (bigo-kind-tint-pm k 6 1) (bigo-kind-tint-pm k 6 2)) (rgb 250 240 226) 90)))
+(defn mod-sky-mid [] : I32 (if (rw-on?) (mix (rgb 158 192 220) (haze) 90) (rgb 158 192 220)))
+(defn mod-sky-horizon [] : I32 (if (rw-on?) (haze) (rgb 240 224 198)))
 (defn mod-draw-world! [] : Unit
   (if (rw-on?) (run-draw! (gf (g-arv-alpha)))
   ;; where you clicked to go
