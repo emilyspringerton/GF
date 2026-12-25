@@ -4,10 +4,10 @@
 ;; every edge, and ten muted player hues. Nothing flashes; the loudest thing on screen is a muzzle.
 
 ;; ---- palette -----------------------------------------------------------------------------------------
-(defn sky-top [] : I32 (rgb 126 150 188))
-(defn sky-mid [] : I32 (rgb 188 190 204))
-(defn sky-horizon [] : I32 (rgb 232 218 200))
-(defn floor-color [] : I32 (rgb 198 190 176))
+(defn sky-top [] : I32 (let [m (mod-sky-top)] (if (!= m -1) m (rgb 126 150 188))))
+(defn sky-mid [] : I32 (let [m (mod-sky-mid)] (if (!= m -1) m (rgb 188 190 204))))
+(defn sky-horizon [] : I32 (let [m (mod-sky-horizon)] (if (!= m -1) m (rgb 232 218 200))))
+(defn floor-color [] : I32 (let [m (mod-floor-color)] (if (!= m -1) m (rgb 198 190 176))))
 (defn wall-color [] : I32 (rgb 120 128 146))
 
 ;; ten player hues, soft but distinct against pale concrete
@@ -90,7 +90,7 @@
                             (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))]
           (when (> (+ fd rad) 0.0)
             (let [mc (mod-box-color i)]
-              (draw-aabb! (bx i) (by i) (bz i) (bw i) (bh i) (bd i) (if (>= mc 0) mc (box-color i)) 1))))
+              (draw-aabb! (bx i) (by i) (bz i) (bw i) (bh i) (bd i) (if (and (!= mc -1) (!= mc 0)) mc (box-color i)) 1))))
         (recur (+ i 1))))
     (mod-draw-world!)))
 
@@ -102,6 +102,8 @@
         (c : F32) (cosf r)
         (s : F32) (sinf r)]
     (draw-ybox! (+ (+ x (* c ox)) (* s oz)) (+ y oy) (+ (+ z (* s ox)) (* (- 0.0 c) oz)) yaw hw hh hd color 2)))
+
+(defn skin-color [] : I32 (rgb 222 178 146))
 
 (defn weapon-color [(w : I32)] : I32
   (case w 0 (rgb 200 202 212) 1 (rgb 96 98 108) 2 (rgb 72 92 76) 3 (rgb 128 86 64) 4 (rgb 50 54 70) (rgb 70 190 210)))
@@ -136,15 +138,20 @@
     ;; the weapon in the right hand, pointing where they aim
     (let [w (p-weapon p)
           (long : F32) (case w 0 0.35 1 0.5 2 0.8 3 0.9 4 1.2 1.1)]
-      (part! x y z yaw 0.95 (+ 2.0 sink) (+ 0.4 long) 0.14 0.16 long (weapon-color w))
-      (when (> (p-is-shooting p) 3)
+      (if (mod-unarmed? p)
+          ;; bare fists, one each side; the right one punches out while the swing shows
+          (let [(jab : F32) (if (> (p-is-shooting p) 0) 0.7 0.0)]
+            (part! x y z yaw 0.95 (+ 2.0 sink) (+ 0.55 jab) 0.2 0.2 0.22 (skin-color))
+            (part! x y z yaw -0.95 (+ 2.0 sink) 0.55 0.2 0.2 0.22 (skin-color)))
+          (part! x y z yaw 0.95 (+ 2.0 sink) (+ 0.4 long) 0.14 0.16 long (weapon-color w)))
+      (when (and (> (p-is-shooting p) 3) (not (mod-unarmed? p)))
         (part! x y z yaw 0.95 (+ 2.0 sink) (+ (+ 0.8 (* long 2.0)) 0.3) 0.3 0.3 0.25 (rgb 255 232 170))))))
 
 (defn draw-players! [(alpha : F32)] : Unit
   (dotimes [i (max-players)]
-    (when (and (alive? i) (!= i (gi (g-view-slot))))
+    (when (and (alive? i) (or (!= i (gi (g-view-slot))) (mod-third-person?)))
       (when (or (= (p-spawn-prot i) 0) (= (bit-and (gi (g-frame)) 4) 0))
-        (draw-player! i alpha)))))
+        (when (not (mod-draw-player! i alpha)) (draw-player! i alpha))))))
 
 ;; ---- world effects -----------------------------------------------------------------------------------------------
 (defn draw-projectiles! [] : Unit
@@ -215,6 +222,8 @@
       (recur (+ y 1)))))
 
 (defn draw-viewmodel! [(p : I32)] : Unit
+  (when (not (mod-viewmodel! p)) (draw-viewmodel-own! p)))   ; a mode may draw its own hands (sp_mods.prn)
+(defn draw-viewmodel-own! [(p : I32)] : Unit
   (let [w (p-weapon p)
         (kick : F32) (* (p-recoil-anim p) 0.14)
         (dip : F32) (if (> (p-reload-timer p) 0) (- (* (sinf (* (f32 (p-reload-timer p)) 0.2)) 0.3) 0.3) 0.0)
@@ -235,7 +244,14 @@
     (let [steel (weapon-color w)
           dark (rgb 44 46 56)]
       (case w
-        0 (do (vm-part! 0.0 0.0 0.0 0.05 0.05 0.2 dark) (vm-part! 0.0 0.02 0.4 0.02 0.07 0.24 steel))
+        0 (if (mod-unarmed? p)
+              ;; both hands: the right fist (and its sleeve) at the usual spot, the left mirrored across the view; the right jabs on a swing
+              (let [(jab : F32) (* (p-recoil-anim p) 0.35)]
+                (vm-part! 0.0 -0.04 (+ 0.18 jab) 0.08 0.08 0.1 (skin-color))
+                (vm-part! 0.0 -0.06 (+ -0.12 jab) 0.06 0.06 0.2 dark)
+                (vm-part! -0.84 -0.04 0.18 0.08 0.08 0.1 (skin-color))
+                (vm-part! -0.84 -0.06 -0.12 0.06 0.06 0.2 dark))
+              (do (vm-part! 0.0 0.0 0.0 0.05 0.05 0.2 dark) (vm-part! 0.0 0.02 0.4 0.02 0.07 0.24 steel)))
         1 (do (vm-part! 0.0 0.0 0.25 0.06 0.08 0.3 steel) (vm-part! 0.0 -0.13 0.08 0.05 0.12 0.06 dark))
         2 (do (vm-part! 0.0 0.0 0.35 0.06 0.08 0.5 steel) (vm-part! 0.0 -0.15 0.2 0.04 0.1 0.06 dark)
               (vm-part! 0.0 0.0 -0.2 0.05 0.07 0.2 dark))
@@ -244,6 +260,6 @@
               (vm-part! 0.0 -0.08 -0.1 0.05 0.12 0.1 dark))
         (do (vm-part! 0.0 0.0 0.0 0.05 0.05 0.16 dark) (vm-part! 0.0 0.0 0.62 0.014 0.055 0.5 steel)))
       (when (> (p-is-shooting p) 3)
-        (when (not (= w 5))
+        (when (not (or (= w 5) (mod-unarmed? p)))
           (vm-part! 0.0 0.02 (case w 3 1.05 4 1.25 2 0.95 0.7) 0.08 0.08 0.06 (rgb 255 236 180)))))
     (gi! (g-cs) 0)))

@@ -52,3 +52,27 @@
 (defn mod-hud! [(me : I32)] : Unit (cond (gf-survival?) (sv-mod-hud! me) (gf-construct?) (cg-mod-hud! me) :else unit))
 (defn mod-title! [] : Bool (if (gf-survival?) (sv-mod-title!) false))
 (defn mod-end! [(alpha : F32)] : Bool (if (gf-survival?) (sv-mod-end! alpha) false))
+
+;; ---- the hooks the engine gained since (SURVIVAL's camera and sky, ARCADE's moves): no mode in this build uses them, so each gives the
+;; arena's answer. ARCADE is a build of its own (gf/arcade.modules) and fills them there.
+(defn mod-floor-color [] : I32 -1)     ; -1 = the engine's own colour
+(defn mod-sky-top [] : I32 -1)
+(defn mod-sky-mid [] : I32 -1)
+(defn mod-sky-horizon [] : I32 -1)
+(defn mod-wheel! [(dir : I32)] : Bool false)
+(defn mod-click! [(x : I32) (y : I32)] : Unit unit)
+(defn mod-rclick! [(x : I32) (y : I32)] : Unit unit)
+(defn mod-viewmodel! [(p : I32)] : Bool false)
+(defn mod-unarmed? [(p : I32)] : Bool false)
+(defn mod-weapon-strip? [] : Bool true)
+(defn mod-camera! [(alpha : F32)] : Bool false)
+(defn mod-third-person? [] : Bool false)
+(defn mod-draw-player! [(p : I32) (alpha : F32)] : Bool false)
+(defn mod-cmd-yaw! [] : F32 (gf (g-cam-yaw)))
+(defn mod-cmd-pitch! [] : F32 (gf (g-cam-pitch)))
+(defn mod-cmd! [] : Unit unit)
+(defn mod-move! [] : Unit unit)
+(defn mod-own-hud? [] : Bool false)
+(defn mod-atmo-tick! [] : Unit unit)
+(defn mod-atmo-fog! [] : Unit unit)
+(defn mod-atmo! [] : Unit unit)

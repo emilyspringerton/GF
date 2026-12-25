@@ -21,7 +21,26 @@
 ;;   mod-draw-world!        draw-arena!, after the boxes    the mode's props (items, chests)
 ;;   mod-hud!               draw-hud!                       the mode's HUD (replaces the score bar)
 ;;   mod-title! -> Bool     render-title!                   true = the mode drew its own title screen
+;;   mod-wheel! -> Bool      sp-zoom (the mouse wheel)       true = the mode used the wheel (zoom); the arena build has no use for it
+;;   mod-click! (x y)       sp-click (a mouse click)        a click on the picture at framebuffer pixel (x, y): click-to-move
+;;   mod-rclick! (x y)      sp-rclick (a right click)       the same for the right button: SURVIVAL's attack / move order
+;;   mod-unarmed? -> Bool   draw-player!, draw-viewmodel!   true = player p's knife is drawn as bare fists
+;;   mod-viewmodel! -> Bool draw-viewmodel!, first          true = the mode drew the first-person hands itself (SURVIVAL's cast poses)
+;;   mod-weapon-strip? -> Bool  draw-ammo!                  false = the mode draws its own action bars instead of the six-slot strip
+;;   mod-camera! -> Bool    game-camera!                    true = the mode placed the camera (third person)
+;;   mod-third-person? -> Bool  draw-players!, render-play! true = the hero's own body is drawn and the view model hidden
+;;   mod-draw-player! -> Bool  draw-players!, per body      true = the mode drew player p's body itself (SURVIVAL: a Druid in Tree Form)
+;;   mod-cmd-yaw! / -pitch! -> F32  apply-local-cmd!        the yaw / pitch the hero's command carries (default: the camera's)
+;;   mod-cmd!               gather-cmd!, last               the mode may overwrite the command (click-to-move steering)
+;;   mod-move!              sim-tick!, before the world step every body's inputs are in: a mode's own moves start here (GF ARCADE:
+;;                                                            run, vault, climb -- gf/arcade/), and mod-tick! finishes them
+;;   mod-own-hud? -> Bool   render-play!                    true = the page draws the HUD itself, over the picture (GF ARCADE)
 ;;   mod-end! -> Bool       render-end!                     true = the mode drew its own end screen
+;;   mod-atmo-tick!         sp-frame, before the render      the mode's clock and atmosphere state, once a frame
+;;                                                            (SURVIVAL's sky: sv_sky.prn)
+;;   mod-atmo-fog!          setup-fog!, after the engine's   the mode may pull the distance fog in (visibility)
+;;   mod-atmo!              render-play!, after the scene    a whole-frame grade over the world (haze, rain,
+;;                                                            night, a lightning bolt), before the tags and the HUD
 
 (defn mod-init! [] : Unit unit)
 (defn mod-active? [] : Bool false)
@@ -34,6 +53,28 @@
 (defn mod-hitscan! [(p : I32) (ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32)] : Unit unit)
 (defn mod-box-color [(i : I32)] : I32 -1)
 (defn mod-draw-world! [] : Unit unit)
+(defn mod-floor-color [] : I32 -1)     ; -1 = the engine's own colour
+(defn mod-sky-top [] : I32 -1)
+(defn mod-sky-mid [] : I32 -1)
+(defn mod-sky-horizon [] : I32 -1)
 (defn mod-hud! [(me : I32)] : Unit unit)
 (defn mod-title! [] : Bool false)
 (defn mod-end! [(alpha : F32)] : Bool false)
+
+(defn mod-wheel! [(dir : I32)] : Bool false)
+(defn mod-click! [(x : I32) (y : I32)] : Unit unit)
+(defn mod-rclick! [(x : I32) (y : I32)] : Unit unit)
+(defn mod-viewmodel! [(p : I32)] : Bool false)
+(defn mod-unarmed? [(p : I32)] : Bool false)
+(defn mod-weapon-strip? [] : Bool true)
+(defn mod-camera! [(alpha : F32)] : Bool false)
+(defn mod-third-person? [] : Bool false)
+(defn mod-draw-player! [(p : I32) (alpha : F32)] : Bool false)
+(defn mod-cmd-yaw! [] : F32 (gf (g-cam-yaw)))
+(defn mod-cmd-pitch! [] : F32 (gf (g-cam-pitch)))
+(defn mod-cmd! [] : Unit unit)
+(defn mod-move! [] : Unit unit)
+(defn mod-own-hud? [] : Bool false)
+(defn mod-atmo-tick! [] : Unit unit)
+(defn mod-atmo-fog! [] : Unit unit)
+(defn mod-atmo! [] : Unit unit)
