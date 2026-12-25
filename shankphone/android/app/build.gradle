@@ -1,0 +1,62 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GF's SHANKPHONE. It has its own application id, so it installs beside SHANKPIT's SHANKPHONE and never replaces it.
+// versionCode has to go up for an update to install; CI passes the run number.
+def buildNumber = System.getenv('SHANKPHONE_BUILD')
+def versionCodeValue = buildNumber ? buildNumber.toInteger() : 1
+def keystorePath = System.getenv('SHANKPHONE_KEYSTORE')
+
+// the page: scripts/shankphone_web.sh builds it, nothing of it is kept in the repo
+def web = file(System.getenv('SHANKPHONE_WEB') ?: '../../build-web')
+if (!new File(web, 'arcade.wasm').exists()) throw new GradleException("no page in ${web}: run scripts/shankphone_web.sh ${web} first")
+
+android {
+    namespace 'industrial.einhorn.gf.shankphone'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'industrial.einhorn.gf.shankphone'
+        minSdk 26
+        targetSdk 34
+        versionCode versionCodeValue
+        versionName "gf-${versionCodeValue}"
+    }
+
+    buildFeatures { buildConfig true }
+    sourceSets { main { assets.srcDirs = [web] } }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('SHANKPHONE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SHANKPHONE_KEY_ALIAS')
+                keyPassword System.getenv('SHANKPHONE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // clean builds are the gate: a lint warning fails the build, and so does a javac one
+    lint {
+        abortOnError true
+        warningsAsErrors true
+        checkReleaseBuilds true
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.compilerArgs += ['-Xlint:all', '-Werror'] }

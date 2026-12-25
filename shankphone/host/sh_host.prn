@@ -1,0 +1,382 @@
+;; shankphone/host/sh_host.prn -- GF's SHANKPHONE: the page around the game. PARENA, compiled to TypeScript, type-stripped to host.js
+;; (scripts/shankphone_web.sh). There is no hand-written JavaScript, and there is no game in here: arcade.wasm (gf/arcade/) imports nothing, so a
+;; page has to do the few things only a page can --
+;;   the picture   the wasm paints 640 x 360; it goes on the canvas twice as big with hard edges, and the screen does the rest
+;;   the hands     a stick that starts where your thumb lands, a drag anywhere else to look, three buttons; or a mouse, a keyboard, a pad.
+;;                 They become the engine's own inputs (sp_pad, sp_mouse, sp_key ...): the same ones SURVIVAL's page sends
+;;   the words     the jump button says what it would do (sp_near), the run button shows how much breath is left (sp_breath)
+;;   the screens   home (the game plays itself behind it), playing, and a sheet over either
+;; window.GfShell is the app around the page, if there is one (shankphone/android): full screen, which way up, a small buzz. A plain browser has
+;; none and everything still works.
+
+(def nat null)                  ; window.GfShell
+(def x null)                    ; arcade.wasm's exports
+(def mem null)
+(def screen null)
+(def pen null)
+(def small null)                ; the 640 x 360 the wasm paints
+(def small-pen null)
+(def image null)
+(def view "home")               ; home, play
+(def sheet "")                  ; "", pause, settings
+
+(def look-speed 5)
+(def buzz true)
+(def side "left")
+(def told false)                ; the one thing there is to say has been said
+
+(def stick-id -1)               ; the finger on the stick
+(def stick-x 0.0) (def stick-y 0.0)      ; where it landed
+(def lx 0.0) (def ly 0.0)       ; how far it pushes, -1..1
+(def look-id -1)                ; the finger (or the mouse) that looks round
+(def look-x 0.0) (def look-y 0.0) (def look-far 0.0)
+(def look-mouse false)
+(def chord false)
+(def held null)                 ; pointer id -> the button it is on
+
+(def shown-near -1) (def shown-breath -1) (def shown-run -1) (def was-moving 0) (def tip-until 0.0)
+
+;; ---- the page ----------------------------------------------------------------------------------------------------------------------------------
+(defn doc [] : Any (js/global "document"))
+(defn win [] : Any (js/global "window"))
+(defn body [] : Any (js/get (doc) "body"))
+(defn el [(id : String)] : Any (js/call (doc) "getElementById" id))
+(defn now [] : F64 (js/call (js/global "performance") "now"))
+(defn set-text! [(id : String) (t : Any)] : Unit (js/set! (el id) "textContent" t))
+(defn set-hidden! [(id : String) (h : Bool)] : Unit (js/set! (el id) "hidden" h))
+(defn data! [(e : Any) (k : String) (v : Any)] : Unit (js/aset! (js/get e "dataset") k (str v)))
+(defn class! [(id : String) (c : String) (on : Bool)] : Unit (js/call (js/get (el id) "classList") "toggle" c on))
+(defn on! [(id : String) (ev : String) (f : Any)] : Unit (js/call (el id) "addEventListener" ev f))
+(defn trouble! [(e : Any)] : Unit
+  (do (set-text! "trouble" (str "ARCADE could not start: " e))
+      (set-hidden! "trouble" false)))
+
+(defn recall [(k : String) (dflt : String)] : String
+  (let [v (js/call (js/get (win) "localStorage") "getItem" k)] (if (js/null? v) dflt v)))
+(defn keep! [(k : String) (v : Any)] : Unit (js/call (js/get (win) "localStorage") "setItem" k (str v)))
+(defn num [(s : Any)] : F64 (js/call-fn (js/global "parseFloat") s))
+
+(defn shell! [(what : String) (v : I32)] : Unit
+  (when (not (js/null? nat))
+    (cond (= what "play") (js/call nat "play" v)
+          (= what "tap") (when buzz (js/call nat "tap" v))
+          :else unit)))
+
+;; ---- the screens ----------------------------------------------------------------------------------------------------------------------------------
+(defn paint-state! [] : Unit
+  (do (data! (body) "view" view)
+      (set-hidden! "sheet" (= sheet ""))
+      (when (!= sheet "")
+        (do (data! (el "sheet") "kind" sheet)
+            (set-text! "sheet-title" (if (= sheet "pause") "Paused" "Settings"))))))
+
+(defn let-go! [] : Unit
+  (do (set! stick-id -1) (set! lx 0.0) (set! ly 0.0) (knob!) (class! "stick" "live" false)
+      (js/set! (js/get (el "stick") "style") "translate" "none")
+      (set! look-id -1) (set! chord false) (set! held (js/obj))
+      (class! "btn-run" "down" false) (class! "btn-slide" "down" false) (class! "btn-jump" "down" false)
+      (when (not (js/null? x))
+        (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0)
+            (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_steer" 0) (js/call x "sp_cam_run" 0)))))
+
+(defn go-home! [] : Unit
+  (do (let-go!) (set! view "home") (set! sheet "")
+      (js/call x "sp_attract") (js/call x "sp_pause" 0)
+      (shell! "play" 0)
+      (paint-state!)))
+(defn go-play! [] : Unit
+  (do (let-go!) (set! view "play") (set! sheet "")
+      (js/call x "sp_play") (js/call x "sp_lock" 1) (js/call x "sp_pause" 0)
+      (shell! "play" 1)
+      (paint-state!)
+      (when (not told)
+        (do (set! told true) (keep! "told" "1")
+            (say! "Yellow edges are the ones you can grab. Run at them and jump." 7000.0)))))
+(defn open-sheet! [(kind : String)] : Unit
+  (do (let-go!) (set! sheet kind)
+      (when (= view "play") (js/call x "sp_pause" 1))
+      (paint-state!)
+      (js/call (el (if (= kind "pause") "btn-resume" "btn-done")) "focus")))
+(defn close-sheet! [] : Unit
+  (do (set! sheet "") (js/call x "sp_pause" 0) (paint-state!)))
+
+(defn say! [(t : String) (ms : F64)] : Unit
+  (do (set-text! "tip" t) (set-hidden! "tip" false) (set! tip-until (+ (now) ms))))
+
+;; the app's Back: a sheet closes, a game pauses, the first screen lets the app go. true = something was done with it
+(defn on-back [] : Bool
+  (cond (js/null? x) false
+        (!= sheet "") (do (close-sheet!) true)
+        (= view "play") (do (open-sheet! "pause") true)
+        :else false))
+
+(defn on-play [(e : Any)] : Unit (when (not (js/null? x)) (go-play!)))
+(defn on-settings [(e : Any)] : Unit (when (not (js/null? x)) (open-sheet! "settings")))
+(defn on-pause [(e : Any)] : Unit (open-sheet! "pause"))
+(defn on-close [(e : Any)] : Unit (close-sheet!))
+(defn on-quit [(e : Any)] : Unit (go-home!))
+(defn on-view [(e : Any)] : Unit
+  (let [v (js/call x "sp_view_next")]
+    (say! (cond (= v 0) "From behind" (= v 1) "From above" :else "Through its eyes") 1300.0)))
+
+;; ---- settings -------------------------------------------------------------------------------------------------------------------------------------
+(defn press-one! [(sel : String) (key : String) (v : String)] : Unit
+  (let [all (js/call (doc) "querySelectorAll" sel)]
+    (dotimes [i (js/get all "length")]
+      (let [b (js/aget all i)]
+        (js/call b "setAttribute" "aria-pressed" (if (= (js/aget (js/get b "dataset") key) v) "true" "false"))))))
+(defn paint-settings! [] : Unit
+  (do (js/set! (el "set-look") "value" (str look-speed))
+      (data! (body) "stick" side)
+      (press-one! "[data-stick-side]" "stickSide" side)
+      (press-one! "[data-buzz]" "buzz" (if buzz "1" "0"))))
+(defn on-look-speed [(e : Any)] : Unit
+  (do (set! look-speed (num (js/get (el "set-look") "value"))) (keep! "look" look-speed)))
+(defn on-pick [(e : Any)] : Unit
+  (let [b (js/call (js/get e "target") "closest" "button")]
+    (when (not (js/null? b))
+      (let [d (js/get b "dataset")]
+        (when (not (js/null? (js/get d "stickSide"))) (do (set! side (js/get d "stickSide")) (keep! "side" side)))
+        (when (not (js/null? (js/get d "buzz"))) (do (set! buzz (= (js/get d "buzz") "1")) (keep! "buzz" (if buzz "1" "0")) (shell! "tap" 1)))
+        (paint-settings!)))))
+
+;; ---- hands: what they are ---------------------------------------------------------------------------------------------------------------------------
+(defn hands! [(h : String)] : Unit
+  (when (!= (js/get (js/get (body) "dataset") "hands") h) (data! (body) "hands" h)))
+(defn playing? [] : Bool (and (not (js/null? x)) (and (= view "play") (= sheet ""))))
+
+;; ---- the stick: it starts where the thumb lands ---------------------------------------------------------------------------------------------------------
+(defn stick-reach [] : F64 58.0)
+(defn knob! [] : Unit
+  (js/set! (js/get (el "knob") "style") "transform" (str "translate(" (* lx 42.0) "px," (* ly 42.0) "px)")))
+(defn steer! [] : Unit
+  ;; a drag turns the raptor as well while a thumb is on the stick; standing still, you only look round
+  (js/call x "sp_cam_steer" (if (and (>= look-id 0) (and (not look-mouse) (>= stick-id 0))) 1 0)))
+(defn on-stick-down [(e : Any)] : Unit
+  (when (and (playing?) (< stick-id 0))
+    (if (= (js/get e "pointerType") "mouse")
+        (on-look-down e)
+        (let [s (el "stick")]
+          (do (js/call e "preventDefault")
+              (hands! "touch")
+              (js/set! (js/get s "style") "translate" "none")
+              (let [r (js/call s "getBoundingClientRect")]
+                (do (set! stick-id (js/get e "pointerId"))
+                    (set! stick-x (js/get e "clientX")) (set! stick-y (js/get e "clientY"))
+                    (js/set! (js/get s "style") "translate"
+                             (str (- stick-x (+ (js/get r "left") (/ (js/get r "width") 2.0))) "px " (- stick-y (+ (js/get r "top") (/ (js/get r "height") 2.0))) "px"))))
+              (class! "stick" "live" true)
+              (js/call (el "zone-stick") "setPointerCapture" stick-id)
+              (steer!))))))
+(defn on-stick-move [(e : Any)] : Unit
+  (if (= (js/get e "pointerId") stick-id)
+      (let [dx (/ (- (js/get e "clientX") stick-x) (stick-reach))
+            dy (/ (- (js/get e "clientY") stick-y) (stick-reach))
+            l (math/sqrt (+ (* dx dx) (* dy dy)))
+            k (if (> l 1.0) (/ 1.0 l) 1.0)]
+        (do (set! lx (* dx k)) (set! ly (* dy k)) (knob!)))
+      (on-look-move e)))
+(defn on-stick-up [(e : Any)] : Unit
+  (if (= (js/get e "pointerId") stick-id)
+      (do (set! stick-id -1) (set! lx 0.0) (set! ly 0.0) (knob!) (class! "stick" "live" false)
+          (js/set! (js/get (el "stick") "style") "translate" "none")
+          (steer!))
+      (on-look-up e)))
+
+;; ---- looking round; and with a mouse, a click walks there, both buttons run ----------------------------------------------------------------------------------
+(defn on-look-down [(e : Any)] : Unit
+  (when (and (playing?) (< look-id 0))
+    (do (js/call e "preventDefault")
+        (set! look-id (js/get e "pointerId"))
+        (set! look-mouse (= (js/get e "pointerType") "mouse"))
+        (hands! (if look-mouse "keys" "touch"))
+        (set! look-x (js/get e "clientX")) (set! look-y (js/get e "clientY")) (set! look-far 0.0) (set! chord false)
+        (js/call (js/get e "currentTarget") "setPointerCapture" look-id)
+        (js/call x "sp_cam_hold" 1)
+        (if look-mouse (js/call x "sp_cam_steer" (if (= (js/get e "button") 2) 1 0)) (steer!)))))
+(defn abs [(v : F64)] : F64 (if (< v 0.0) (- 0.0 v) v))
+(defn on-look-move [(e : Any)] : Unit
+  (when (and (playing?) (= (js/get e "pointerId") look-id))
+    (let [dx (- (js/get e "clientX") look-x)
+          dy (- (js/get e "clientY") look-y)
+          ;; the engine turns 0.15 degrees a mouse step; a drag of 100 is 20 + 8 x speed degrees
+          k (/ (+ 0.2 (* 0.08 look-speed)) 0.15)]
+      (do (set! look-x (js/get e "clientX")) (set! look-y (js/get e "clientY"))
+          (set! look-far (+ look-far (+ (abs dx) (abs dy))))
+          (when look-mouse
+            (let [both (= (bit-and (js/get e "buttons") 3) 3)]
+              (do (when both (set! chord true))
+                  (js/call x "sp_cam_run" (if both 1 0)))))
+          (js/call x "sp_mouse" (* dx k) (* dy (* k 0.8)))))))
+(defn on-look-up [(e : Any)] : Unit
+  (when (= (js/get e "pointerId") look-id)
+    (do (set! look-id -1)
+        (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_run" 0) (js/call x "sp_cam_steer" 0)
+        (when (and look-mouse (and (not chord) (and (< look-far 8.0) (= (js/get e "type") "pointerup"))))
+          (js/call x "sp_click" (pic-x e) (pic-y e))))))
+(defn on-wheel [(e : Any)] : Unit
+  (when (playing?)
+    (do (js/call e "preventDefault")
+        (when (!= (js/get e "deltaY") 0.0) (js/call x "sp_zoom" (if (> (js/get e "deltaY") 0.0) -1 1))))))
+;; the picture covers the screen: a point on the screen -> the wasm's own pixel
+(defn pic-scale [(r : Any)] : F64
+  (let [a (/ (js/get r "width") 640.0) b (/ (js/get r "height") 360.0)] (if (> a b) a b)))
+(defn pic-x [(e : Any)] : I32
+  (let [r (js/call screen "getBoundingClientRect")]
+    (math/floor (+ 320.0 (/ (- (js/get e "clientX") (+ (js/get r "left") (/ (js/get r "width") 2.0))) (pic-scale r))))))
+(defn pic-y [(e : Any)] : I32
+  (let [r (js/call screen "getBoundingClientRect")]
+    (math/floor (+ 180.0 (/ (- (js/get e "clientY") (+ (js/get r "top") (/ (js/get r "height") 2.0))) (pic-scale r))))))
+
+;; ---- the three buttons ------------------------------------------------------------------------------------------------------------------------------------
+(defn act! [(k : String) (on : Bool)] : Unit
+  (cond (= k "jump") (js/call x "sp_key" 32 (if on 1 0))
+        (= k "slide") (js/call x "sp_key" 67 (if on 1 0))
+        (= k "run") (js/call x "sp_run" (if on 1 0))
+        :else unit))
+(defn on-act-down [(e : Any)] : Unit
+  (let [b (js/get e "currentTarget") k (js/get (js/get b "dataset") "key")]
+    (when (playing?)
+      (do (js/call e "preventDefault") (js/call e "stopPropagation")
+          (hands! "touch")
+          (js/call b "setPointerCapture" (js/get e "pointerId"))
+          (js/aset! held (str (js/get e "pointerId")) k)
+          (js/call (js/get b "classList") "add" "down")
+          (act! k true)))))
+(defn on-act-up [(e : Any)] : Unit
+  (let [pid (str (js/get e "pointerId")) k (js/aget held pid)]
+    (when (not (js/null? k))
+      (do (js/aset! held pid null)
+          (js/call (js/get (js/get e "currentTarget") "classList") "remove" "down")
+          (when (not (js/null? x)) (act! k false))))))
+
+;; ---- keyboard and pads ----------------------------------------------------------------------------------------------------------------------------------------
+(defn on-keydown [(e : Any)] : Unit
+  (let [k (js/get e "keyCode")]
+    (cond (js/null? x) unit
+          (= k 27) (if (= view "play") (if (= sheet "") (open-sheet! "pause") (close-sheet!)) (when (!= sheet "") (close-sheet!)))
+          (playing?)
+            (when (not (or (js/get e "ctrlKey") (or (js/get e "metaKey") (js/get e "altKey"))))
+              (do (hands! "keys")
+                  (js/call e "preventDefault")
+                  (js/call x "sp_key" k 1)))
+          :else unit)))
+(defn on-keyup [(e : Any)] : Unit (when (playing?) (js/call x "sp_key" (js/get e "keyCode") 0)))
+(defn pad-mask [(gp : Any)] : I32
+  (let [bs (js/get gp "buttons") n (math/min 16 (js/get bs "length"))]
+    (loop [i 0 m 0] (if (< i n) (recur (+ i 1) (if (js/get (js/aget bs i) "pressed") (bit-or m (shl 1 i)) m)) m))))
+(defn pad-value [(gp : Any) (i : I32)] : F64
+  (let [b (js/aget (js/get gp "buttons") i)] (if (js/null? b) 0.0 (js/get b "value"))))
+(def start-was false)
+;; the thumb's stick is pad 0; real pads are 1..3
+(defn pads! [] : Unit
+  (let [gps (js/call (js/global "navigator") "getGamepads")]
+    (dotimes [i 3]
+      (let [gp (js/aget gps i)]
+        (when (not (js/null? gp))
+          (let [ax (js/get gp "axes") m (pad-mask gp)]
+            (do (when (or (!= m 0) (> (+ (abs (js/aget ax 0)) (abs (js/aget ax 1))) 0.4)) (hands! "keys"))
+                (js/call x "sp_pad" (+ i 1) (js/aget ax 0) (js/aget ax 1) (js/aget ax 2) (js/aget ax 3) (pad-value gp 6) (pad-value gp 7) m)
+                (let [start (!= (bit-and m 512) 0)]
+                  (do (when (and start (not start-was)) (if (= sheet "") (open-sheet! "pause") (close-sheet!)))
+                      (set! start-was start))))))))))
+
+;; ---- a picture -------------------------------------------------------------------------------------------------------------------------------------------------
+(defn words! [(t : F64)] : Unit
+  (let [near (js/call x "sp_near") run (js/call x "sp_running") breath (math/floor (/ (js/call x "sp_breath") 10.0)) moving (js/call x "sp_moving")]
+    (do
+      (when (!= near shown-near)
+        (do (set! shown-near near)
+            (data! (el "btn-jump") "near" near)
+            (set-text! "jump-word" (cond (= near 1) "Over" (= near 2) "Climb" :else "Jump"))))
+      (when (!= breath shown-breath)
+        (do (set! shown-breath breath)
+            (js/set! (js/get (el "breath") "style") "strokeDashoffset" (str (- 100 breath)))
+            (class! "btn-run" "spent" (< breath 26))))
+      (when (!= run shown-run) (do (set! shown-run run) (class! "btn-run" "on" (= run 1))))
+      (when (and (= was-moving 0) (!= moving 0)) (shell! "tap" 1))
+      (set! was-moving moving)
+      (when (and (> tip-until 0.0) (> t tip-until)) (do (set! tip-until 0.0) (set-hidden! "tip" true))))))
+
+(defn frame [(t : F64)] : Unit
+  (do (js/call (win) "requestAnimationFrame" (callback frame))
+      (when (playing?)
+        (do (pads!)
+            (js/call x "sp_pad" 0 lx ly 0.0 0.0 0.0 0.0 0)))
+      (js/call x "sp_frame" t)
+      (js/call small-pen "putImageData" image 0 0)
+      (js/call pen "drawImage" small 0 0 1280 720)
+      (when (playing?) (words! t))))
+
+;; ---- starting --------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn on-hide [(e : Any)] : Unit
+  (when (and (js/get (doc) "hidden") (playing?)) (open-sheet! "pause")))
+(defn on-blur [(e : Any)] : Unit (when (playing?) (let-go!)))
+(defn no! [(e : Any)] : Unit (js/call e "preventDefault"))
+
+(defn hold! [(id : String)] : Unit
+  (do (on! id "pointerdown" (callback on-act-down))
+      (on! id "pointerup" (callback on-act-up))
+      (on! id "pointercancel" (callback on-act-up))
+      (on! id "lostpointercapture" (callback on-act-up))))
+(defn wire! [] : Unit
+  (do
+    (on! "btn-play" "click" (callback on-play))
+    (on! "btn-settings" "click" (callback on-settings))
+    (on! "btn-pause" "click" (callback on-pause))
+    (on! "btn-view" "click" (callback on-view))
+    (on! "btn-resume" "click" (callback on-close))
+    (on! "btn-done" "click" (callback on-close))
+    (on! "btn-restart" "click" (callback on-play))
+    (on! "btn-quit" "click" (callback on-quit))
+    (on! "set-look" "input" (callback on-look-speed))
+    (on! "sheet" "click" (callback on-pick))
+    (hold! "btn-jump") (hold! "btn-slide") (hold! "btn-run")
+    (on! "zone-stick" "pointerdown" (callback on-stick-down)) (on! "zone-stick" "pointermove" (callback on-stick-move))
+    (on! "zone-stick" "pointerup" (callback on-stick-up)) (on! "zone-stick" "pointercancel" (callback on-stick-up))
+    (on! "zone-look" "pointerdown" (callback on-look-down)) (on! "zone-look" "pointermove" (callback on-look-move))
+    (on! "zone-look" "pointerup" (callback on-look-up)) (on! "zone-look" "pointercancel" (callback on-look-up))
+    (js/call (el "play") "addEventListener" "wheel" (callback on-wheel) (js/obj "passive" false))
+    (js/call (doc) "addEventListener" "contextmenu" (callback no!))
+    (js/call (win) "addEventListener" "keydown" (callback on-keydown))
+    (js/call (win) "addEventListener" "keyup" (callback on-keyup))
+    (js/call (win) "addEventListener" "blur" (callback on-blur))
+    (js/call (doc) "addEventListener" "visibilitychange" (callback on-hide))))
+
+(defn on-response [(r : Any)] : Any
+  (if (js/get r "ok") (js/call r "arrayBuffer") (js/call (js/global "Promise") "reject" (str "arcade.wasm: HTTP " (js/get r "status")))))
+(defn on-bytes [(b : Any)] : Any (js/call (js/global "WebAssembly") "instantiate" b (js/obj)))
+(defn on-game [(result : Any)] : Unit
+  (do
+    (set! x (js/get (js/get result "instance") "exports"))
+    (set! mem (js/get x "memory"))
+    (js/call x "sp_init")
+    (set! image (js/new "ImageData" (js/new "Uint8ClampedArray" (js/get mem "buffer") (js/call x "sp_fb_addr") 921600) 640 360))
+    (js/call x "sp_attract")
+    (let [b (el "btn-play")] (do (js/set! b "disabled" false) (js/set! b "textContent" "Play")))
+    (js/call (win) "requestAnimationFrame" (callback frame))))
+
+(defn boot [] : Unit
+  (do
+    (set! nat (if (js/defined? "GfShell") (js/global "GfShell") null))
+    (js/set! (win) "gfBack" (callback on-back))
+    (set! held (js/obj))
+    (set! screen (el "screen"))
+    (set! pen (js/call screen "getContext" "2d" (js/obj "alpha" false)))
+    (js/set! pen "imageSmoothingEnabled" false)
+    (set! small (js/call (doc) "createElement" "canvas"))
+    (js/set! small "width" 640) (js/set! small "height" 360)
+    (set! small-pen (js/call small "getContext" "2d" (js/obj "alpha" false)))
+    (set! look-speed (num (recall "look" "5")))
+    (set! side (recall "side" "left"))
+    (set! buzz (= (recall "buzz" "1") "1"))
+    (set! told (= (recall "told" "0") "1"))
+    (paint-settings!)
+    (paint-state!)
+    (wire!)
+    (js/call (js/call (js/call (js/call (js/call-fn (js/global "fetch") "arcade.wasm") "then" (callback on-response))
+                               "then" (callback on-bytes))
+                      "then" (callback on-game))
+             "catch" (callback trouble!))))
+
+(start (boot))

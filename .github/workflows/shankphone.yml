@@ -1,0 +1,125 @@
+name: SHANKPHONE GF
+
+# GF's own SHANKPHONE. Builds ARCADE and the page around it from source, tests them, packs them into the Android app and puts the APK where a
+# phone can fetch it without signing in:
+#   https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk
+# It installs beside SHANKPIT's SHANKPHONE (another application id). Nothing here touches the SHANKPIT repo.
+
+on:
+  push:
+    branches: [ "master" ]
+    paths:
+      - 'gf/**'
+      - 'shankphone/**'
+      - 'scripts/gf_*.sh'
+      - 'scripts/shankphone_web.sh'
+      - 'scripts/ts_strip.mjs'
+      - '.github/workflows/shankphone.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # the rolling release
+
+concurrency:
+  group: shankphone
+  cancel-in-progress: false
+
+env:
+  # the PARENA compiler GF builds with. Pinned: somebody else works on PARENA's main, and this build must not move when they do
+  PARENA_REF: 0a4f3c52e9af56090e6b6fd8b2361817974c069f
+
+jobs:
+  apk:
+    name: Build, test, package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: GF }
+      - uses: actions/checkout@v4
+        with: { repository: emilyspringerton/PARENA, ref: '${{ env.PARENA_REF }}', path: PARENA }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: LLVM 18
+        run: |
+          set -euo pipefail
+          [ -x /usr/lib/llvm-18/bin/opt ] && [ -x /usr/lib/llvm-18/bin/wasm-ld ] || { sudo apt-get update -qq; sudo apt-get install -y -qq llvm-18 lld-18 >/dev/null; }
+          ls /usr/lib/llvm-18/bin/{opt,llc,wasm-ld,llvm-nm,llvm-objdump}
+      - name: Every GF test
+        working-directory: GF
+        env: { LLVM_TOOLCHAIN_ROOT: / }
+        run: |
+          set -euo pipefail
+          make -C ../PARENA .parena-bootstrap >/dev/null
+          scripts/gf_test.sh
+      - name: The page
+        working-directory: GF
+        env: { LLVM_TOOLCHAIN_ROOT: / }
+        run: |
+          set -euo pipefail
+          scripts/shankphone_web.sh "$RUNNER_TEMP/web"
+          node shankphone/tools/verify.mjs "$RUNNER_TEMP/web"
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android SDK and Gradle
+        run: |
+          set -euo pipefail
+          SDK="$RUNNER_TEMP/android-sdk"; mkdir -p "$SDK/cmdline-tools"
+          curl -sSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/clt.zip" https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q "$RUNNER_TEMP/clt.zip" -d "$SDK/cmdline-tools"; mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools" >/dev/null
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"; echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          curl -sSL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/gradle-8.7/bin" >> "$GITHUB_PATH"
+
+      # Android only installs an update over an app signed with the same key. The founder's own key is used if this repo has it (the secrets
+      # SHANKPIT's repo has, by the same names). Until then a key is made here once and kept in this repo's Actions cache, never in the repo;
+      # if the cache ever loses it, the next APK has to be installed fresh (uninstall first).
+      - name: A signing key that stays the same
+        id: key
+        uses: actions/cache@v4
+        with:
+          path: ~/gf-shankphone.keystore
+          key: gf-shankphone-key-v1
+      - name: Lint and assemble
+        working-directory: GF
+        env:
+          SHANKPHONE_BUILD: ${{ github.run_number }}
+          KEYSTORE_B64: ${{ secrets.SHANKPIT_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.SHANKPIT_ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.SHANKPIT_ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.SHANKPIT_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export SHANKPHONE_WEB="$RUNNER_TEMP/web"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"; export SHANKPHONE_KEYSTORE="$RUNNER_TEMP/release.keystore"
+            export SHANKPHONE_KEYSTORE_PASSWORD="$KEYSTORE_PW" SHANKPHONE_KEY_ALIAS="$KEYSTORE_ALIAS" SHANKPHONE_KEY_PASSWORD="$KEY_PW"
+          else
+            [ -f "$HOME/gf-shankphone.keystore" ] || keytool -genkeypair -keystore "$HOME/gf-shankphone.keystore" -storepass gf-sideload -keypass gf-sideload \
+              -alias gf -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=GF SHANKPHONE sideload" >/dev/null 2>&1
+            export SHANKPHONE_KEYSTORE="$HOME/gf-shankphone.keystore" SHANKPHONE_KEYSTORE_PASSWORD=gf-sideload SHANKPHONE_KEY_ALIAS=gf SHANKPHONE_KEY_PASSWORD=gf-sideload
+          fi
+          gradle -p shankphone/android :app:lintRelease :app:assembleRelease --no-daemon --stacktrace
+          cp shankphone/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SHANKPHONE-GF.apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/SHANKPHONE-GF.apk" | grep -m1 SHA-256
+          unzip -l "$RUNNER_TEMP/SHANKPHONE-GF.apk" | grep assets/
+      - name: Lint's report, if it failed
+        if: failure()
+        run: cat GF/shankphone/android/app/build/reports/lint-results-release.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: { name: 'SHANKPHONE-GF-${{ github.run_number }}', path: '${{ runner.temp }}/SHANKPHONE-GF.apk', if-no-files-found: error }
+      - name: Put it where a phone can fetch it
+        if: github.ref == 'refs/heads/master'
+        working-directory: GF
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/SHANKPHONE-GF.apk"
+          NOTES="Build ${{ github.run_number }} of ${GITHUB_SHA::7}. ARCADE in GF: you are a raptor. Installs beside SHANKPIT's SHANKPHONE. sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+          if gh release view shankphone-latest >/dev/null 2>&1; then gh release edit shankphone-latest --notes "$NOTES" --prerelease
+          else gh release create shankphone-latest --target "$GITHUB_SHA" --prerelease --title "SHANKPHONE GF (latest build)" --notes "$NOTES"; fi
+          gh release upload shankphone-latest "$APK" --clobber
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/shankphone-latest/SHANKPHONE-GF.apk" >> "$GITHUB_STEP_SUMMARY"

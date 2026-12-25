@@ -1,0 +1,124 @@
+/* shankphone/web/style.css -- the SHANKPHONE's look (GF).
+ *
+ * The city has one rule: a yellow edge is one you can take hold of. The app keeps it. Yellow is the thing to press and nothing else; the slabs you
+ * press are concrete with a painted lip, as the walls are; the words are painted on a wall that stands in front of the live picture.
+ * The type is Barlow, drawn after road signs and number plates (fonts/OFL.txt). */
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Barlow Condensed"; font-weight: 800; src: url(fonts/barlow-condensed-latin-800-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); font-display: block; }
+
+:root {
+  --yellow: #f6c43a; --yellow-deep: #d9a51f;
+  --concrete: #c4beb4; --concrete-lit: #dcd7ce; --concrete-shade: #a29c92;
+  --slate: #2b3044; --slate-soft: #4d5268; --sky: #4a7ebe; --white: #fbf8f1;
+  --edge: max(18px, env(safe-area-inset-left)); --edge-r: max(18px, env(safe-area-inset-right));
+  --top: max(14px, env(safe-area-inset-top)); --foot: max(18px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--sky); color: var(--slate); font: 500 17px/1.45 "Barlow", system-ui, sans-serif; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: none; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
+
+#screen { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; outline: 0; }
+
+/* ---- a wall: a face, and on top of it a lip you look down on a little ---- */
+.wall { position: relative; background: var(--concrete); padding: 30px 34px 32px; }
+.wall::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 20px; background: linear-gradient(var(--concrete-lit), var(--concrete-lit)) 0 0 / 100% 12px no-repeat, var(--yellow); clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 100%, 0 100%); }
+
+/* ---- a slab: the thing to press ---- */
+.slab { position: relative; display: inline-block; min-height: 58px; padding: 13px 34px 12px; background: var(--slate); color: var(--white); font: 700 27px/1.1 "Barlow Condensed", sans-serif; box-shadow: inset 0 6px 0 var(--yellow); transition: transform .09s, box-shadow .09s, background .09s; }
+.slab:active, .slab.down { transform: translateY(3px); background: #1f2333; box-shadow: inset 0 3px 0 var(--yellow-deep); }
+.slab:disabled { box-shadow: inset 0 6px 0 var(--concrete-shade); color: #c9cbd6; cursor: default; }
+.plain { min-height: 58px; padding: 13px 20px 12px; font: 700 23px/1.1 "Barlow Condensed", sans-serif; }
+.plain:active { background: var(--concrete-shade); }
+
+/* ---- the first screen: the city running, and a wall in front of it ---- */
+#home { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+#home > * { pointer-events: auto; }
+#home header { display: flex; justify-content: space-between; align-items: center; padding: var(--top) var(--edge-r) 0 var(--edge); color: var(--white); }
+.brand { font: 800 27px/1 "Barlow Condensed", sans-serif; letter-spacing: .01em; text-shadow: 0 1px 0 rgba(30, 40, 70, .45); }
+.quiet { min-height: 48px; padding: 0 16px; font: 600 18px/1 "Barlow", sans-serif; text-shadow: 0 1px 0 rgba(30, 40, 70, .45); }
+.quiet:active { opacity: .7; }
+#home .wall { background: #b0aa9f; align-self: flex-start; width: min(480px, 46vw); padding: 24px 34px calc(26px + env(safe-area-inset-bottom)) max(34px, env(safe-area-inset-left)); }
+#home .wall::before { right: -20px; height: 16px; background: linear-gradient(var(--concrete-lit), var(--concrete-lit)) 0 0 / 100% 9px no-repeat, var(--yellow); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+#home .wall::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 20px; background: #77726a; transform: skewY(-38deg); transform-origin: 0 0; height: 140%; }
+h1 { font: 800 clamp(76px, 14.5vh, 148px)/.8 "Barlow Condensed", sans-serif; letter-spacing: -.015em; margin: 4px 0 14px -4px; }
+#home p { max-width: 25em; margin-bottom: 20px; font-weight: 600; }
+
+/* ---- playing ---- */
+#play { position: fixed; inset: 0; color: var(--white); }
+body[data-view="home"] #play, body:not([data-view="home"]) #home { display: none; }
+#zone-look, #zone-stick { position: absolute; top: 0; bottom: 0; touch-action: none; }
+#zone-look { inset: 0; }
+#zone-stick { left: 0; width: 42%; top: 26%; }
+#stick { position: absolute; left: calc(var(--edge) + 14px); bottom: calc(var(--foot) + 14px); width: 136px; height: 136px; border-radius: 50%; border: 3px solid rgba(251, 248, 241, .5); background: rgba(43, 48, 68, .22); transition: opacity .15s; }
+#knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px; border-radius: 50%; background: var(--white); opacity: .82; }
+#stick.live { border-color: rgba(251, 248, 241, .85); }
+.thumb { position: absolute; right: calc(var(--edge-r) + 4px); bottom: calc(var(--foot) + 4px); width: 236px; height: 214px; pointer-events: none; }
+.act { position: absolute; display: grid; place-content: center; justify-items: center; width: 84px; height: 84px; border-radius: 50%; background: rgba(43, 48, 68, .62); pointer-events: auto; font: 700 17px/1 "Barlow Condensed", sans-serif; transition: background .1s, color .1s, transform .08s; }
+.act .sign { width: 27px; height: 27px; margin-bottom: 2px; }
+.act.big { width: 118px; height: 118px; font-size: 22px; }
+.act.big .sign { width: 40px; height: 40px; margin-bottom: 3px; }
+#btn-jump { right: 0; bottom: 0; } #btn-slide { right: 134px; bottom: 6px; } #btn-run { right: 112px; bottom: 106px; }
+.act.down { background: rgba(31, 35, 51, .9); transform: scale(.95); }
+#btn-jump:not([data-near="0"]) { background: var(--yellow); color: var(--slate); }
+#btn-jump .s1, #btn-jump .s2, #btn-jump[data-near="1"] .s0, #btn-jump[data-near="2"] .s0 { display: none; }
+#btn-jump[data-near="1"] .s1, #btn-jump[data-near="2"] .s2 { display: block; }
+#btn-run.on { background: rgba(31, 35, 51, .9); }
+.breath { position: absolute; inset: 0; transform: rotate(-90deg); stroke-width: 5; stroke-linecap: butt; }
+.breath circle { stroke: rgba(251, 248, 241, .22); }
+#breath { stroke: var(--white); stroke-dasharray: 100 100; }
+#btn-run.spent #breath { stroke: #ee8873; }
+.corner { position: absolute; top: var(--top); right: var(--edge-r); display: flex; gap: 10px; }
+.chip { display: grid; place-content: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(43, 48, 68, .5); }
+.chip svg { width: 26px; height: 26px; }
+.chip:active { background: rgba(31, 35, 51, .9); }
+#tip { position: absolute; left: 50%; top: calc(var(--top) + 4px); transform: translateX(-50%); max-width: min(560px, 62vw); padding: 11px 20px; background: var(--slate); box-shadow: inset 0 4px 0 var(--yellow); font-weight: 600; text-align: center; }
+body[data-stick="right"] #zone-stick { left: auto; right: 0; }
+body[data-stick="right"] #stick { left: auto; right: calc(var(--edge-r) + 14px); }
+body[data-stick="right"] .thumb { right: auto; left: calc(var(--edge) + 4px); transform: scaleX(-1); }
+body[data-stick="right"] .thumb .act { scale: -1 1; }
+/* a keyboard, a mouse or a pad in use: the thumbs' things go away */
+body[data-hands="keys"] :is(.thumb, #stick) { opacity: 0; pointer-events: none; }
+
+/* ---- the sheet: a pause, or the settings ---- */
+#sheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(43, 48, 68, .45); padding: 30px 16px 14px; }
+#sheet .wall { width: min(560px, 100%); max-height: calc(100% - 6px); overflow: visible; }
+h2 { font: 800 50px/.9 "Barlow Condensed", sans-serif; margin: 0 0 20px -1px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.set { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; font-weight: 600; border-top: 2px solid var(--concrete-shade); }
+#btn-done { margin-top: 18px; }
+#sheet[data-kind="settings"] #pause-only, #sheet[data-kind="pause"] #btn-done { display: none; }
+.pick { display: flex; background: var(--concrete-shade); padding: 3px; }
+.pick button { min-height: 44px; min-width: 74px; padding: 0 16px; font-weight: 600; }
+.pick button[aria-pressed="true"] { background: var(--slate); color: var(--white); box-shadow: inset 0 4px 0 var(--yellow); }
+input[type="range"] { appearance: none; -webkit-appearance: none; width: min(250px, 46%); height: 48px; background: transparent; touch-action: pan-x; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 8px; background: var(--concrete-shade); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 38px; margin-top: -15px; background: var(--slate); box-shadow: inset 0 6px 0 var(--yellow); }
+
+#trouble { position: fixed; left: 0; right: 0; bottom: 0; padding: 18px 24px; background: #8d2f22; color: var(--white); font-weight: 600; user-select: text; -webkit-user-select: text; }
+
+@media (max-height: 460px) {
+  #home .wall { padding-top: 16px; padding-bottom: 16px; width: min(420px, 50vw); }
+  #home p { margin-bottom: 14px; font-size: 16px; }
+  h1 { font-size: 76px; }
+  h2 { font-size: 38px; margin-bottom: 10px; } .set { min-height: 52px; } #sheet .wall { padding: 16px 26px; }
+  .slab, .plain { min-height: 50px; } .row { margin-bottom: 8px; } #btn-done { margin-top: 10px; }
+}
+/* held upright: the picture on top as wide as it goes, the thumbs under it */
+@media (orientation: portrait) {
+  #home .wall { width: 100%; padding: 26px 26px calc(30px + env(safe-area-inset-bottom)) 26px; }
+  #home .wall::before { clip-path: none; right: 0; } #home .wall::after { display: none; }
+  h1 { font-size: clamp(88px, 27vw, 190px); }
+  body:not([data-view="home"]) #screen { height: 50vh; bottom: auto; }
+  body:not([data-view="home"]) { background: var(--slate); }
+  #zone-look { bottom: auto; height: 62%; } #zone-stick { width: 50%; top: 62%; }
+  .act { background: rgba(251, 248, 241, .16); } .act.down { background: rgba(251, 248, 241, .34); }
+  #tip { left: 18px; right: 146px; transform: none; max-width: none; text-align: left; }
+  .thumb, #stick { margin-bottom: 6vh; }
+  .set { gap: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
