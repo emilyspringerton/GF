@@ -151,6 +151,7 @@
                   (let [(at : F32) (- (gf (g-arw-t)) (cv-gap))]
                     (ri! (cv-lost) 0)
                     (rf! (cv-x) (- x1 (* nx at))) (rf! (cv-z) (- z1 (* nz at)))
+                    (when (gnd-on?) (rf! (cv-y) (arw-floor (rf (cv-x)) (rf (cv-z)) (+ y 0.8))))      ; up the hill, or down it, with the wall
                     (when (< (rf (cv-left)) 98.0) (rf! (cv-left) (+ (rf (cv-left)) v))) (when (< (rf (cv-right)) 98.0) (rf! (cv-right) (- (rf (cv-right)) v)))
                     (ri! (cv-feel) (- (ri (cv-feel)) 1))
                     (when (or (<= (ri (cv-feel)) 0) (and (!= v 0.0) (> (ri (cv-feel)) 6)))
@@ -174,7 +175,9 @@
             (let [(dx : F32) (- (rf (cv-tox)) (rf (cv-x))) (dz1 : F32) (- (rf (cv-toz)) (rf (cv-z))) (d : F32) (len2 dx dz1) (v : F32) (mu (cover-snap-mu))]
               (ri! (cv-t) (+ 1 (ri (cv-t))))
               (if (<= d (+ v 0.02)) (do (rf! (cv-x) (rf (cv-tox))) (rf! (cv-z) (rf (cv-toz))) (ri! (cv-on) 2))
-                  (do (rf! (cv-x) (+ (rf (cv-x)) (* v (/ dx d)))) (rf! (cv-z) (+ (rf (cv-z)) (* v (/ dz1 d))))))
+                  ;; round a corner of it, not over it: one way first, if the straight way is through it
+                  (let [(x : F32) (rf (cv-x)) (z : F32) (rf (cv-z)) (y : F32) (+ (rf (cv-y)) 0.3) (h : F32) (* 0.4 (c-player-height)) (nx : F32) (+ x (* v (/ dx d))) (nz : F32) (+ z (* v (/ dz1 d))) straight (arw-free? nx y nz h) (ax : F32) (+ x (clamp-f dx (- 0.0 v) v)) go-x (and (> (fabs dx) 0.001) (arw-free? ax y z h))]
+                    (rf! (cv-x) (cond straight nx go-x ax :else x)) (rf! (cv-z) (cond straight nz go-x z :else (+ z (clamp-f dz1 (- 0.0 v) v))))))
               (rf! (cv-go) v) (set-p-in-shoot! 0 0) (set-p-crouching! 0 (b2i (= (ri (cv-kind)) 1)))
               (when (> (ri (cv-t)) 44) (arcv-let-go!)))
           key-now (do (arcv-let-go!) (set-p-crouching! 0 0))

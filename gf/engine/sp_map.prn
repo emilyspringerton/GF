@@ -60,12 +60,9 @@
     (slab! oz dz (- (bz i) (/ (bd i) 2.0)) (+ (bz i) (/ (bd i) 2.0)))
     (if (<= (gf (g-sl-n)) (gf (g-sl-f))) (gf (g-sl-n)) 1000000000.0)))
 
-;; the nearest solid (a box other than the floor slab, or the ground plane y = 0) along the ray; maxt if none
+;; the nearest solid (a box other than the floor slab, or the ground: the plane y = 0, unless a mode has hills) along the ray; maxt if none
 (defn ray-world [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (maxt : F32)] : F32
-  (let [(best : F32) maxt]
-    (when (and (< dy -0.000001) (> oy 0.0))
-      (let [(tg : F32) (/ (- 0.0 oy) dy)]
-        (when (< tg best) (set! best tg))))
+  (let [(best : F32) (mod-floor-ray ox oy oz dx dy dz maxt)]
     (loop [i 1]
       (when (< i (map-count))
         (let [(t : F32) (ray-box i ox oy oz dx dy dz best)]

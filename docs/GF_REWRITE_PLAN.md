@@ -465,6 +465,8 @@ Claimed by GF:
 | `0x085000`..`0x085D7F` | ARCADE: a row for every body (`0x085000`, 11 x 128 bytes), and how each is drawn (`0x085800`) |
 | `0x086000`..`0x0863FF` | ARCADE: a colour and a surface for every box |
 | `0x310000`..`0x33FFFF` | ARCADE's run (`gf/arcade/ar_store.prn` has the map): the city, what lies about, 96 beings, effects, the run's words, cars, the page's numbers, the map's picture |
+| `0x340000`..`0x474FFF` | ARCADE's ground (`gf/arcade/ar_ground.prn`): 100 blocks of posts, the crossings' heights |
+| G words 207, 208 | the engine's renderer: how much of a box is foot; how the ground lies to the sun |
 | G words 860..882 | ARCADE: what a ray met, the model's tint, the shoulder view, the drawing frame |
 | `0x2E8000`..`0x2FAFFF` | ARCADE: the raptor, unpacked, its joints and its corners |
 | `0x500000`.. | ARCADE's build only: the wasm's own data and stack (`# global-base` in `gf/arcade.modules`) |

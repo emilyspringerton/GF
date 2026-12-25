@@ -14,7 +14,7 @@
         (let [(a : F32) (* 6.2832 (rrf)) (d : F32) (+ far (* spread (rrf))) (x0 : F32) (+ (p-x 0) (* d (cosf a))) (z0 : F32) (+ (p-z 0) (* d (sinf a)))
               lu (ffloor-i (+ (/ x0 (tw-pitch)) 0.5)) lv (ffloor-i (+ (/ z0 (tw-pitch)) 0.5)) (mx : F32) (* (tw-pitch) (f32 lu)) (mz : F32) (* (tw-pitch) (f32 lv))
               along (< (fabs (- x0 mx)) (fabs (- z0 mz))) (j : F32) (* (- (rrf) 0.5) 14.0) (x : F32) (if along (+ mx j) x0) (z : F32) (if along z0 (+ mz j)) (got : F32) (len2 (- x (p-x 0)) (- z (p-z 0)))]
-          (when (and (> got (* 0.62 far)) (and (< got (+ 80.0 (+ far spread))) (and (not (town-wet? (+ x 8.0))) (or (> g 9) (or (> got 170.0) (or (not (be-near-town? x z)) (not (line-clear? (p-x 0) 6.0 (p-z 0) x 6.0 z))))))))
+          (when (and (> got (* 0.62 far)) (and (< got (+ 80.0 (+ far spread))) (and (not (town-wet? (+ x 8.0))) (or (> g 9) (or (> got 170.0) (or (not (be-near-town? x z)) (not (line-clear? (p-x 0) (+ (gnd-y (p-x 0) (p-z 0)) 6.0) (p-z 0) x (+ (gnd-y x z) 6.0) z))))))))
             (rf! (rw-sx) x) (rf! (rw-sz) z) (set! ok true)))
         (recur (+ g 1))))
     ok))
@@ -150,8 +150,8 @@
     at))
 (defn thrown-tick! [(i : I32)] : Unit
   (do
-    (bf! i (b-x) (+ (bf i (b-x)) (bf i (b-fa)))) (bf! i (b-z) (+ (bf i (b-z)) (bf i (b-fb)))) (bf! i (b-y) (fmax2 0.0 (+ (bf i (b-y)) (bf i (b-vy))))) (bf! i (b-vy) (- (bf i (b-vy)) 0.045))
-    (when (or (>= (now) (be i (b-until))) (and (< (bf i (b-vy)) 0.0) (or (<= (bf i (b-y)) 0.0) (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0))))
+    (bf! i (b-x) (+ (bf i (b-x)) (bf i (b-fa)))) (bf! i (b-z) (+ (bf i (b-z)) (bf i (b-fb)))) (bf! i (b-y) (fmax2 (gnd-y (bf i (b-x)) (bf i (b-z))) (+ (bf i (b-y)) (bf i (b-vy))))) (bf! i (b-vy) (- (bf i (b-vy)) 0.045))
+    (when (or (>= (now) (be i (b-until))) (and (< (bf i (b-vy)) 0.0) (or (<= (bf i (b-y)) (+ 0.01 (gnd-y (bf i (b-x)) (bf i (b-z))))) (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0))))
       (let [mine (= (be i (b-side)) 1) st (be i (b-strain)) (r : F32) (* 0.1 (f32 (bigo-throw-radius-dm))) dmg (pct (bigo-throw-damage (ri (rw-level))) (if (= st 3) (bigo-throw-jitter-pct) 100))]
         (be! i (b-act) 0) (be! i (b-down) (+ (now) 500))
         (when (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0) (be-hurt! i 60 2))
@@ -271,7 +271,7 @@
 (defn rival-horde [(side : I32)] : I32 (be-count 1 side))
 (defn rival-raise! [(i : I32)] : Unit
   (let [side (be i (b-side)) (a : F32) (* 6.28 (rrf)) k (zombie! 1 (be i (b-strain)) (+ (bf i (b-x)) (* 6.0 (cosf a))) (+ (bf i (b-z)) (* 6.0 (sinf a))))]
-    (when (>= k 0) (be! k (b-side) side) (flash! 8 (bf k (b-x)) 0.0 (bf k (b-z)) (bf k (b-x)) 12.0 (bf k (b-z)) 2.4 600))))
+    (when (>= k 0) (be! k (b-side) side) (flash! 8 (bf k (b-x)) (bf k (b-y)) (bf k (b-z)) (bf k (b-x)) (+ (bf k (b-y)) 12.0) (bf k (b-z)) 2.4 600))))
 (defn rival-fell! [(i : I32)] : Unit
   (do (ri! (+ (rw-rival-next) (- (be i (b-side)) 2)) (+ (now) (rival-gap-ms)))
       (dotimes [k (rival-dna-drop (be i (b-cls)))] (drop! 2 (be i (b-strain)) (+ (bf i (b-x)) (* 8.0 (- (rrf) 0.5))) (bf i (b-y)) (+ (bf i (b-z)) (* 8.0 (- (rrf) 0.5)))))
@@ -386,7 +386,7 @@
         (when (and (> (be-hero i) 420.0) (and (!= (be i (b-kind)) 6) (!= (be i (b-kind)) 7)))
           (if (and (live? i) (= (be i (b-side)) 1)) (do (bf! i (b-x) (- (p-x 0) (* 9.0 (fwd-x (p-yaw 0))))) (bf! i (b-z) (- (p-z 0) (* 9.0 (fwd-z (p-yaw 0))))) (bf! i (b-y) (p-y 0))) (be-away! i)))
         (if (!= (be i (b-dead)) 0)
-            (do (when (> (now) (be i (b-until))) (be-away! i)) (when (and (< (be i (b-kind)) 6) (> (bf i (b-y)) 0.0)) (be-body! i)))
+            (do (when (> (now) (be i (b-until))) (be-away! i)) (when (and (< (be i (b-kind)) 6) (> (bf i (b-y)) (+ 0.01 (gnd-y (bf i (b-x)) (bf i (b-z)))))) (be-body! i)))
             (do
               ;; rot works by itself, once a second
               (when (and (< (now) (be i (b-rot))) (>= (now) (be i (b-rot-tick)))) (be! i (b-rot-tick) (+ (now) 1000)) (be-hurt! i (be i (b-rot-n)) 0))

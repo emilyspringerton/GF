@@ -26,6 +26,7 @@
 (defn g-tri-c [] : I32 161)
 (defn g-pe [] : I32 162)       ; F32 edge half-width in world units for panel kinds
 (defn g-ax [] : I32 195)
+(defn g-foot [] : I32 207)       ; F32: how much of the box being drawn is under what it stands on (draw-aabb!)
 (defn g-fog-inv [] : I32 205)  ; F32: 1 / (far - near)       ; scratch: scanline intersections (2 x 4 floats)
 
 (defn near-plane [] : F32 0.15)
@@ -107,6 +108,8 @@
   (let [base (gi (g-pc))
         kind (gi (g-pk))]
     (cond
+      ;; the foot of a house, where the ground falls away from it (a floor has no foot, and its v means something else)
+      (and (< v 0.0) (> (gf (g-foot)) 0.0)) (rgb 148 142 134)
       ;; the floor: faint 40-unit tiles, a stronger line every 200 (reciprocals, no divides in the per-pixel path)
       (= kind 0)
         (let [(su : F32) (* u 0.025)
@@ -314,10 +317,15 @@
 (defn draw-quad! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32)
                   (x2 : F32) (y2 : F32) (z2 : F32) (x3 : F32) (y3 : F32) (z3 : F32)
                   (w : F32) (h : F32)] : Unit
-  (do (pv-set! 0 x0 y0 z0 0.0 0.0)
-      (pv-set! 1 x1 y1 z1 w 0.0)
-      (pv-set! 2 x2 y2 z2 w h)
-      (pv-set! 3 x3 y3 z3 0.0 h)
+  (draw-quad-v! 0.0 x0 y0 z0 x1 y1 z1 x2 y2 z2 x3 y3 z3 w h))
+;; ... its v beginning at v0
+(defn draw-quad-v! [(v0 : F32) (x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32)
+                  (x2 : F32) (y2 : F32) (z2 : F32) (x3 : F32) (y3 : F32) (z3 : F32)
+                  (w : F32) (h : F32)] : Unit
+  (do (pv-set! 0 x0 y0 z0 0.0 v0)
+      (pv-set! 1 x1 y1 z1 w v0)
+      (pv-set! 2 x2 y2 z2 w (+ v0 h))
+      (pv-set! 3 x3 y3 z3 0.0 (+ v0 h))
       (draw-poly! 4)))
 
 ;; ---- oriented boxes --------------------------------------------------------------------------------------------
@@ -351,8 +359,9 @@
         (ez : F32) (if (= (gi (g-cs)) 1) 0.0 (gf (g-cam-z)))
         (facing : F32) (+ (+ (* nx (- ex fx)) (* ny (- ey fy))) (* nz (- ez fz)))]
     (when (> facing 0.0)
-      (set-surface! (shade (gi (o-col)) (face-light nx ny nz)) (surface-top (gi (o-kind)) ny) (* 2.0 h1) (* 2.0 h2))
-      (draw-quad! (- (- fx (* a1x h1)) (* a2x h2)) (- (- fy (* a1y h1)) (* a2y h2)) (- (- fz (* a1z h1)) (* a2z h2))
+      (set-surface! (shade (gi (o-col)) (face-light nx ny nz)) (surface-top (gi (o-kind)) ny) (* 2.0 h1) (- (* 2.0 h2) (if (< ny 0.9) (gf (g-foot)) 0.0)))
+      (draw-quad-v! (if (< ny 0.9) (- 0.0 (gf (g-foot))) 0.0)
+                  (- (- fx (* a1x h1)) (* a2x h2)) (- (- fy (* a1y h1)) (* a2y h2)) (- (- fz (* a1z h1)) (* a2z h2))
                   (- (+ fx (* a1x h1)) (* a2x h2)) (- (+ fy (* a1y h1)) (* a2y h2)) (- (+ fz (* a1z h1)) (* a2z h2))
                   (+ (+ fx (* a1x h1)) (* a2x h2)) (+ (+ fy (* a1y h1)) (* a2y h2)) (+ (+ fz (* a1z h1)) (* a2z h2))
                   (+ (- fx (* a1x h1)) (* a2x h2)) (+ (- fy (* a1y h1)) (* a2y h2)) (+ (- fz (* a1z h1)) (* a2z h2))
@@ -378,8 +387,10 @@
     (gf! (o-yx) 0.0) (gf! (o-yy) 1.0) (gf! (o-yz) 0.0)
     (gf! (o-zx) 0.0) (gf! (o-zy) 0.0) (gf! (o-zz) 1.0)
     (gf! (o-hw) (/ w 2.0)) (gf! (o-hh) (/ h 2.0)) (gf! (o-hd) (/ d 2.0))
-    (gi! (o-col) color) (gi! (o-kind) kind)
-    (draw-obox!)))
+    ;; a kind over 31 carries how many units of the box are foot: kind + 32 * foot
+    (gi! (o-col) color) (gi! (o-kind) (bit-and kind 31)) (gf! (g-foot) (f32 (ushr kind 5)))
+    (draw-obox!)
+    (gf! (g-foot) 0.0)))
 
 ;; a box turned about the vertical axis by `yaw` degrees (a player's body, in world space)
 (defn draw-ybox! [(x : F32) (y : F32) (z : F32) (yaw : F32) (hw : F32) (hh : F32) (hd : F32) (color : I32) (kind : I32)] : Unit

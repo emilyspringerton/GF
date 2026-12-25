@@ -85,7 +85,7 @@
       (set-f-y! i (+ (f-y i) (f-vy i)))
       (set-f-z! i (+ (f-z i) (f-vz i)))
       (set-f-vy! i (- (f-vy i) 0.03))
-      (when (< (f-y i) 0.0) (set-f-y! i 0.0) (set-f-vy! i 0.0)))))
+      (let [(fy : F32) (mod-floor-y (f-x i) (f-z i))] (when (< (f-y i) fy) (set-f-y! i fy) (set-f-vy! i 0.0))))))
 
 ;; ---- kill feed ---------------------------------------------------------------------------------------
 ;; 8 entries x 16 bytes: attacker, victim, weapon, ttl (frames)

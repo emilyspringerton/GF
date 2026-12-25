@@ -7,6 +7,8 @@
 
 (defn rw-aim-yaw [] : I32 180) (defn rw-aim-pitch [] : I32 181)      ; F32
 (defn cam-dx [] : F32 (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (defn cam-dy [] : F32 (gf (g-cam-sp))) (defn cam-dz [] : F32 (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))))
+;; how high he is over the ground: what a wave, a foot or a beak asks
+(defn hero-off [] : F32 (- (p-y 0) (gnd-y (p-x 0) (p-z 0))))
 (defn hero-eye [] : F32 (+ (p-y 0) (+ (hero-lift) (c-eye-height))))
 (defn gun-reach [(w : I32)] : F32 (case w 0 13.0 1 170.0 2 130.0 3 62.0 4 260.0 5 14.0 6 200.0 7 13.0 100.0))
 (defn aim-yaw-now [] : F32 (if (arv-tp?) (rf (rw-aim-yaw)) (p-yaw 0)))

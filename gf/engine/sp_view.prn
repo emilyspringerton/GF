@@ -91,7 +91,7 @@
               ;; in front of the camera at all?  forward = (sy*cp, sp, -cy*cp)
               (fd : F32) (+ (+ (* dx (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (* dy (gf (g-cam-sp))))
                             (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))]
-          (when (> (+ fd rad) 0.0)
+          (when (and (> (+ fd rad) 0.0) (>= (mod-box-kind i) 0))      ; (a kind under 0: something else draws it)
             (let [mc (mod-box-color i)]
               (draw-aabb! (bx i) (by i) (bz i) (bw i) (bh i) (bd i) (if (and (!= mc -1) (!= mc 0)) mc (box-color i)) (mod-box-kind i)))))
         (recur (+ i 1))))

@@ -98,7 +98,7 @@
     (- (ra-nose) near)))
 
 (defn ra-draw! [(p : I32) (alpha : F32)] : Unit
-  (let [(y : F32) (- (lerp-pos p 1 alpha) (if (and (rw-on?) (town-wet? (p-x p))) 3.1 0.0))      ; in the sea, to the shoulders
+  (let [(y : F32) (lerp-pos p 1 alpha)
         st (abi p (ab-st))
         busy (!= st (st-foot))
         out (if busy (do (gf! (g-aro-x) (lerp-pos p 0 alpha)) (gf! (g-aro-z) (lerp-pos p 2 alpha)) 0)

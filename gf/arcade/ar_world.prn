@@ -50,9 +50,9 @@
     (gf! (g-arw-t) bt)
     best))
 
-;; the highest thing under (x, z) that is not over `from`; the street is 0. pad: how much wider than the point
+;; the highest thing under (x, z) that is not over `from`; else the ground (ar_ground.prn). pad: how much wider than the point
 (defn arw-under [(x : F32) (z : F32) (from : F32) (pad : F32)] : F32
-  (let [(best : F32) 0.0]
+  (let [(best : F32) (gnd-y x z)]
     (loop [i 1]
       (when (< i (map-count))
         (when (and (and (> (+ x pad) (arw-x0 i)) (< (- x pad) (arw-x1 i))) (and (> (+ z pad) (arw-z0 i)) (< (- z pad) (arw-z1 i))))

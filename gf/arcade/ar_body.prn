@@ -177,9 +177,10 @@
         (r : F32) (* 1.5 (clamp-f (- 1.0 (* up 0.02)) 0.4 1.0))]
     (gi! (g-pa) (clamp-i (i32 (- 96.0 (* up 2.0))) 34 96))
     (set-surface! (rgb 20 18 30) 2 0.0 0.0)
-    (let [(h : F32) (+ f 0.07) (k : F32) (* r 0.45)]
-      (pv-set! 0 (- x r) h (- z k) 0.0 0.0) (pv-set! 1 (- x k) h (- z r) 0.0 0.0) (pv-set! 2 (+ x k) h (- z r) 0.0 0.0) (pv-set! 3 (+ x r) h (- z k) 0.0 0.0)
-      (pv-set! 4 (+ x r) h (+ z k) 0.0 0.0) (pv-set! 5 (+ x k) h (+ z r) 0.0 0.0) (pv-set! 6 (- x k) h (+ z r) 0.0 0.0) (pv-set! 7 (- x r) h (+ z k) 0.0 0.0))
+    (let [(k : F32) (* r 0.45) hill (and (gnd-on?) (< (fabs (- f (gnd-y x z))) 0.05))]      ; on a slope it lies along it
+      (dotimes [n 8]
+        (let [(px : F32) (+ x (case n 0 (- 0.0 r) 1 (- 0.0 k) 2 k 3 r 4 r 5 k 6 (- 0.0 k) (- 0.0 r))) (pz : F32) (+ z (case n 0 (- 0.0 k) 1 (- 0.0 r) 2 (- 0.0 r) 3 (- 0.0 k) 4 k 5 r 6 r k))]
+          (pv-set! n px (+ 0.07 (if hill (gnd-y px pz) f)) pz 0.0 0.0))))
     (draw-poly! 8)
     (gi! (g-pa) 255)))
 

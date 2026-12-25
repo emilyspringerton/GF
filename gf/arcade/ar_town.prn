@@ -5,8 +5,9 @@
 ;; (rules/bigo_city_rules.prn) asked the same questions with the same hashes as SHANKPIT's packages/world/bigo_city.c, so seed 7 is seed 7 in both
 ;; games (gf/tests/arcade_town_test.mjs checks that against SHANKPIT's own answers).
 ;;
-;; What is built on a block is GF's own: boxes that stand square, because that is what every move in ar_move.prn understands. The ground is level
-;; here; SHANKPIT's hills, its sunk highway and its walk-in rooms are not in GF yet (docs/ARCADE_NORTHSTAR.md).
+;; What is built on a block is GF's own: boxes that stand square, because that is what every move in ar_move.prn understands. The hills it stands on
+;; are SHANKPIT's (ar_ground.prn): whatever is built first asks for level ground (tw-pad!), or stands by itself where it is (tw-loose!), and its height
+;; `on` is over that. SHANKPIT's sunk highway and its walk-in rooms are not in GF yet (docs/ARCADE_NORTHSTAR.md).
 ;;
 ;; Two lists. All of the city near you (7 x 7 blocks) is in this file's list and is drawn from it. The 126 boxes nearest you are also the engine's:
 ;; those are the ones anybody can run into, climb, or shoot.
@@ -107,11 +108,12 @@
 ;; a box standing on something at height `on`: x0 z0 x1 z1
 (defn tw-put! [(x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (on : F32) (h : F32) (c : I32) (surf : I32)] : Unit
   (let [n (ri (tw-n))]
-    (when (and (< n (tb-most)) (and (> (- x1 x0) 0.3) (> (- z1 z0) 0.3)))
-      (tbf! n 0 (* 0.5 (+ x0 x1))) (tbf! n 1 (+ on (* 0.5 h))) (tbf! n 2 (* 0.5 (+ z0 z1)))
-      (tbf! n 3 (- x1 x0)) (tbf! n 4 h) (tbf! n 5 (- z1 z0))
-      (tbi! n 6 c) (tbi! n 7 surf) (tbi! n 8 0) (tbi! n 9 (ri (tw-block)))
-      (ri! (tw-n) (+ n 1)))))
+    (when (and (= (ri (gr-mode)) 0) (and (< n (tb-most)) (and (> (- x1 x0) 0.3) (> (- z1 z0) 0.3))))
+     (let [(y : F32) (+ (rf (gr-base)) on) (foot : F32) (if (= on 0.0) (tw-foot x0 z0 x1 z1 y) 0.0)]      ; what stands on the ground goes down into it
+      (tbf! n 0 (* 0.5 (+ x0 x1))) (tbf! n 1 (+ y (* 0.5 (- h foot)))) (tbf! n 2 (* 0.5 (+ z0 z1)))
+      (tbf! n 3 (- x1 x0)) (tbf! n 4 (+ h foot)) (tbf! n 5 (- z1 z0))
+      (tbi! n 6 c) (tbi! n 7 (+ surf (* 32 (i32 foot)))) (tbi! n 8 0) (tbi! n 9 (ri (tw-block)))
+      (ri! (tw-n) (+ n 1))))))
 (defn tw-at! [(x : F32) (z : F32) (w : F32) (d : F32) (on : F32) (h : F32) (c : I32) (surf : I32)] : Unit
   (tw-put! (- x (* 0.5 w)) (- z (* 0.5 d)) (+ x (* 0.5 w)) (+ z (* 0.5 d)) on h c surf))
 (defn tw-near? [] : Bool (!= (ri (tw-near)) 0))
@@ -132,8 +134,8 @@
   (do (store32! (+ (taken-base) (shl (bit-and (ri (tw-taken-n)) 1023) 2)) id) (ri+! (tw-taken-n) 1)))
 (defn tw-loot! [(salt : I32) (x : F32) (y : F32) (z : F32) (kind : I32)] : Unit
   (let [id (h32 (bit-xor (hash4 (ri (tw-seed)) (ri (tw-block)) salt 12648) kind)) n (ri (tw-tk-n))]
-    (when (and (< n (tk-most)) (not (tw-taken? id)))
-      (tki! n 0 id) (tkf! n 1 x) (tkf! n 2 y) (tkf! n 3 z) (tki! n 4 kind)
+    (when (and (= (ri (gr-mode)) 0) (and (< n (tk-most)) (not (tw-taken? id))))
+      (tki! n 0 id) (tkf! n 1 x) (tkf! n 2 (+ y (rf (gr-base)))) (tkf! n 3 z) (tki! n 4 kind)
       (ri! (tw-tk-n) (+ n 1)))))
 (defn tw-roof-loot! [(salt : I32) (x : F32) (y : F32) (z : F32) (way : I32)] : Unit
   (let [r (roll100 (ri (tw-seed)) (ri (tw-block)) salt 9001) l (bigo-city-roof-launcher-pct way)]
@@ -147,8 +149,8 @@
 (defn tw-pu-n [] : I32 17)
 (defn tw-pump! [(salt : I32) (x : F32) (z : F32)] : Unit
   (let [id (hash4 (ri (tw-seed)) (ri (tw-block)) salt 24301) n (ri (tw-pu-n))]
-    (when (and (< n 24) (not (tw-taken? id)))
-      (pui! n 0 id) (puf! n 1 x) (puf! n 2 0.0) (puf! n 3 z) (pui! n 4 0) (pui! n 5 0)
+    (when (and (= (ri (gr-mode)) 0) (and (< n 24) (not (tw-taken? id))))
+      (pui! n 0 id) (puf! n 1 x) (puf! n 2 (rf (gr-base))) (puf! n 3 z) (pui! n 4 0) (pui! n 5 0)
       (ri! (tw-pu-n) (+ n 1))
       (tw-at! x z 2.2 2.2 0.0 5.4 (rgb 200 60 48) 2))))
 
@@ -182,6 +184,7 @@
 ;; one lot of an ordinary block
 (defn tw-lot! [(d : I32) (k : I32) (x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (hh : I32) (landmark : Bool)] : Unit
   (let [(h : F32) (f32 (bigo-city-height d (umod hh 100))) (w : F32) (- x1 x0) (e : F32) (- z1 z0) (mx : F32) (* 0.5 (+ x0 x1)) (mz : F32) (* 0.5 (+ z0 z1))]
+    (when (or landmark (!= d 4)) (tw-pad! x0 z0 x1 z1))
     (cond
       landmark
         (let [(top : F32) (fmin2 72.0 (* 14.0 (f32 (max-i 3 (/ (+ (bigo-city-height (if (= d 4) 0 d) (umod hh 100)) 13) 14)))))
@@ -195,7 +198,7 @@
       (= d 0) (do (tw-tower! x0 z0 x1 z1 h hh) (when (tw-near?) (tw-roof-loot! (+ 50 k) mx (+ h 1.0) mz 2)))
       (= d 4)      ; a car park: level, open, and somebody's home. Some lines of parked freight at its edge
         (when (tw-near?)
-          (dotimes [i 2] (tw-at! (+ x0 (+ 10.0 (* 30.0 (f32 i)))) (+ z0 4.0) 22.0 7.0 0.0 7.4 (case (mod (+ i k) 3) 0 (ac-red) 1 (ac-blue) (ac-green)) 4)))
+          (dotimes [i 2] (tw-loose! (+ x0 (+ 10.0 (* 30.0 (f32 i)))) (+ z0 4.0)) (tw-at! (+ x0 (+ 10.0 (* 30.0 (f32 i)))) (+ z0 4.0) 22.0 7.0 0.0 7.4 (case (mod (+ i k) 3) 0 (ac-red) 1 (ac-blue) (ac-green)) 4)))
       (= d 5)
         (do (tw-put! (+ x0 3.0) (+ z0 14.0) (- x1 3.0) (- z1 3.0) 0.0 h (tw-tint (if (= (bit-and (ushr hh 9) 1) 0) (rgb 150 142 130) (rgb 168 104 84)) 3) 4)
             (when (tw-near?)      ; freight in front of it: a crate, a container, two containers, the roof
@@ -242,6 +245,7 @@
               (mz : F32) (if (= row 0) (+ z0 (+ back (* 0.5 d))) (- z1 (+ back (* 0.5 d))))
               c (tw-siding (umod (ushr h 13) 100)) r (tw-roofing (umod (ushr h 17) 100))]
           (when (and (> w 6.0) (< (+ back d) (* 0.5 deep)))
+            (tw-pad! (- mx (* 0.5 w)) (- mz (* 0.5 d)) (+ mx (+ (* 0.5 w) (if (and (= style 0) (< (umod (ushr h 20) 100) (bigo-house-garage-pct))) 5.0 0.0))) (+ mz (* 0.5 d)))
             (tw-at! mx mz w d 0.0 eaves c 12)
             (if (>= style 3)
                 (tw-at! mx mz (+ w 0.8) (+ d 0.8) eaves 1.0 (shade r 230) 2)
@@ -249,7 +253,7 @@
             (when (and (tw-near?) (= style 0))
               (when (< (umod (ushr h 20) 100) (bigo-house-garage-pct))
                 (tw-at! (+ mx (+ (* 0.5 w) 2.0)) (if (= row 0) (- mz 3.0) (+ mz 3.0)) 6.0 12.0 0.0 7.6 (shade c 236) 4))
-              (when (= k 0) (tw-at! (- (+ x0 (* lw 1.0)) 0.4) (* 0.5 (+ z0 z1)) 0.8 (* 0.3 deep) 0.0 3.6 (rgb 176 150 120) 2)))))))))
+              (when (= k 0) (tw-loose! (- (+ x0 (* lw 1.0)) 0.4) (* 0.5 (+ z0 z1))) (tw-at! (- (+ x0 (* lw 1.0)) 0.4) (* 0.5 (+ z0 z1)) 0.8 (* 0.3 deep) 0.0 3.6 (rgb 176 150 120) 2)))))))))
 
 ;; ---- shops, and what stands in front of them --------------------------------------------------------------------------------------------------------------
 (defn tw-shop-color [(i : I32)] : I32 (let [k (ri (tw-kind))] (tw-tint (tw-pm (bigo-shop-wall-pm k i 0) (bigo-shop-wall-pm k i 1) (bigo-shop-wall-pm k i 2)) 4)))
@@ -263,53 +267,63 @@
               i (umod (ushr u 11) 6)
               c (if (< (umod (ushr u 7) 100) (bigo-row-brick-pct)) (tw-tint (rgb 168 116 98) 3) (tw-tint (tw-pm (bigo-row-wall-pm i 0) (bigo-row-wall-pm i 1) (bigo-row-wall-pm i 2)) 4))
               (a : F32) (+ x0 (* lw (f32 k))) (za : F32) (if (= row 0) z0 (- z1 deep))]
+          (tw-pad! a za (+ a lw) (+ za deep))
           (tw-put! a za (+ a lw) (+ za deep) 0.0 ht c 11)
           (when (tw-near?)
             (tw-put! (+ a 2.0) (if (= row 0) (- za 1.4) (+ za deep)) (- (+ a lw) 2.0) (if (= row 0) za (+ (+ za deep) 1.4)) 9.0 2.6 (tw-sign-color (ushr u 14)) 9)
             (when (= (umod (ushr u 18) 4) 0) (tw-roof-loot! (+ (+ 60 k) (* 8 row)) (+ a (* 0.5 lw)) (+ ht 1.0) (+ za (* 0.5 deep)) 2))))))
     ;; the yard: a dumpster and a stack of crates up to nothing much
     (when (tw-near?)
+      (tw-loose! (+ x0 14.0) (* 0.5 (+ z0 z1)))
       (tw-at! (+ x0 14.0) (* 0.5 (+ z0 z1)) 9.0 5.0 0.0 4.8 (rgb 60 104 78) 4)
+      (tw-loose! (- x1 14.0) (* 0.5 (+ z0 z1)))
       (tw-at! (- x1 14.0) (* 0.5 (+ z0 z1)) 5.0 5.0 0.0 5.0 (ac-wood) 1))))
 ;; behind a car park: plan 3 a supermarket, 7 a plaza, 10 a motel, 9 storage
 (defn tw-strip! [(plan : I32) (x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
   (let [c (tw-shop-color (umod (ushr h 5) 3)) (mid : F32) (* 0.5 (+ z0 z1))]
     (cond
       (= plan 3)
-        (do (tw-put! (+ x0 8.0) z0 (- x1 8.0) (+ z0 (* 0.46 (- z1 z0))) 0.0 17.0 c 11)
+        (do (tw-pad! (+ x0 8.0) z0 (- x1 8.0) (+ z0 (* 0.46 (- z1 z0)))) (tw-put! (+ x0 8.0) z0 (- x1 8.0) (+ z0 (* 0.46 (- z1 z0))) 0.0 17.0 c 11)
             (tw-at! (* 0.5 (+ x0 x1)) (+ z0 (+ 0.8 (* 0.46 (- z1 z0)))) 44.0 1.6 11.0 5.0 (tw-sign-color h) 9)
-            (when (tw-near?) (tw-loot! 70 (+ x0 20.0) 1.0 (- z1 12.0) 0) (tw-loot! 71 (- x1 26.0) 1.0 (+ mid 14.0) 2)))
+            (when (tw-near?) (tw-loose! (+ x0 20.0) (- z1 12.0)) (tw-loot! 70 (+ x0 20.0) 1.0 (- z1 12.0) 0) (tw-loose! (- x1 26.0) (+ mid 14.0)) (tw-loot! 71 (- x1 26.0) 1.0 (+ mid 14.0) 2)))
       (= plan 7)
         (dotimes [k 5]
           (let [(lw : F32) (/ (- x1 x0) 5.0) (a : F32) (+ x0 (* lw (f32 k)))]
+            (tw-pad! x0 z0 x1 (+ z0 40.0))
             (tw-put! a z0 (+ a lw) (+ z0 38.0) 0.0 (+ 12.0 (f32 (umod (ushr h (+ k 6)) 3))) (tw-shop-color (umod (ushr h (+ k 3)) 3)) 11)
             (when (tw-near?) (tw-put! (+ a 2.0) (+ z0 38.0) (- (+ a lw) 2.0) (+ z0 39.4) 8.6 2.8 (tw-sign-color (ushr h (* 3 k))) 9))))
       (= plan 10)
-        (do (tw-put! x0 z0 (+ x0 26.0) z1 0.0 21.0 c 12) (tw-put! (+ x0 26.0) z0 x1 (+ z0 24.0) 0.0 21.0 (shade c 246) 12)
+        (do (tw-pad! x0 z0 x1 z1) (tw-put! x0 z0 (+ x0 26.0) z1 0.0 21.0 c 12) (tw-put! (+ x0 26.0) z0 x1 (+ z0 24.0) 0.0 21.0 (shade c 246) 12)
             (when (tw-near?) (tw-put! (+ x0 26.0) (+ z0 24.0) (+ x0 31.0) z1 9.6 0.9 (rgb 220 210 196) 5) (tw-at! (- x1 10.0) (- z1 8.0) 3.0 3.0 0.0 24.0 (rgb 96 96 104) 2) (tw-at! (- x1 10.0) (- z1 8.0) 16.0 1.6 20.0 7.0 (tw-sign-color h) 9)))
       :else
         (dotimes [k 4]
-          (let [(ld : F32) (/ (- z1 z0) 4.0) (a : F32) (+ z0 (* ld (f32 k)))] (tw-put! (+ x0 6.0) a (- x1 6.0) (+ a (* 0.5 ld)) 0.0 9.6 (if (= (bit-and k 1) 0) (rgb 206 122 70) (rgb 190 186 176)) 4))))))
+          (let [(ld : F32) (/ (- z1 z0) 4.0) (a : F32) (+ z0 (* ld (f32 k)))] (tw-pad! (+ x0 6.0) a (- x1 6.0) (+ a (* 0.5 ld))) (tw-put! (+ x0 6.0) a (- x1 6.0) (+ a (* 0.5 ld)) 0.0 9.6 (if (= (bit-and k 1) 0) (rgb 206 122 70) (rgb 190 186 176)) 4))))))
 (defn tw-petrol! [(x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
   (let [(mx : F32) (* 0.5 (+ x0 x1)) (mz : F32) (- z1 36.0) c (tw-sign-color h)]
+    (tw-pad! (+ x0 10.0) z0 (- x1 10.0) (+ z0 34.0))
+    (when (tw-near?) (tw-put! (+ x0 20.0) (+ z0 34.0) (- x1 20.0) (+ z0 35.4) 8.4 3.4 c 9))
     (tw-put! (+ x0 10.0) z0 (- x1 10.0) (+ z0 34.0) 0.0 13.0 (tw-shop-color (umod (ushr h 5) 3)) 11)
+    (tw-pad! (- mx 29.0) (- mz 15.0) (+ mx 29.0) (+ mz 15.0))
     (tw-at! mx mz 58.0 30.0 14.0 2.2 c 2)                                       ; the canopy: a jump and a hand from a car's roof
     (when (tw-near?)
       (dotimes [k 4] (tw-at! (+ mx (if (= (bit-and k 1) 0) -24.0 24.0)) (+ mz (if (< k 2) -11.0 11.0)) 1.6 1.6 0.0 14.0 (rgb 226 226 226) 2))
       (dotimes [k 4] (tw-pump! k (+ mx (- (* 12.0 (f32 k)) 18.0)) mz))
-      (tw-loot! 72 (+ x0 16.0) 1.0 (+ z0 42.0) 0)
-      (tw-put! (+ x0 20.0) (+ z0 34.0) (- x1 20.0) (+ z0 35.4) 8.4 3.4 c 9))))
+      (tw-loose! (+ x0 16.0) (+ z0 42.0)) (tw-loot! 72 (+ x0 16.0) 1.0 (+ z0 42.0) 0))))
 (defn tw-courts! [(d : I32) (x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
   (let [(ht : F32) (+ 24.0 (* 10.4 (f32 (umod h 3)))) c (if (= (bit-and (ushr h 6) 1) 0) (tw-tint (rgb 176 104 84) 3) (tw-tint (rgb 220 200 168) 4)) (t : F32) 30.0]
+    (tw-pad! x0 z0 x1 z1)
     (tw-put! x0 z0 x1 (+ z0 t) 0.0 ht c 3)
     (tw-put! x0 (+ z0 t) (+ x0 t) z1 0.0 ht (shade c 250) 3)
     (tw-put! (- x1 t) (+ z0 t) x1 z1 0.0 ht (shade c 250) 3)
     (when (tw-near?) (tw-ledges! (+ x0 t) (+ z0 t) (- x1 t) ht (rgb 90 90 96)) (tw-loot! 73 (* 0.5 (+ x0 x1)) 1.0 (* 0.5 (+ z0 z1)) 0) (tw-roof-loot! 74 (* 0.5 (+ x0 x1)) (+ ht 1.0) (+ z0 15.0) 0))))
 (defn tw-office! [(x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
   (let [st (bigo-office-storeys (umod h 100)) (ht : F32) (+ 3.0 (* 12.0 (f32 st))) c (tw-tint (rgb 128 176 186) 5)]
+    (tw-pad! (+ x0 12.0) (+ z0 10.0) (- x1 48.0) (+ z0 58.0))
+    (when (tw-near?) (tw-at! (- x1 80.0) (+ z0 57.0) 34.0 1.4 8.0 3.0 (rgb 240 240 236) 9))
     (tw-put! (+ x0 12.0) (+ z0 10.0) (- x1 48.0) (+ z0 56.0) 0.0 ht c 10)
+    (tw-pad! (- x1 40.0) (+ z0 20.0) (- x1 6.0) (- z1 30.0))
     (tw-put! (- x1 40.0) (+ z0 20.0) (- x1 6.0) (- z1 30.0) 0.0 (+ ht 24.0) (tw-tint (rgb 150 168 176) 5) 10)
-    (when (tw-near?) (tw-at! (- x1 80.0) (+ z0 57.0) 34.0 1.4 8.0 3.0 (rgb 240 240 236) 9) (tw-loot! 75 (- x1 70.0) 1.0 (- z1 20.0) 2))))
+    (when (tw-near?) (tw-loose! (- x1 70.0) (- z1 20.0)) (tw-loot! 75 (- x1 70.0) 1.0 (- z1 20.0) 2))))
 
 ;; ---- along the kerbs: things to get behind, and go over ----------------------------------------------------------------------------------------------------------
 (defn tw-low! [(d : I32) (x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
@@ -321,9 +335,17 @@
             (in : F32) (+ 0.6 (* 0.5 th))]
         (if (< side 2)
             (let [(x : F32) (+ x0 (* t (- x1 x0))) (z : F32) (if (= side 0) (+ z0 in) (- z1 in))]
-              (tw-at! x z l th 0.0 ht c (if (= kind 0) 5 1)) (when (= kind 1) (tw-at! x z (- l 0.8) (- th 0.8) ht 1.3 (ac-hedge) 2)))
+              (tw-kerb! x z l th 1.0 0.0 kind run ht c))
             (let [(z : F32) (+ z0 (* t (- z1 z0))) (x : F32) (if (= side 2) (+ x0 in) (- x1 in))]
-              (tw-at! x z th l 0.0 ht c (if (= kind 0) 5 1)) (when (= kind 1) (tw-at! x z (- th 0.8) (- l 0.8) ht 1.3 (ac-hedge) 2))))))))
+              (tw-kerb! x z l th 0.0 1.0 kind run ht c)))))))
+;; one of them, l long along (ux, uz). A long low wall on a hill goes down it in steps
+(defn tw-kerb! [(x : F32) (z : F32) (l : F32) (th : F32) (ux : F32) (uz : F32) (kind : I32) (run : I32) (ht : F32) (c : I32)] : Unit
+  (when (= (ri (gr-mode)) 0)
+    (let [(h : F32) (* 0.5 l) fall (> (fabs (- (gnd-y (+ x (* h ux)) (+ z (* h uz))) (gnd-y (- x (* h ux)) (- z (* h uz))))) 0.8) n (if (and (= kind 0) fall) run 1) (each : F32) (/ l (f32 n))]
+      (dotimes [k n]
+        (let [(o : F32) (- (* each (+ (f32 k) 0.5)) h) (px : F32) (+ x (* o ux)) (pz : F32) (+ z (* o uz)) (w : F32) (if (> ux 0.5) each th) (d : F32) (if (> ux 0.5) th each)]
+          (tw-loose! px pz)
+          (tw-at! px pz w d 0.0 ht c (if (= kind 0) 5 1)) (when (= kind 1) (tw-at! px pz (- w 0.8) (- d 0.8) ht 1.3 (ac-hedge) 2)))))))
 
 ;; ---- a block ----------------------------------------------------------------------------------------------------------------------------------------------------
 ;; the ground between the pavements
@@ -353,8 +375,9 @@
       (when near
         (tw-low! d kx0 kz0 kx1 kz1 h)
         (dotimes [k (bigo-city-crates d (roll100 seed bx1 bz1 50343))]
-          (let [hc (hash4 seed bx1 bz1 (+ 192 k)) (t : F32) (/ (f32 (umod hc 1000)) 1000.0) side (bit-and (ushr hc 10) 3)]
-            (tw-loot! k (case side 0 (+ kx0 4.0) 1 (- kx1 4.0) (lerp kx0 kx1 t)) 1.0 (case side 0 (lerp kz0 kz1 t) 1 (lerp kz0 kz1 t) 2 (+ kz0 4.0) (- kz1 4.0)) 0)))))))
+          (let [hc (hash4 seed bx1 bz1 (+ 192 k)) (t : F32) (/ (f32 (umod hc 1000)) 1000.0) side (bit-and (ushr hc 10) 3)
+                (lx : F32) (case side 0 (+ kx0 4.0) 1 (- kx1 4.0) (lerp kx0 kx1 t)) (lz : F32) (case side 0 (lerp kz0 kz1 t) 1 (lerp kz0 kz1 t) 2 (+ kz0 4.0) (- kz1 4.0))]
+            (tw-loose! lx lz) (tw-loot! k lx 1.0 lz 0)))))))
 
 ;; ---- the whole of it, round block (cbx, cbz) ------------------------------------------------------------------------------------------------------------------------------
 (defn town-list! [(cx : I32) (cz : I32)] : Unit
@@ -393,10 +416,10 @@
     (ri! (tw-hwy) (b2i (town-has-highway?)))
     (ri! (tw-coast) (water-coast-at k (roll100 sd 2 3 49317)))
     (zero-words! (ts-tier 0 0) 1200)
+    (rf! (tw-shore) (if (> (ri (tw-coast)) 0) (+ (* (f32 (ri (tw-coast))) (tw-pitch)) (let [t (town-tier-of 1 (ri (tw-coast)))] (+ (f32 (bigo-tier-half t)) (f32 (bigo-tier-walk t))))) (tw-far)))
+    (gnd-begin!)
     (town-list! 0 0) (town-solid! 0.0 0.0)
-    (rf! (tw-shore) (if (> (ri (tw-coast)) 0) (+ (* (f32 (ri (tw-coast))) (tw-pitch)) (+ (f32 (bigo-tier-half 3)) (f32 (bigo-tier-walk 3)))) (tw-far)))
     (ri! (tw-ok) 1)))
-(defn water-coast-at [(kind : I32) (roll : I32)] : I32 (case kind 0 12 1 (if (< roll 65) 3 6) 0))      ; (rules: bigo_water_rules.prn)
 
 (defn town-block-of [(v : F32)] : I32 (ffloor-i (/ (- v 6.0) (tw-pitch))))
 ;; every tick: has he gone far enough to need another?
@@ -407,7 +430,9 @@
         (let [(mx : F32) (* (+ (f32 (ri (tw-cbx))) 0.5) (tw-pitch)) (mz : F32) (* (+ (f32 (ri (tw-cbz))) 0.5) (tw-pitch)) (r : F32) (+ (* 0.5 (tw-pitch)) (f32 (bigo-city-slack-m)))]
           (when (or (> (fabs (- x mx)) r) (> (fabs (- z mz)) r)) (town-list! bx1 bz1))))
       (town-solid! x z))))
-(defn town-wet? [(x : F32)] : Bool (> x (rf (tw-shore))))
+;; the water: it begins somewhere on the beach (ar_ground.prn gr-shore), and never this side of here. Nobody but you goes in
+(defn town-edge [] : F32 (+ (rf (tw-shore)) 42.0))
+(defn town-wet? [(x : F32)] : Bool (and (rw-on?) (> x (town-edge))))      ; (the practice yard has no sea)
 
 ;; ---- drawing it ------------------------------------------------------------------------------------------------------------------------------------------------------------
 ;; what the engine does not have: further off, plain, and only if it could be on the picture
@@ -430,8 +455,12 @@
         (hu : F32) (+ 6.0 (* 4.0 (f32 tu))) (hv : F32) (+ 6.0 (* 4.0 (f32 tv))) (e : F32) (+ 0.3 (* z 0.003))]
     (cond
       (> u (rf (tw-shore)))
-        (let [(w : F32) (+ (* 0.11 v) (+ (* 0.05 u) (* 0.0016 (f32 (bit-and (gi (g-ticker)) 1048575)))))]
-          (cond (< (- u (rf (tw-shore))) 3.0) (rgb 232 240 238) (< (fract w) 0.16) (rgb 96 168 186) (< (fract (+ (* w 0.37) (* u 0.02))) 0.5) (rgb 44 124 150) :else (rgb 52 134 158)))
+        (let [(y : F32) (gnd-real u v)]
+          (if (> y 0.12)      ; the lawn, and the beach, wet where the water has just been
+              (cond (< (- u (rf (tw-shore))) 1.0) (rgb 232 240 238) (> y 3.85) (tw-tint (rgb 142 160 112) 0) (< y 0.7) (rgb 176 152 116)
+                    (< (fract (+ (* 0.13 u) (* 0.31 (sinf (* 0.21 v))))) 0.12) (rgb 218 196 152) :else (rgb 226 206 162))
+              (let [(w : F32) (+ (* 0.11 v) (+ (* 0.05 u) (* 0.0016 (f32 (bit-and (gi (g-ticker)) 1048575)))))]
+                (cond (> y -0.35) (rgb 232 240 238) (< (fract w) 0.16) (rgb 96 168 186) (< (fract (+ (* w 0.37) (* u 0.02))) 0.5) (if (> y -6.0) (rgb 74 158 172) (rgb 44 124 150)) (> y -6.0) (rgb 84 168 180) :else (rgb 52 134 158)))))
       (or (< au hu) (< av hv))
         (let [road (gi (g-pc)) (on-u : Bool) (< au hu) (on-v : Bool) (< av hv) t (if on-u tu tv) (a : F32) (if on-u au av) (l : F32) (if on-u v u)
               (h : F32) (if on-u hu hv) (o : F32) (if on-u av au) (oh : F32) (if on-u hv hu)]

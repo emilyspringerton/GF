@@ -60,7 +60,7 @@
 (defn lpf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (+ 3321856 (+ (* i 32) (shl k 2))) v))
 (defn rw-lp [] : I32 191)
 (defn drop! [(kind : I32) (n : I32) (x : F32) (y : F32) (z : F32)] : Unit
-  (let [at -1 (f : F32) (if (be-near-town? x z) (arw-under x z (+ y 1.0) 0.5) 0.0)]
+  (let [at -1 (f : F32) (if (be-near-town? x z) (arw-under x z (+ y 1.0) 0.5) (gnd-y x z))]
     (when (= kind 1)
       (dotimes [i (lp-n)] (when (and (= (lpi i 0) 1) (< (len2 (- (lpf i 2) x) (- (lpf i 4) z)) (f32 (bigo-lump-merge-m)))) (set! at i))))
     (if (>= at 0) (do (lpi! at 1 (+ (lpi at 1) n)) (lpi! at 5 (+ (now) (bigo-lump-life-ms))))

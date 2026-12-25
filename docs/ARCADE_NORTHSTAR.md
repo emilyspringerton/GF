@@ -69,7 +69,8 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ✅ | walking, running, over, up, sliding; three views; touch, keys, mouse, pad | `ar_move.prn`, `ar_camera.prn` |
 | ✅ | nine kinds of city, streets, patches, plans, names, the coast | `ar_town.prn`, the same city for the same seed |
 | 🟡 | the buildings: the founder's lofts and civic halls, shops, houses, motels, offices | boxes of the same size and place; nothing to walk into; the city's landmark is missing |
-| ⬜ | hills, the sunk highway, canals | the ground is level |
+| ✅ | hills | SHANKPIT's, every crossing at the same height (`gf/arcade/ar_ground.prn`; 14,880 heights in 30 cities checked against its own answers); buildings stand on level ground cut into them; everybody, every car and every shot goes by them; the coast has a beach |
+| ⬜ | the sunk highway, canals | the highway is a street like the others; a canal city's streets come down to where the water will be |
 | ✅ | the draft, parts, powers, ultimates, XP, Flow, shrines, score | `ar_rogue.prn` |
 | ✅ | five strains, DNA, splicing, biomatter, your horde, the Clone Vat, the Crypt, throws by both sides | `ar_rogue.prn`, `ar_foes.prn` |
 | 🟡 | the horde's minds (a small network each), citizens' lives and faces | they want you or whoever of yours is nearer; citizens walk, run away, and turn |
@@ -83,15 +84,15 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ⬜ | the spray can, duels blade against blade | |
 | ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it. The Men do not take cover themselves yet |
 | ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
-| 🟡 | the sea | you swim, they do not; no diving, piers, boats, islands or treasure |
+| 🟡 | the sea | a beach, and you wade in up to your shoulders, they do not; no diving, piers, boats, islands or treasure |
 | ⬜ | offices and the people in them, day and night, weather, thirteen languages, runs recorded and played back | |
 | ✅ | the phone: bars, map, cards, aim that helps a thumb, sound, the last screen | `ar_page.prn`, `shankphone/host/sh_fight.prn` |
 | ⬜ | other players | waits for servers |
 
-Next, in the order a player would miss them: hills; boats and islands; rooms to walk into.
+Next, in the order a player would miss them: boats and islands; rooms to walk into; the sunk highway and the canals.
 
 ## What it is tested on
 
-`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
+`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_hills_test` (its heights for 30, and runs on them), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
 default, 20,000 when it was written: never inside anything, never stuck, the camera never in a wall), `shankphone/tools/verify.mjs`.
 Not tested here: a real tablet. The page was played in Chrome with simulated thumbs at tablet and phone sizes, under the app's own security header.

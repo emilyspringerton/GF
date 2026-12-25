@@ -120,10 +120,12 @@
 
 (defn resolve-collision! [(p : I32)] : Unit
   (let [(pw : F32) (c-player-width)
-        (ph : F32) (if (!= (p-crouching p) 0) (/ (c-player-height) 2.0) (c-player-height))]
+        (ph : F32) (if (!= (p-crouching p) 0) (/ (c-player-height) 2.0) (c-player-height))
+        (fy : F32) (mod-floor-y (p-x p) (p-z p))
+        stood (p-on-ground p)]
     (set-p-on-ground! p 0)
-    (when (< (p-y p) 0.0)
-      (set-p-y! p 0.0) (set-p-vy! p 0.0) (set-p-on-ground! p 1))
+    (when (< (p-y p) fy)
+      (set-p-y! p fy) (set-p-vy! p 0.0) (set-p-on-ground! p 1))
     (loop [i 1]
       (when (< i (map-count))
         (let [(hw : F32) (/ (bw i) 2.0)
@@ -145,7 +147,12 @@
                                 (set-p-x! p (if (> dx 0.0) (+ (+ (bx i) hw) pw) (- (- (bx i) hw) pw))))
                             (do (set-p-vz! p 0.0)
                                 (set-p-z! p (if (> dz 0.0) (+ (+ (bz i) hd) pw) (- (- (bz i) hd) pw))))))))))))
-        (recur (+ i 1))))))
+        (recur (+ i 1))))
+    ;; down a hill he walks: he does not take off at every step
+    (when (and (mod-hills?) (and (= (p-on-ground p) 0) (!= stood 0)))
+      (let [(gy : F32) (mod-floor-y (p-x p) (p-z p))]
+        (when (and (<= (p-vy p) 0.0) (< (- (p-y p) gy) 1.2))
+          (set-p-y! p gy) (set-p-vy! p 0.0) (set-p-on-ground! p 1))))))
 
 ;; trace_map: the first box (other than the floor slab) containing the END point, else the ground
 (defn trace-map [(x1 : F32) (y1 : F32) (z1 : F32) (x2 : F32) (y2 : F32) (z2 : F32)] : Bool
@@ -170,9 +177,9 @@
                           (gf! (g-sl-n) 0.0) (gf! (g-sl-f) (if (> dz 0.0) 1.0 -1.0)) (gf! (g-hit-t) 0.0)))
                   (gi! (g-tmp2) 1))))))
         (recur (+ i 1))))
-    (when (and (= (gi (g-tmp2)) 0) (< y2 0.0))
+    (when (and (= (gi (g-tmp2)) 0) (< y2 (if (mod-hills?) (- (mod-floor-y x2 z2) 2.0) 0.0)))
       (gf! (g-sl-n) 0.0) (gf! (g-sl-f) 0.0) (gf! (g-hit-t) 1.0)
-      (gf! (g-hit-x) x2) (gf! (g-hit-y) 0.1) (gf! (g-hit-z) z2)
+      (gf! (g-hit-x) x2) (gf! (g-hit-y) (+ (mod-floor-y x2 z2) 0.1)) (gf! (g-hit-z) z2)
       (gi! (g-tmp2) 1))
     (!= (gi (g-tmp2)) 0)))
 ;; after trace-map: the surface normal is (n-x, n-y, n-z) = (g-sl-n, g-hit-t, g-sl-f) -- x from sl-n, y from hit-t, z from sl-f

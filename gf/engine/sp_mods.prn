@@ -21,6 +21,7 @@
 ;;   mod-box-kind -> I32    draw-arena!                     how a box's faces are drawn (sp_3d.prn surface): 1 the engine's own panel
 ;;   mod-floor-kind -> I32  draw-arena!                     how the ground is drawn: 0 the engine's own tiles
 ;;   mod-floor-reach -> F32 draw-arena!                     > 0: the level has no end; the mode draws the ground round the camera, that far
+;;   mod-hills? -> Bool     sp_phys.prn resolve-collision!  the ground is not level: mod-floor-y says how high it is, mod-floor-ray where a line meets it
 ;;   mod-ground -> I32      sp_3d.prn surface, kind 14     the ground's colour at (u, v), z away: a mode's own streets
 ;;   mod-draw-world!        draw-arena!, after the boxes    the mode's props (items, chests)
 ;;   mod-hud!               draw-hud!                       the mode's HUD (replaces the score bar)
@@ -85,4 +86,8 @@
 (defn mod-atmo-fog! [] : Unit unit)
 (defn mod-atmo! [] : Unit unit)
 (defn mod-floor-reach [] : F32 0.0)
+(defn mod-hills? [] : Bool false)
+(defn mod-floor-y [(x : F32) (z : F32)] : F32 0.0)
+(defn mod-floor-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (maxt : F32)] : F32
+  (if (and (< dy -0.000001) (> oy 0.0)) (fmin2 maxt (/ (- 0.0 oy) dy)) maxt))
 (defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)

@@ -1,0 +1,248 @@
+;; gf/arcade/ar_ground.prn -- how high the ground is: SHANKPIT's hills (packages/world/bigo_ground.c), crossing for crossing.
+;;
+;; Every crossing of streets has a height: the hills on their own (low and gentle where the city is thick, high and rough where it is thin), less what
+;; the blocks round it will not have (a car park is level), and then no street steeper than the step. A street runs smoothly from one to the next. The
+;; land inside a block hangs between its four streets, and what is built stands on ground made level for it (ar_town.prn tw-pad!). That is written down
+;; as a post every four units, 53 x 53 to a block, the first time anybody asks about the block, and kept; between posts it is a plane or near enough.
+;;
+;;   gnd-y       how high the ground is at (x, z). 0 where there is no run (the practice yard is level)
+;;   gnd-ray     how far a line goes before it is in the ground
+;;   gnd-draw!   the ground as it is seen: finer the nearer
+;;
+;; Not here: the highway is a street like the others (SHANKPIT's lies in a cutting, or has a canal in it).
+;;
+;; 0x340000: 100 blocks of 11264 bytes, 10 x 10 round and round. After them: which blocks they are; the crossings, 64 x 64 of 32 bytes; the lowest
+;; ground of a patch, 16 x 16 of 16; what is being made level, 64 of 32; a street's heights, 4 x 256 bytes.
+
+(defn gt-at [(k : I32)] : I32 (+ 3407872 (* k 11264)))
+(defn gt-head [(k : I32)] : I32 (+ 4534272 (shl k 3)))
+(defn gx-at [(i : I32) (j : I32)] : I32 (+ 4535296 (shl (+ (shl (bit-and i 63) 6) (bit-and j 63)) 5)))
+(defn gl-at [(i : I32) (j : I32)] : I32 (+ 4666368 (shl (+ (shl (bit-and i 15) 4) (bit-and j 15)) 4)))
+(defn gp-at [(n : I32) (k : I32)] : I32 (+ 4670464 (+ (shl n 5) (shl k 2))))
+(defn gs-at [(s : I32) (k : I32)] : I32 (+ 4672512 (+ (shl s 8) (shl k 2))))
+
+(defn gr-mode [] : I32 18)        ; 1: a block is being asked what it stands on, not built
+(defn gr-base [] : I32 19)        ; F32: what is being built stands at this height
+(defn gr-pad-n [] : I32 750)
+(defn gr-canal [] : I32 751)      ; 1: the highway of this city is a canal, and the streets come down to it
+
+(defn gnd-begin! [] : Unit
+  (do (zero-words! 4534272 200) (zero-words! 4535296 32768) (zero-words! 4666368 1024)
+      (ri! (gr-mode) 0) (rf! (gr-base) 0.0)
+      (ri! (gr-canal) (b2i (and (= (ri (tw-coast)) 0) (and (town-has-highway?) (< (roll100 (ri (tw-seed)) 4 1 51866) (water-canal-pct (ri (tw-kind))))))))))
+
+;; ---- how high every crossing is ----------------------------------------------------------------------------------------------------------------
+;; a crossing: i j known (1 raw, 2 settled, 4 height, 8 level) raw settled height
+(defn gx! [(i : I32) (j : I32)] : I32
+  (let [q (gx-at i j)]
+    (when (or (!= (load32 q) i) (or (!= (load32 (+ q 4)) j) (= (load32 (+ q 28)) 0)))
+      (zero-words! q 8) (store32! q i) (store32! (+ q 4) j) (store32! (+ q 28) 1))
+    q))
+(defn gx-has? [(q : I32) (bit : I32)] : Bool (!= (bit-and (load32 (+ q 8)) bit) 0))
+(defn gx-keep! [(q : I32) (bit : I32) (at : I32) (v : F32)] : Unit (do (store32! (+ q 8) (bit-or (load32 (+ q 8)) bit)) (storef32! (+ q at) v)))
+(defn gr-raw [(i : I32) (j : I32)] : F32
+  (let [q (gx! i j)]
+    (when (not (gx-has? q 1))
+      (let [seed (ri (tw-seed)) kind (ri (tw-kind)) coast (ri (tw-coast))
+            thick (clamp-i (i32 (town-noise (bit-xor seed 172261) i j (* (bigo-zone-period) (bigo-city-district-period)) (f32 (bigo-kind-thick kind 0)) (f32 (bigo-kind-thick kind 1)))) 0 99)
+            (y : F32) (+ (f32 (bigo-hill-base thick)) (* (/ (f32 (* (bigo-hill-rough thick) (bigo-kind-hill-pm kind))) 1000.0) (town-noise (bit-xor seed 16657) i j (bigo-hill-period) 0.0 1.0)))]
+        (cond
+          (!= coast 0) (set! y (fmin2 y (+ (cu (water-quay-cu)) (f32 (* (water-inland-climb-u) (max-i 0 (- coast i)))))))
+          (!= (ri (gr-canal)) 0)
+            (let [p (bigo-highway-period) k 0 go true (quay : F32) (cu (water-canal-quay-cu))]
+              (loop [n 0] (when (and go (< n p)) (if (or (town-highway? (- i n)) (town-highway? (+ i n))) (set! go false) (set! k (+ n 1))) (recur (+ n 1))))
+              (set! y (fmax2 quay (fmin2 y (+ quay (f32 (* (water-inland-climb-u) k)))))))
+          :else unit)
+        (gx-keep! q 1 12 y)))
+    (loadf32 (+ q 12))))
+;; the lowest ground in and round a patch: where something wide and flat is put
+(defn gr-low [(cx : I32) (cz : I32)] : F32
+  (let [q (gl-at cx cz)]
+    (when (or (= (load32 (+ q 12)) 0) (or (!= (load32 q) cx) (!= (load32 (+ q 4)) cz)))
+      (let [(y : F32) 1000000.0 p (bigo-city-district-period)]
+        (dotimes [a (+ p 5)] (dotimes [b (+ p 5)] (set! y (fmin2 y (gr-raw (+ (- (* cx p) 2) a) (+ (- (* cz p) 2) b))))))
+        (store32! q cx) (store32! (+ q 4) cz) (storef32! (+ q 8) y) (store32! (+ q 12) 1)))
+    (loadf32 (+ q 8))))
+(defn gr-low-park [(cx : I32) (cz : I32)] : F32
+  (let [(y : F32) (gr-low cx cz) p (bigo-city-district-period)]
+    (dotimes [k 9]
+      (let [x (+ (- cx 1) (mod k 3)) z (+ (- cz 1) (/ k 3))]
+        (when (and (!= k 4) (= (bigo-kind-keep-pm (ri (tw-kind)) (town-district (* x p) (* z p))) 0)) (set! y (fmin2 y (gr-low x z))))))
+    y))
+;; what the blocks round a crossing leave of the hill it is on: a car park nothing, houses all of it
+(defn gr-settled! [(i : I32) (j : I32)] : I32
+  (let [q (gx! i j) coast (ri (tw-coast))]
+    (when (not (gx-has? q 2))
+      (if (or (and (!= coast 0) (>= i coast)) (and (!= (ri (gr-canal)) 0) (town-highway? i)))
+          (gx-keep! q 10 16 (cu (if (!= coast 0) (water-quay-cu) (water-canal-quay-cu))))
+          (let [p (bigo-city-district-period) keep 1001 (r : F32) (gr-raw i j) (y : F32) r]
+            (dotimes [k 4]
+              (let [bx1 (- i (bit-and k 1)) bz1 (- j (ushr k 1)) pm (bigo-kind-keep-pm (ri (tw-kind)) (town-district bx1 bz1)) cx (floordiv bx1 p) cz (floordiv bz1 p)
+                    (l : F32) (cond (>= pm 1000) r (!= pm 0) (gr-low cx cz) :else (gr-low-park cx cz)) (at : F32) (+ l (* (* (- r l) (f32 pm)) 0.001))]
+                (when (or (< pm keep) (and (= pm keep) (< at y))) (set! keep pm) (set! y at))))
+            (gx-keep! q (if (= keep 0) 10 2) 16 y))))
+    q))
+(defn gr-cross [(i : I32) (j : I32)] : F32
+  (let [q (gx! i j)]
+    (when (not (gx-has? q 4))
+      (let [(step : F32) (f32 (if (!= (ri (tw-kind)) 0) (bigo-kind-step (ri (tw-kind))) (bigo-hill-step))) (y : F32) 1000000.0 (up : F32) -1000000.0]
+        ;; no street is steeper than the step: down to whatever is near and low, and then up to a car park that has to be level
+        (dotimes [a 9] (dotimes [b 9]
+          (let [d (+ (abs-i (- a 4)) (abs-i (- b 4)))]
+            (when (<= d 4)
+              (let [k (gr-settled! (+ (- i 4) a) (+ (- j 4) b)) (s : F32) (loadf32 (+ k 16)) (far : F32) (* step (f32 d))]
+                (set! y (fmin2 y (+ s far)))
+                (when (gx-has? k 8) (set! up (fmax2 up (- s far)))))))))
+        (gx-keep! q 4 20 (fmax2 y up))))
+    (loadf32 (+ q 20))))
+
+;; ---- the streets, and the land between them ----------------------------------------------------------------------------------------------------------
+;; how far from the middle of a street it is level across: the kerb, to the post
+(defn gr-road [(axis : I32) (l : I32)] : I32 (/ (+ (bigo-tier-half (town-tier-of axis l)) 2) 4))
+;; the middle of the street from crossing (i, j) along +x (axis 0) or +z (axis 1), a units along it
+(defn gr-along [(i : I32) (j : I32) (axis : I32) (a : F32)] : F32
+  (let [i2 (if (= axis 0) (+ i 1) i) j2 (if (= axis 0) j (+ j 1)) other (- 1 axis)
+        (ya : F32) (gr-cross i j) (yb : F32) (gr-cross i2 j2)
+        (r0 : F32) (* 4.0 (f32 (gr-road other (if (= axis 0) i j)))) (r1 : F32) (* 4.0 (f32 (gr-road other (if (= axis 0) i2 j2)))) (t : F32) (/ (- a r0) (- (- (tw-pitch) r0) r1))]
+    (cond (<= t 0.0) ya
+          (>= t 1.0) yb
+          :else
+            (let [(s : F32) (town-smooth t) (hump : F32) (* 16.0 (* (* t t) (* (- 1.0 t) (- 1.0 t))))
+                  flat (and (gx-has? (gr-settled! i j) 8) (gx-has? (gr-settled! i2 j2) 8))
+                  (bulge : F32) (if flat 0.0 (* (f32 (bigo-hill-bulge)) (- (* 0.01 (f32 (umod (hash4 (ri (tw-seed)) (+ (* i 2) axis) j 721206) 201))) 1.0)))]
+              (+ (+ ya (* (- yb ya) (+ (* 0.5 t) (* 0.5 s)))) (* bulge hump))))))
+(defn gr-between [(north : F32) (south : F32) (west : F32) (east : F32) (c00 : F32) (c10 : F32) (c01 : F32) (c11 : F32) (u : F32) (v : F32)] : F32
+  (let [(p : F32) (- 1.0 u) (q : F32) (- 1.0 v)]
+    (- (+ (+ (* q north) (* v south)) (+ (* p west) (* u east))) (+ (+ (* (* p q) c00) (* (* u q) c10)) (+ (* (* p v) c01) (* (* u v) c11))))))
+;; the lie of the land at (x, z), before anything is made level
+(defn gr-shape [(x : F32) (z : F32)] : F32
+  (let [i (ffloor-i (/ x (tw-pitch))) j (ffloor-i (/ z (tw-pitch))) (a : F32) (- x (* (f32 i) (tw-pitch))) (b : F32) (- z (* (f32 j) (tw-pitch)))
+        (x0 : F32) (* 4.0 (f32 (gr-road 1 i))) (x1 : F32) (- (tw-pitch) (* 4.0 (f32 (gr-road 1 (+ i 1))))) (z0 : F32) (* 4.0 (f32 (gr-road 0 j))) (z1 : F32) (- (tw-pitch) (* 4.0 (f32 (gr-road 0 (+ j 1)))))]
+    (gr-between (gr-along i j 0 a) (gr-along i (+ j 1) 0 a) (gr-along i j 1 b) (gr-along (+ i 1) j 1 b) (gr-cross i j) (gr-cross (+ i 1) j) (gr-cross i (+ j 1)) (gr-cross (+ i 1) (+ j 1))
+                (clamp-f (/ (- a x0) (- x1 x0)) 0.0 1.0) (clamp-f (/ (- b z0) (- z1 z0)) 0.0 1.0))))
+
+;; ---- the shore: lawn, a beach, and the shelf goes down under the water, which is at 0 ----------------------------------------------------------------------
+(defn gr-shore-hash [(k : I32)] : F32 (- (* 0.01 (f32 (umod (hash4 (ri (tw-seed)) 31 k 24225) 201))) 1.0))
+(defn gr-shore [(x : F32) (z : F32)] : F32
+  (let [(d : F32) (- x (rf (tw-shore))) (len : F32) (f32 (water-shore-len-u))]
+    (if (<= d 0.0) (cu (water-shore-cu 0))
+        (let [(w : F32) (cond (< d 30.0) (/ d 30.0) (> d (- len 30.0)) (/ (- len d) 30.0) :else 1.0)]
+          ;; the waterline wanders: most of it over the beach, none at either end
+          (when (> w 0.0)
+            (let [k (ffloor-i (/ z 74.0)) (t : F32) (town-smooth (- (/ z 74.0) (f32 k))) (a : F32) (gr-shore-hash k) (b : F32) (gr-shore-hash (+ k 1))]
+              (set! d (+ d (* (* w (cu (water-shore-wander-cu))) (+ a (* (- b a) t)))))))
+          (if (>= d len) (cu (water-bed-cu))
+              (let [k (ffloor-i d) (y0 : F32) (cu (water-shore-cu k)) (y1 : F32) (cu (water-shore-cu (+ k 1)))] (+ y0 (* (- y1 y0) (- d (f32 k))))))))))
+
+;; ---- what is made level --------------------------------------------------------------------------------------------------------------------------------
+;; A block says what it builds on, in the same words that build it (town-block!): first asked for its pads, and then, the ground being known, built.
+(defn tw-pad! [(x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32)] : Unit
+  (let [(mx : F32) (* 0.5 (+ x0 x1)) (mz : F32) (* 0.5 (+ z0 z1)) n (ri (gr-pad-n))]
+    (if (= (ri (gr-mode)) 0) (rf! (gr-base) (gnd-y mx mz))
+        (when (< n 64)
+          (storef32! (gp-at n 0) (+ x0 0.5)) (storef32! (gp-at n 1) (+ z0 0.5)) (storef32! (gp-at n 2) (- x1 0.5)) (storef32! (gp-at n 3) (- z1 0.5)) (storef32! (gp-at n 4) (gr-shape mx mz))
+          (ri! (gr-pad-n) (+ n 1))))))
+;; what stands by itself, on whatever ground there is
+(defn tw-loose! [(x : F32) (z : F32)] : Unit (when (= (ri (gr-mode)) 0) (rf! (gr-base) (gnd-y x z))))
+;; how far under `y` the walls of a box have to go to be in the ground all round
+(defn tw-foot [(x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (y : F32)] : F32
+  (let [(low : F32) y]
+    (dotimes [a 3] (dotimes [b 3] (when (or (!= a 1) (!= b 1)) (set! low (fmin2 low (gnd-y (lerp x0 x1 (* 0.5 (f32 a))) (lerp z0 z1 (* 0.5 (f32 b)))))))))
+    (if (> (- y low) 0.02) (fmin2 60.0 (ceil-f (+ (- y low) 1.0))) 0.0)))
+
+;; ---- the posts of a block ---------------------------------------------------------------------------------------------------------------------------------
+(defn gnd-block! [(bx1 : I32) (bz1 : I32) (k : I32)] : Unit
+  (let [at (gt-at k) (X : F32) (* (f32 bx1) (tw-pitch)) (Z : F32) (* (f32 bz1) (tw-pitch))]
+    (if (town-sea? bx1)
+        (dotimes [gz 53] (dotimes [gx 53] (storef32! (+ at (shl (+ (* gz 53) gx) 2)) (gr-shore (+ X (* 4.0 (f32 gx))) (+ Z (* 4.0 (f32 gz)))))))
+        (let [rx0 (gr-road 1 bx1) rx1 (- 52 (gr-road 1 (+ bx1 1))) rz0 (gr-road 0 bz1) rz1 (- 52 (gr-road 0 (+ bz1 1))) mode (ri (gr-mode)) (base : F32) (rf (gr-base)) block (ri (tw-block)) near (ri (tw-near))
+              (c00 : F32) (gr-cross bx1 bz1) (c10 : F32) (gr-cross (+ bx1 1) bz1) (c01 : F32) (gr-cross bx1 (+ bz1 1)) (c11 : F32) (gr-cross (+ bx1 1) (+ bz1 1))]
+          (dotimes [n 53]
+            (let [(a : F32) (* 4.0 (f32 n))]
+              (storef32! (gs-at 0 n) (gr-along bx1 bz1 0 a)) (storef32! (gs-at 1 n) (gr-along bx1 (+ bz1 1) 0 a)) (storef32! (gs-at 2 n) (gr-along bx1 bz1 1 a)) (storef32! (gs-at 3 n) (gr-along (+ bx1 1) bz1 1 a))))
+          (ri! (gr-mode) 1) (ri! (gr-pad-n) 0)
+          (town-block! bx1 bz1 false)
+          (ri! (gr-mode) mode) (rf! (gr-base) base) (ri! (tw-block) block) (ri! (tw-near) near)
+          ;; the posts under each: every one of them level, none of them in the street
+          (dotimes [n (ri (gr-pad-n))]
+            (store32! (gp-at n 0) (clamp-i (ffloor-i (* 0.25 (- (loadf32 (gp-at n 0)) X))) (+ rx0 1) (- rx1 1))) (store32! (gp-at n 1) (clamp-i (ffloor-i (* 0.25 (- (loadf32 (gp-at n 1)) Z))) (+ rz0 1) (- rz1 1)))
+            (store32! (gp-at n 2) (clamp-i (i32 (ceil-f (* 0.25 (- (loadf32 (gp-at n 2)) X)))) (+ rx0 1) (- rx1 1))) (store32! (gp-at n 3) (clamp-i (i32 (ceil-f (* 0.25 (- (loadf32 (gp-at n 3)) Z)))) (+ rz0 1) (- rz1 1))))
+          (dotimes [gz 53] (dotimes [gx 53]
+            (let [xl (<= gx rx0) xh (>= gx rx1) zl (<= gz rz0) zh (>= gz rz1)
+                  (y : F32) (cond (and (or xl xh) (or zl zh)) (if xh (if zh c11 c10) (if zh c01 c00))
+                                  (or zl zh) (loadf32 (gs-at (if zh 1 0) gx))
+                                  (or xl xh) (loadf32 (gs-at (if xh 3 2) gz))
+                                  :else (gr-levelled gx gz (gr-between (loadf32 (gs-at 0 gx)) (loadf32 (gs-at 1 gx)) (loadf32 (gs-at 2 gz)) (loadf32 (gs-at 3 gz)) c00 c10 c01 c11
+                                                                       (/ (f32 (- gx rx0)) (f32 (- rx1 rx0))) (/ (f32 (- gz rz0)) (f32 (- rz1 rz0))))))]
+              (storef32! (+ at (shl (+ (* gz 53) gx) 2)) y))))))
+    (store32! (gt-head k) bx1) (store32! (+ (gt-head k) 4) (bit-or (shl bz1 1) 1))))
+(defn gr-levelled [(gx : I32) (gz : I32) (land : F32)] : F32
+  (let [(sum : F32) land (all : F32) 1.0 on -1 (margin : F32) (f32 (bigo-pad-margin))]
+    (dotimes [n (ri (gr-pad-n))]
+      (let [a (load32 (gp-at n 0)) b (load32 (gp-at n 1)) c (load32 (gp-at n 2)) d (load32 (gp-at n 3))
+            dx (cond (< gx a) (- a gx) (> gx c) (- gx c) :else 0) dz (cond (< gz b) (- b gz) (> gz d) (- gz d) :else 0)]
+        (if (= (+ dx dz) 0)
+            (when (or (< on 0) (< (loadf32 (gp-at n 4)) (loadf32 (gp-at on 4)))) (set! on n))
+            (when (and (< dx 4) (< dz 4))
+              (let [(w : F32) (- 1.0 (/ (* 4.0 (len2 (f32 dx) (f32 dz))) margin))]
+                (when (> w 0.0) (let [(v : F32) (/ w (- 1.001 w))] (set! sum (+ sum (* v (loadf32 (gp-at n 4))))) (set! all (+ all v)))))))))
+    (if (>= on 0) (loadf32 (gp-at on 4)) (/ sum all))))
+
+(defn gnd-on? [] : Bool (rw-on?))
+(defn gnd-real [(x : F32) (z : F32)] : F32
+  (let [bx1 (ffloor-i (* x 0.0048076923)) bz1 (ffloor-i (* z 0.0048076923)) mx (mod bx1 10) mz (mod bz1 10) k (+ (* 10 (if (< mz 0) (+ mz 10) mz)) (if (< mx 0) (+ mx 10) mx))]
+    (when (or (!= (load32 (gt-head k)) bx1) (!= (load32 (+ (gt-head k) 4)) (bit-or (shl bz1 1) 1))) (gnd-block! bx1 bz1 k))
+    (let [(a : F32) (* 0.25 (- x (* (f32 bx1) 208.0))) (b : F32) (* 0.25 (- z (* (f32 bz1) 208.0))) gx (clamp-i (i32 a) 0 51) gz (clamp-i (i32 b) 0 51)
+          (p : F32) (- a (f32 gx)) (q : F32) (- b (f32 gz)) at (+ (gt-at k) (shl (+ (* gz 53) gx) 2))
+          (y0 : F32) (loadf32 at) (y1 : F32) (loadf32 (+ at 4)) (y2 : F32) (loadf32 (+ at 212)) (y3 : F32) (loadf32 (+ at 216))
+          (n : F32) (+ y0 (* (- y1 y0) p)) (s : F32) (+ y2 (* (- y3 y2) p))]
+      (+ n (* (- s n) q)))))
+;; what anybody stands on. In the sea you stand up to your shoulders, however deep it is
+(defn sea-stand [] : F32 -3.1)
+(defn gnd-y [(x : F32) (z : F32)] : F32 (if (gnd-on?) (fmax2 (sea-stand) (gnd-real x z)) 0.0))
+(defn gnd-slope [(x : F32) (z : F32) (dx : F32) (dz : F32)] : F32 (* 0.25 (- (gnd-y (+ x (* 2.0 dx)) (+ z (* 2.0 dz))) (gnd-y (- x (* 2.0 dx)) (- z (* 2.0 dz))))))
+
+;; ---- a line -----------------------------------------------------------------------------------------------------------------------------------------------------
+(defn gnd-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (maxt : F32)] : F32
+  (if (not (gnd-on?))
+      (if (and (< dy -0.000001) (> oy 0.0)) (fmin2 maxt (/ (- 0.0 oy) dy)) maxt)
+      (let [(best : F32) maxt (t : F32) 0.0 (far : F32) (fmin2 maxt 900.0) go true (was : F32) (- oy (gnd-y ox oz)) (over : F32) was]
+        ;; a step is a post's width, or longer the higher it is over the ground: nothing out there is steeper than two to one
+        (loop [n 0]
+          (when (and go (< n 400))
+            (let [(step : F32) (fmax2 3.0 (* 0.3 over)) (t2 : F32) (fmin2 far (+ t step)) (o2 : F32) (- (+ oy (* dy t2)) (gnd-y (+ ox (* dx t2)) (+ oz (* dz t2))))]
+              (if (and (> over 0.0) (<= o2 0.0))
+                  (let [(a : F32) t (b : F32) t2]
+                    (dotimes [q 5] (let [(m : F32) (* 0.5 (+ a b))] (if (> (- (+ oy (* dy m)) (gnd-y (+ ox (* dx m)) (+ oz (* dz m)))) 0.0) (set! a m) (set! b m))))
+                    (set! best (fmin2 maxt b)) (set! go false))
+                  (do (set! t t2) (set! over o2) (when (>= t2 far) (set! go false)))))
+            (recur (+ n 1))))
+        best)))
+
+;; ---- drawing it ---------------------------------------------------------------------------------------------------------------------------------------------------
+;; Squares inside squares round the camera: 4 units wide near it, twice as wide each time further out. Where a finer square meets a coarser one, its odd
+;; corners are put where the coarser one's edge is, so that there is no crack to see the sky through.
+(defn gnd-seen [(x : F32) (z : F32)] : F32 (fmax2 0.0 (gnd-real x z)))
+(defn gnd-corner [(ix : I32) (iz : I32) (s : F32) (cx : I32) (cz : I32) (half : I32)] : F32
+  (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) ex (= (abs-i (- ix cx)) half) ez (= (abs-i (- iz cz)) half)]
+    (cond (and ex (= (bit-and iz 1) 1)) (* 0.5 (+ (gnd-seen x (- z s)) (gnd-seen x (+ z s))))
+          (and ez (= (bit-and ix 1) 1)) (* 0.5 (+ (gnd-seen (- x s) z) (gnd-seen (+ x s) z)))
+          :else (gnd-seen x z))))
+(defn g-lit [] : I32 208)         ; G word, F32: how the piece of ground being drawn lies to the sun
+(defn gnd-draw! [(reach : F32)] : Unit
+  (let [(cx : F32) (gf (g-cam-x)) (cz : F32) (gf (g-cam-z)) (s : F32) 4.0 half 12 hole 0 hx 0 hz 0]
+    (set-surface! (floor-color) 14 0.0 0.0)
+    (dotimes [lv 5]
+      ;; the middle of each lies on the next one's corners
+      (let [mx (* 2 (ffloor-i (+ 0.5 (/ cx (* 2.0 s))))) mz (* 2 (ffloor-i (+ 0.5 (/ cz (* 2.0 s)))))]
+        (dotimes [j (* 2 half)] (dotimes [i (* 2 half)]
+          (let [ix (+ (- mx half) i) iz (+ (- mz half) j)]
+            (when (not (and (> lv 0) (and (and (>= (* 2 ix) (- hx hole)) (< (* 2 ix) (+ hx hole))) (and (>= (* 2 iz) (- hz hole)) (< (* 2 iz) (+ hz hole))))))
+              (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) (my : F32) (if (< (len2 (- x cx) (- z cz)) reach) (gnd-seen (+ x (* 0.5 s)) (+ z (* 0.5 s))) -10000.0)]
+                (when (and (> my -9000.0) (seen? (+ x (* 0.5 s)) my (+ z (* 0.5 s)) (* 1.1 s)))
+                  (let [(a : F32) (gnd-corner ix iz s mx mz half) (b : F32) (gnd-corner (+ ix 1) iz s mx mz half) (c : F32) (gnd-corner (+ ix 1) (+ iz 1) s mx mz half) (d : F32) (gnd-corner ix (+ iz 1) s mx mz half) (x1 : F32) (+ x s) (z1 : F32) (+ z s)]
+                    (gf! (g-lit) (clamp-f (+ 256.0 (* 130.0 (- (* 0.42 (/ (- (+ b c) (+ a d)) (* 2.0 s))) (* 0.43 (/ (- (+ c d) (+ a b)) (* 2.0 s)))))) 176.0 330.0))
+                    (gnd-tri! x a z x1 b z x1 c z1) (gnd-tri! x a z x1 c z1 x d z1))))))))
+        (set! hx mx) (set! hz mz) (set! hole half) (set! s (* 2.0 s))))))
+(defn gnd-tri! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (x2 : F32) (y2 : F32) (z2 : F32)] : Unit
+  (do (pv-set! 0 x0 y0 z0 x0 z0) (pv-set! 1 x1 y1 z1 x1 z1) (pv-set! 2 x2 y2 z2 x2 z2) (draw-poly! 3)))

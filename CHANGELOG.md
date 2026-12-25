@@ -1,5 +1,14 @@
 ## 2026-12-25
 
+- **feat(gf): ARCADE rolls: SHANKPIT's hills** (founder: "hills should be next roll hills"; `gf/arcade/ar_ground.prn`). Every crossing of every city is as high as
+  SHANKPIT's (`bigo_ground.c`, ported to PARENA; `arcade_hills_test` holds its own answers for 14,880 places in 30 cities, and none is further off than 0.001), streets
+  run from one to the next, the land inside a block hangs between its four, and buildings stand on ground cut level for them, their feet in the hill. The hero, the horde,
+  bosses, cars, shots, arrows, rings, loot, cover and the camera all go by it. The coast has a beach now, and you wade in.
+  - The engine asks the mode how high the ground is (`mod-hills?`, `mod-floor-y`, `mod-floor-ray`); a mode that says nothing is level and the same to the bit.
+  - Fixed on the way: cover could not be taken in half of the practice yard; going round a corner into cover clipped the corner; a parked car was drawn inside a grey box;
+    the first city's sea began five units out.
+  - Not yet: the sunk highway and the canals. Costs about 2 ms a frame here; not measured on a phone.
+
 - **feat(gf): ARCADE on GitHub Pages** (founder: "GET IT RUNNING IN THE GF GITHUB IO PAGES"). `pages.yml` builds the game from source, checks it and serves it at the root of
   `https://emilyspringerton.github.io/GF/`; it published SHANKPIT's project page before, left over from the fork. `scripts/pages_site.sh` stamps every file with the build,
   so a cached old wasm never meets a new page. The title says which keys do what when there is a mouse.

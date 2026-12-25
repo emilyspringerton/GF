@@ -32,11 +32,13 @@ gf/arcade/rules/bigo_rival_rules.prn
 gf/arcade/rules/taxi_rules.prn
 gf/arcade/rules/zombie_director_rules.prn
 gf/arcade/rules/bow_rules.prn
+gf/arcade/rules/bigo_water_rules.prn
 gf/arcade/ar_mem.prn
 gf/arcade/ar_store.prn
 gf/arcade/ar_rules.prn
 gf/arcade/ar_world.prn
 gf/arcade/ar_city.prn
+gf/arcade/ar_ground.prn
 gf/arcade/ar_town.prn
 gf/arcade/ar_run.prn
 gf/arcade/ar_climb.prn

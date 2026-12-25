@@ -53,7 +53,7 @@
     (loop [k 1]
       (when (and (<= k n) (= bad 0))
         (do (arcl-at! r k)
-            (when (< (gf (g-arc-y)) -0.001) (set! bad 1))
+            (when (< (gf (g-arc-y)) (- (gnd-y (gf (g-arc-x)) (gf (g-arc-z))) (if (gnd-on?) 0.6 0.001))) (set! bad 1))
             (when (not (arw-free? (gf (g-arc-x)) (+ (gf (g-arc-y)) lift) (gf (g-arc-z)) (- (c-player-height) lift))) (set! bad 1)))
         (recur (+ k 1))))
     (and (= bad 0) (arw-free? (abf r (ab-tx)) (abf r (ab-ty)) (abf r (ab-tz)) (c-player-height)))))
