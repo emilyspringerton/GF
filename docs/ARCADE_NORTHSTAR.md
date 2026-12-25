@@ -36,6 +36,7 @@
 | File (`gf/arcade/`) | What |
 |---|---|
 | `ar_mem.prn` | where everything is kept: G words 800..899, a row for every body |
+| `ar_tools.prn` | the weapons the engine does not have: the bow, the hammer, the grenade |
 | `ar_cover.prn` | hiding behind things and shooting from there |
 | `ar_rules.prn`, `shared/cover_rules.prn` | the numbers: ARCADE's own, and those SHANKPIT and GF share |
 | `ar_world.prn` | the four questions a move may ask: what is in front, what is under, what would he stand on, is there room |
@@ -78,7 +79,8 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | 🟡 | THE DUCK | everything he does but the parry with a drawn blade, and his young do not spit |
 | ✅ | cars, wrecks, Car Bomb, TITANs that throw them, fares, petrol | `ar_cars.prn`; one fare waits at a time, not six |
 | ✅ | six guns, the katana and the three legendary ones, the rocket launcher and its jets | the engine's, `ar_fight.prn`; and claws |
-| ⬜ | the hammer, the spray can, grenades, the bow (SHANKPIT `bow-weapon-7`), duels blade against blade | |
+| ✅ | the bow, the hammer and its tower, the rifle's grenade | `ar_tools.prn`; the bow's rules are PARENA's. One button more, the weapon's own: Grenade, Dash, Tower |
+| ⬜ | the spray can, duels blade against blade | |
 | ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it. The Men do not take cover themselves yet |
 | ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
 | 🟡 | the sea | you swim, they do not; no diving, piers, boats, islands or treasure |

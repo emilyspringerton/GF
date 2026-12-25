@@ -31,6 +31,7 @@ gf/arcade/rules/bigo_raptor_rules.prn
 gf/arcade/rules/bigo_rival_rules.prn
 gf/arcade/rules/taxi_rules.prn
 gf/arcade/rules/zombie_director_rules.prn
+gf/arcade/rules/bow_rules.prn
 gf/arcade/ar_mem.prn
 gf/arcade/ar_store.prn
 gf/arcade/ar_rules.prn
@@ -53,6 +54,7 @@ gf/arcade/ar_foes.prn
 gf/arcade/ar_cars.prn
 gf/arcade/ar_bosses.prn
 gf/arcade/ar_show.prn
+gf/arcade/ar_tools.prn
 gf/arcade/ar_page.prn
 gf/arcade/ar_mode.prn
 gf/engine/sp_main.prn

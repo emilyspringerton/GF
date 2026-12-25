@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/bigo_run_rules.prn -- do not edit. sha256 6808da7afa20a635
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/bigo_run_rules.prn -- do not edit. sha256 6808da7afa20a635
 ;; stdlib/shankpit/bigo_run_rules.prn -- BIG_O's run: the action-roguelike loop on top of the zombie city.
 ;;
 ;; Founder 2026-12-21: "this is the megabonkification of shankpit ... there needs to be powerups ... look in the founding

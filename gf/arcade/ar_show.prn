@@ -233,7 +233,7 @@
     (draw-floor! (gf (g-cam-x)) (gf (g-cam-z)) (mod-floor-reach))
     (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (car-draw! c alpha)))
     (dotimes [i (be-n)] (when (!= (be i (b-kind)) 0) (be-draw! i alpha)))
-    (things!)
+    (things!) (tools-draw! alpha)
     (flashes!)))
 
 ;; ---- over the picture: the sight, the ones you cannot see ------------------------------------------------------------------------------------------------------------------------------------------------------------------

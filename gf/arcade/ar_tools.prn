@@ -1,0 +1,158 @@
+;; gf/arcade/ar_tools.prn -- what SHANKPIT gives you beside the engine's six: the bow, the hammer and its little tower, the rifle's grenade.
+;;
+;; The engine knows weapons 0..5. The bow is 6 and the hammer 7: while one is out the engine thinks he has his claws, and the trigger is taken from it
+;; before it can use them (tools-tick!, after cover has had its say about the trigger). The bow's rules are PARENA's (rules/bow_rules.prn); the hammer's and
+;; the grenade's numbers are SHANKPIT's packages/common/protocol.h and packages/simulation/hammer_tower.h.
+;; The second button (sp-special) is the weapon's own: the rifle throws a grenade, the katana dashes, the hammer builds.
+
+(defn rw-tool [] : I32 450) (defn rw-draw [] : I32 451) (defn rw-pulled [] : I32 452) (defn rw-arrows [] : I32 453) (defn rw-nock [] : I32 454) (defn rw-quiver [] : I32 455)
+(defn rw-swing [] : I32 456) (defn rw-cast [] : I32 457) (defn rw-special [] : I32 458) (defn rw-gren-ms [] : I32 459) (defn rw-cast-ms [] : I32 460) (defn rw-ar-next [] : I32 461) (defn rw-stuck [] : I32 462)
+(defn quiver [] : I32 12)
+;; in the air, 16 of them: 0 what (0 nothing, 1 an arrow, 2 a grenade, 3 an arrow in a wall), 1..3 where, 4..6 how fast, 7 its hurt, 8 till when, 9..11 where it was
+(defn aw [(i : I32) (k : I32)] : I32 (+ 500 (+ (* i 12) k)))
+;; towers, six: 0 till when, 1..3 where, 4 yaw, 5 whom, 6 since when, 7 last shot
+(defn tt [(i : I32) (k : I32)] : I32 (+ 700 (+ (* i 8) k)))
+
+(defn hand [] : I32 (if (> (ri (rw-tool)) 0) (ri (rw-tool)) (p-weapon 0)))      ; what he has in his hands, 0..7
+(defn hand! [(w : I32)] : Unit
+  (do (ri! (rw-tool) (if (> w 5) w 0)) (gi! (want-weapon) (if (> w 5) 0 w)) (ri! (rw-draw) 0) (ri! (rw-pulled) 0) (ri! (rw-cast) 0)))
+
+(defn fly! [(what : I32) (x : F32) (y : F32) (z : F32) (vx : F32) (vy : F32) (vz : F32) (dmg : I32)] : Unit
+  (let [i (mod (ri (rw-ar-next)) 16)]
+    (ri+! (rw-ar-next) 1)
+    (ri! (aw i 0) what) (rf! (aw i 1) x) (rf! (aw i 2) y) (rf! (aw i 3) z) (rf! (aw i 4) vx) (rf! (aw i 5) vy) (rf! (aw i 6) vz) (ri! (aw i 7) dmg) (ri! (aw i 8) (+ (now) 5000)) (rf! (aw i 9) x) (rf! (aw i 10) y) (rf! (aw i 11) z)))
+;; along the way you aim, or where the one you mean will be when it gets there: a thumb is not asked to lead a walking man
+(defn loose! [(what : I32) (speed : F32) (drop : F32) (dmg : I32)] : Unit
+  (let [i (ri (rw-aim)) (x : F32) (p-x 0) (y : F32) (hero-eye) (z : F32) (p-z 0) (yaw : F32) (rf (rw-aim-yaw)) (pitch : F32) (rf (rw-aim-pitch))
+        (vx : F32) (* speed (aim-x yaw pitch)) (vy : F32) (* speed (aim-y pitch)) (vz : F32) (* speed (aim-z yaw pitch))]
+    (when (and (>= i 0) (and (foe? i) (!= (ri (rw-touch)) 0)))
+      (let [(t0 : F32) (/ (be-hero i) speed) (tx : F32) (+ (bf i (b-x)) (* t0 (- (bf i (b-x)) (bf i (b-px))))) (tz : F32) (+ (bf i (b-z)) (* t0 (- (bf i (b-z)) (bf i (b-pz))))) (t : F32) (fmax2 1.0 (/ (len2 (- tx x) (- tz z)) speed))]
+        (set! vx (/ (- tx x) t)) (set! vz (/ (- tz z) t)) (set! vy (+ (/ (- (be-chest i) y) t) (* (* 0.5 drop) (+ t 1.0))))))
+    (fly! what x (- y (if (covered?) 0.0 0.4)) z vx vy vz dmg)))
+
+(defn arrow-stop! [(i : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (if (= (ri (aw i 0)) 2)
+      (do (ri! (aw i 0) 0) (blast! x y z (grenade-r) (ri (aw i 7)) 0.9 0) (cars-blast! x y z (grenade-r) (ri (aw i 7)) 1))
+      (do (ri! (aw i 0) 3) (ri! (aw i 8) (+ (now) 4000)) (rf! (aw i 1) x) (rf! (aw i 2) y) (rf! (aw i 3) z) (snd-at! 8 x y z))))
+(defn grenade-r [] : F32 4.5)
+(defn arrows-tick! [] : Unit
+  (dotimes [i 16]
+    (let [what (ri (aw i 0))]
+      (when (and (> what 0) (>= (now) (ri (aw i 8)))) (ri! (aw i 0) 0))
+      (when (and (or (= what 1) (= what 2)) (< (now) (ri (aw i 8))))
+        (let [(x : F32) (rf (aw i 1)) (y : F32) (rf (aw i 2)) (z : F32) (rf (aw i 3)) (vx : F32) (rf (aw i 4)) (vy : F32) (- (rf (aw i 5)) (if (= what 2) 0.22 (mu (bow-drop-pm)))) (vz : F32) (rf (aw i 6)) (l : F32) (fmax2 0.01 (len3 vx vy vz))
+              (dx : F32) (/ vx l) (dy : F32) (/ vy l) (dz : F32) (/ vz l) (far : F32) (ray-world x y z dx dy dz l) (ground : F32) (if (< (+ y vy) 0.0) (/ y (fmax2 0.001 (- 0.0 dy))) 1000000.0) (stop : F32) (fmin2 far ground) hit (be-ray x y z dx dy dz (fmin2 stop l) 0.35 false) (t : F32) (gf (g-ray-t))]
+          (rf! (aw i 5) vy) (rf! (aw i 9) x) (rf! (aw i 10) y) (rf! (aw i 11) z)
+          (cond
+            (>= hit 0)
+              (let [(hx : F32) (+ x (* dx t)) (hy : F32) (+ y (* dy t)) (hz : F32) (+ z (* dz t))]
+                (if (= what 2) (arrow-stop! i hx hy hz)
+                    (let [head (and (> hy (+ (bf hit (b-y)) (* 0.78 (bf hit (b-h))))) (and (!= (be hit (b-kind)) 6) (!= (be hit (b-kind)) 7)))]
+                      (fx-sparks! hx hy hz (if head 1 2) 7) (gi! (g-hitmark) (if head 268 12)) (be-knock! hit dx dz 0.5 0)
+                      (ri! (aw i 0) 0) (be-hurt! hit (if head (pct (ri (aw i 7)) (bow-head-pct)) (ri (aw i 7))) 0))))
+            (< stop l) (do (when (= what 1) (cars-ray! x y z dx dy dz l (ri (aw i 7)))) (arrow-stop! i (+ x (* dx stop)) (+ y (* dy stop)) (+ z (* dz stop))))
+            :else (do (rf! (aw i 1) (+ x vx)) (rf! (aw i 2) (+ y vy)) (rf! (aw i 3) (+ z vz)))))))))
+
+(defn bow-tick! [(pull : Bool)] : Unit
+  (let [draw (ri (rw-draw)) was (ri (rw-pulled)) p (b2i pull)]
+    (ri! (rw-pulled) 0)
+    (when (and (<= (ri (rw-arrows)) 0) (= (ri (rw-quiver)) 0)) (ri! (rw-quiver) (+ (now) 1700)))
+    (when (and (> (ri (rw-quiver)) 0) (>= (now) (ri (rw-quiver)))) (ri! (rw-quiver) 0) (ri! (rw-arrows) (quiver)))
+    (cond
+      (or (> (ri (rw-quiver)) 0) (> (ri (rw-nock)) 0)) (do (ri! (rw-nock) (max-i 0 (- (ri (rw-nock)) 1))) (ri! (rw-draw) 0))
+      (= (bow-looses draw was p) 1)
+        (do (loose! 1 (mu (bow-speed-pm draw)) (mu (bow-drop-pm)) (bow-damage draw)) (ri+! (rw-arrows) -1) (ri! (rw-nock) (bow-nock-ticks)) (ri! (rw-draw) 0) (snd-ui! 6))
+      :else (do (ri! (rw-draw) (bow-pull draw p 0)) (ri! (rw-pulled) p)))))
+;; the hammer: slow, and it throws them. (SHANKPIT's does 70 to a man of 100; the raptor's own claws do 90 to 160 here, so this does more)
+(defn hammer-hit! [] : Unit
+  (let [hit 0 (yaw : F32) (p-yaw 0)]
+    (dotimes [i (be-n)]
+      (when (and (live? i) (!= (be i (b-side)) 1))
+        (when (and (< (- (be-hero i) (bf i (b-r))) 9.0) (and (< (fabs (- (bf i (b-y)) (p-y 0))) 9.0) (< (fabs (arv-dyaw yaw (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0))))) 70.0)))
+          (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 1.6 900) (be-hurt! i (pct 140 (bigo-growth-pct (ri (rw-level)))) 0) (set! hit (+ hit 1)))))
+    (cars-ray! (p-x 0) (+ (p-y 0) 2.0) (p-z 0) (fwd-x yaw) 0.0 (fwd-z yaw) 9.0 70)
+    (snd-ui! 30) (when (> hit 0) (gi! (g-hitmark) 12)) (gi! (g-shake) (if (> hit 0) 7 3))))
+(defn hammer-tick! [(pull : Bool)] : Unit
+  (let [s (ri (rw-swing)) c (ri (rw-cast))]
+    (when (> s 0) (ri! (rw-swing) (- s 1)) (when (= s 30) (hammer-hit!)))
+    (when (and pull (and (= s 0) (= c 0))) (ri! (rw-swing) 42) (snd-ui! 6))
+    ;; the tower: three seconds, and for the first 2.6 of them you stand still
+    (when (> c 0)
+      (if (and (> c 24) (or (> (len2 (p-in-fwd 0) (p-in-strafe 0)) 0.05) (or (!= (p-in-jump 0) 0) (> (hero-speed) 0.14)))) (do (ri! (rw-cast) 0) (ri! (rw-cast-ms) (+ (now) 1500)) (toast! 50 0))
+          (do (ri! (rw-cast) (- c 1)) (when (= (mod c 26) 0) (snd-ui! 29)) (when (= c 1) (tower!)))))))
+(defn tower! [] : Unit
+  (let [(yaw : F32) (p-yaw 0) (x : F32) (+ (p-x 0) (* 6.0 (fwd-x yaw))) (z : F32) (+ (p-z 0) (* 6.0 (fwd-z yaw))) i 0 free (arw-free? x (+ (p-y 0) 0.3) z 3.0)]
+    (dotimes [k 6] (when (< (ri (tt k 0)) (ri (tt i 0))) (set! i k)))
+    (ri! (tt i 0) (+ (now) 25000)) (rf! (tt i 1) (if free x (p-x 0))) (rf! (tt i 2) (p-y 0)) (rf! (tt i 3) (if free z (p-z 0))) (rf! (tt i 4) yaw) (ri! (tt i 5) -1) (snd-ui! 21) (ring! x (p-y 0) z 5.0 500)))
+;; it shoots the dead and the bugs, and anybody who is after you; never a citizen, and none of yours (foe? says who)
+(defn towers-tick! [] : Unit
+  (dotimes [k 6]
+    (when (< (now) (ri (tt k 0)))
+      (let [(x : F32) (rf (tt k 1)) (y : F32) (+ (rf (tt k 2)) 2.2) (z : F32) (rf (tt k 3)) at (ri (tt k 5))]
+        (when (= (mod (+ k (/ (now) 16)) 8) 0)
+          (let [best -1 (bd : F32) 40.0]
+            (dotimes [i (be-n)] (when (and (foe? i) (and (!= (be i (b-kind)) 11) (< (be-dist i x z) bd))) (when (line-clear? x y z (bf i (b-x)) (be-chest i) (bf i (b-z))) (set! bd (be-dist i x z)) (set! best i))))
+            (when (!= best at) (ri! (tt k 5) best) (ri! (tt k 6) (now)) (set! at best))))
+        (when (and (>= at 0) (foe? at))
+          (let [(d : F32) (arv-dyaw (rf (tt k 4)) (yaw-to (- (bf at (b-x)) x) (- (bf at (b-z)) z)))]
+            (rf! (tt k 4) (norm-yaw (+ (rf (tt k 4)) (clamp-f d -12.0 12.0))))
+            (when (and (< (fabs d) 7.0) (and (> (- (now) (ri (tt k 6))) 500) (>= (- (now) (ri (tt k 7))) 160)))
+              (ri! (tt k 7) (now)) (flash! 9 x y z (bf at (b-x)) (be-chest at) (bf at (b-z)) 0.14 70) (when (= (bit-and (/ (now) 160) 1) 0) (snd-at! 1 x y z)) (be-hurt! at 4 0))))))))
+
+;; the weapon's own button: 1 something came of it
+(defn special! [] : I32
+  (let [h (hand)]
+    (if (or (not (hero-up?)) (or (driving?) (!= (ri (rw-phase)) 1))) 0
+        (cond (= h 2) (if (< (now) (ri (rw-gren-ms))) 0 (do (ri! (rw-gren-ms) (+ (now) 4160)) (loose! 2 8.8 0.22 75) (snd-ui! 2) 1))
+              (= h 5) (do (ri! (rw-special) 1) 1)
+              (= h 7) (if (or (> (ri (rw-cast)) 0) (< (now) (ri (rw-cast-ms)))) 0 (do (ri! (rw-cast) 180) (ri! (rw-cast-ms) (+ (now) 9600)) (set-p-vx! 0 0.0) (set-p-vz! 0 0.0) (toast! 51 0) 1))
+              :else 0))))
+;; 0 this weapon has none, 1 ready, 2 not yet
+(defn special-is [] : I32
+  (case (hand) 2 (if (< (now) (ri (rw-gren-ms))) 2 1) 5 (if (> (p-ability-cooldown 0) 0) 2 1) 7 (if (or (> (ri (rw-cast)) 0) (< (now) (ri (rw-cast-ms)))) 2 1) 0))
+
+;; before the engine's step, and after the moves: what the engine does not know
+(defn tools-tick! [] : Unit
+  (when (and (rw-on?) (and (= (ri (rw-phase)) 1) (hero-up?)))
+    (when (and (> (ri (rw-tool)) 0) (> (gi (want-weapon)) 0)) (hand! (gi (want-weapon))))       ; a number key, or THE DUCK's blade in his hand
+    (when (= (ri (rw-special)) 1) (ri! (rw-special) 0) (set-p-in-ability! 0 1))
+    (let [w (ri (rw-tool)) pull (and (!= (p-in-shoot 0) 0) (not (driving?)))]
+      (when (> w 0)
+        (set-p-in-shoot! 0 0)
+        (if (= w 6) (bow-tick! pull) (hammer-tick! pull))))))
+
+;; ---- how it looks --------------------------------------------------------------------------------------------------------------------------------------------
+(defn arrow! [(x : F32) (y : F32) (z : F32) (dx : F32) (dy : F32) (dz : F32)] : Unit
+  (do (rod! (- x (* 2.4 dx)) (- y (* 2.4 dy)) (- z (* 2.4 dz)) x y z 0.06 (rgb 190 150 96)) (rod! (- x (* 0.4 dx)) (- y (* 0.4 dy)) (- z (* 0.4 dz)) x y z 0.12 (rgb 70 74 84)) (rod! (- x (* 2.5 dx)) (- y (* 2.5 dy)) (- z (* 2.5 dz)) (- x (* 1.9 dx)) (- y (* 1.9 dy)) (- z (* 1.9 dz)) 0.16 (rgb 230 90 70))))
+;; in the raptor's hands: at its chest, a little to the right, the way it aims
+(defn hands-draw! [(alpha : F32)] : Unit
+  (let [w (ri (rw-tool)) (yaw : F32) (apf 0 (ra-yaw))
+        (sx : F32) (if (covered?) (* (rf (cv-out)) (rf (cv-rx))) 0.0) (sz : F32) (if (covered?) (* (rf (cv-out)) (rf (cv-rz))) 0.0) (x : F32) (+ (+ (lerp-pos 0 0 alpha) sx) (+ (* 1.5 (fwd-x yaw)) (* 0.9 (right-x yaw)))) (z : F32) (+ (+ (lerp-pos 0 2 alpha) sz) (+ (* 1.5 (fwd-z yaw)) (* 0.9 (right-z yaw)))) (y : F32) (+ (lerp-pos 0 1 alpha) (if (!= (p-crouching 0) 0) 2.2 3.2))]
+    (when (and (> w 0) (and (arv-tp?) (and (hero-up?) (not (driving?)))))
+      (if (= w 6)
+          (let [(k : F32) (* 0.001 (f32 (bow-drawn-pm (ri (rw-draw))))) (ay : F32) (p-yaw 0) (fx : F32) (if (> k 0.0) (fwd-x ay) (fwd-x yaw)) (fz : F32) (if (> k 0.0) (fwd-z ay) (fwd-z yaw)) (b : F32) (* 0.5 k) (nx : F32) (- x (* (+ 0.5 (* 1.3 k)) fx)) (nz : F32) (- z (* (+ 0.5 (* 1.3 k)) fz)) wood (rgb 122 76 44)]
+            (rod! x (- y 0.9) z x (+ y 0.9) z 0.11 wood)
+            (rod! x (+ y 0.9) z (- x (* (+ 0.5 b) fx)) (+ y (- 2.3 b)) (- z (* (+ 0.5 b) fz)) 0.09 wood) (rod! x (- y 0.9) z (- x (* (+ 0.5 b) fx)) (- y (- 2.3 b)) (- z (* (+ 0.5 b) fz)) 0.09 wood)
+            (rod! (- x (* (+ 0.5 b) fx)) (+ y (- 2.3 b)) (- z (* (+ 0.5 b) fz)) nx y nz 0.03 (rgb 236 232 220)) (rod! (- x (* (+ 0.5 b) fx)) (- y (- 2.3 b)) (- z (* (+ 0.5 b) fz)) nx y nz 0.03 (rgb 236 232 220))
+            (when (and (= (ri (rw-nock)) 0) (and (= (ri (rw-quiver)) 0) (> k 0.02))) (arrow! (+ nx (* 2.4 fx)) y (+ nz (* 2.4 fz)) fx 0.0 fz)))
+          (let [s (ri (rw-swing)) (t : F32) (if (> s 0) (- 1.0 (/ (f32 s) 42.0)) 0.0) (up : F32) (cond (= s 0) 1.1 (< t 0.24) (+ 1.1 (* 3.0 t)) (< t 0.36) (- 1.8 (* 18.0 (- t 0.24))) :else (- (* 1.9 (- t 0.36)) 0.35)) (hx : F32) (+ x (* 2.6 (* (cosf up) (fwd-x yaw)))) (hy : F32) (+ y (* 2.6 (sinf up))) (hz : F32) (+ z (* 2.6 (* (cosf up) (fwd-z yaw))))
+                (qx : F32) (- 0.0 (* (sinf up) (fwd-x yaw))) (qy : F32) (cosf up) (qz : F32) (- 0.0 (* (sinf up) (fwd-z yaw)))]
+            (rod! (- x (* 0.4 (* (cosf up) (fwd-x yaw)))) (- y (* 0.4 (sinf up))) (- z (* 0.4 (* (cosf up) (fwd-z yaw)))) hx hy hz 0.12 (rgb 122 76 44))
+            (rod! (- hx (* 0.9 qx)) (- hy (* 0.9 qy)) (- hz (* 0.9 qz)) (+ hx (* 0.9 qx)) (+ hy (* 0.9 qy)) (+ hz (* 0.9 qz)) 0.42 (rgb 96 100 112)))))
+    (when (and (> (ri (rw-cast)) 0) (hero-up?))
+      (let [(k : F32) (- 1.0 (/ (f32 (ri (rw-cast))) 180.0)) (tx1 : F32) (+ (p-x 0) (* 6.0 (fwd-x (p-yaw 0)))) (tz1 : F32) (+ (p-z 0) (* 6.0 (fwd-z (p-yaw 0))))] (ground-ring! tx1 (+ (p-y 0) 0.15) tz1 (+ 0.6 (* 2.2 k)) 0.4 (rgb 255 210 90)) (fr! tx1 (p-y 0) tz1 (p-yaw 0) 0.0 1.0) (fb! 0.0 (* 1.0 k) 0.0 0.7 (* 1.0 k) 0.7 (rgb 110 116 128))))))
+(defn tools-draw! [(alpha : F32)] : Unit
+  (do
+    (dotimes [i 16]
+      (let [what (ri (aw i 0))]
+        (when (> what 0)
+          (let [(x : F32) (if (= what 3) (rf (aw i 1)) (lerp (rf (aw i 9)) (rf (aw i 1)) alpha)) (y : F32) (if (= what 3) (rf (aw i 2)) (lerp (rf (aw i 10)) (rf (aw i 2)) alpha)) (z : F32) (if (= what 3) (rf (aw i 3)) (lerp (rf (aw i 11)) (rf (aw i 3)) alpha)) (l : F32) (fmax2 0.01 (len3 (rf (aw i 4)) (rf (aw i 5)) (rf (aw i 6))))]
+            (when (seen? x y z 2.0) (if (= what 2) (do (fr! x y z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.35 0.35 0.35 (rgb 70 84 56))) (arrow! x y z (/ (rf (aw i 4)) l) (/ (rf (aw i 5)) l) (/ (rf (aw i 6)) l))))))))
+    (dotimes [k 6]
+      (when (< (now) (ri (tt k 0)))
+        (let [(x : F32) (rf (tt k 1)) (y : F32) (rf (tt k 2)) (z : F32) (rf (tt k 3)) shot (< (- (now) (ri (tt k 7))) 80) st (rgb 110 116 128)]
+          (when (seen? x y z 3.0)
+            (ap-shadow! x y z)
+            (fr! x y z (rf (tt k 4)) 0.0 1.0) (fb! -0.8 0.7 -0.5 0.12 0.75 0.12 st) (fb! 0.8 0.7 -0.5 0.12 0.75 0.12 st) (fb! 0.0 0.7 0.8 0.12 0.75 0.12 st) (fb! 0.0 1.7 0.0 0.5 0.35 0.6 (rgb 226 170 60)) (fb! 0.0 2.35 0.1 0.62 0.42 0.72 (rgb 86 92 106))
+            (fb! -0.22 2.35 1.5 0.12 0.12 0.9 (rgb 40 42 50)) (fb! 0.22 2.35 1.5 0.12 0.12 0.9 (rgb 40 42 50)) (when shot (fb! 0.0 2.35 2.6 0.35 0.35 0.3 (rgb 255 220 120)))))))
+    (hands-draw! alpha)))

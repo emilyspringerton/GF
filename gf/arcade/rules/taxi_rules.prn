@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/taxi_rules.prn -- do not edit. sha256 5c708abab3232f23
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/taxi_rules.prn -- do not edit. sha256 5c708abab3232f23
 ;; shankpit/taxi_rules.prn -- taxi missions in BIG_O's streets: who flags you down, how far they want to go, how long you have and
 ;; what it pays. Founder 2026-12-24: "add Taxi missions just like crazy taxi citizens should flag you down with a rircle green red or
 ;; yellow green is far red is cloase fast missions when they get in your car it shows you directions on your mini map and via a

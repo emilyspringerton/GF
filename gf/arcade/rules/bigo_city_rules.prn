@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/bigo_city_rules.prn -- do not edit. sha256 9f7cd3d056f6bbc9
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/bigo_city_rules.prn -- do not edit. sha256 9f7cd3d056f6bbc9
 ;; stdlib/shankpit/bigo_city_rules.prn -- BIG_O's procedural city: the numbers and choices behind every block.
 ;;
 ;; Founder 2026-12-21: "it needs to be all procedurally generated via seed maybe you can take the city that i as a

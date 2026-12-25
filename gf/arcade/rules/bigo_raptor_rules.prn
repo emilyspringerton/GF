@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/bigo_raptor_rules.prn -- do not edit. sha256 7a6e88a3b48d1bfa
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/bigo_raptor_rules.prn -- do not edit. sha256 7a6e88a3b48d1bfa
 ;; shankpit/bigo-raptor-rules -- the raptors in BIG_O: when they come and how many, how a pack hunts, what they do to you and you to them.
 ;;
 ;; Founder 2026-12-25: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters".

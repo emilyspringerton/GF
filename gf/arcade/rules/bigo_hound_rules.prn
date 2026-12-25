@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/bigo_hound_rules.prn -- do not edit. sha256 60851947c1afcb99
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/bigo_hound_rules.prn -- do not edit. sha256 60851947c1afcb99
 ;; shankpit/bigo-hound-rules -- The Men's robot dogs in BIG_O: how many come, what they are after, what they do to you and you to them.
 ;;
 ;; Founder 2026-12-25: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations". SHANKPIT docs2/specs/BIGO_HOUNDS.md is the

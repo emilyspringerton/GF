@@ -79,7 +79,7 @@
 (defn mod-init! [] : Unit (do (md-load!) (ac-build!) (gi! (g-ar-on) 0) (ri! (rw-on) 0) (ri! (rw-car) -1)))
 (defn mod-active? [] : Bool (arv-live?))
 (defn mod-begin! [] : Bool (do (ar-start! 0) true))
-(defn mod-move! [] : Unit (when (arv-live?) (do (when (rw-on?) (run-before!)) (ar-move-all!))))
+(defn mod-move! [] : Unit (when (arv-live?) (do (when (rw-on?) (run-before!)) (ar-move-all!) (tools-tick!))))
 (defn mod-tick! [] : Unit (when (arv-live?) (do (ar-tick-all!) (when (rw-on?) (run-after!)))))
 (defn mod-bot-think! [(p : I32)] : Bool false)
 (defn mod-respawn? [(p : I32)] : Bool (not (rw-on?)))

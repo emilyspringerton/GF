@@ -1,4 +1,4 @@
-;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/zombie_director_rules.prn -- do not edit. sha256 de1584329b238360
+;; COPIED by gf/tools/rules_sync.py from PARENA 8925eb773530 stdlib/shankpit/zombie_director_rules.prn -- do not edit. sha256 de1584329b238360
 ;; stdlib/shankpit/zombie_director_rules.prn -- the BIG_O zombie sandbox's DIRECTOR: how many zombies the
 ;; player should be fighting, where they come from, and how hard they come.
 ;;

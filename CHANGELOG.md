@@ -1,5 +1,9 @@
 ## 2026-12-25
 
+- **feat(gf): ARCADE, the rest of the arms** (`gf/arcade/ar_tools.prn`). The bow of SHANKPIT `bow-weapon-7` (hold to draw, let go; an arrow flies and drops, and for a thumb
+  it leads whoever you mean), the hammer that throws a crowd down and builds the mini tower if you stand still for three seconds, and the rifle's grenade. The phone has one
+  more button, the weapon's own: Grenade, Dash (the katana's, which a phone could not reach before) or Tower. `rules_sync.py` copies `bow_rules` too, now from PARENA `8925eb773530`.
+
 - **feat(gf): ARCADE, taking cover; and the soundtrack** (`gf/arcade/ar_cover.prn`, `gf/music.modules`, `shankphone/host/sh_beat.prn`).
   - **Cover** is SHANKPIT's `cover.c` with every number from the shared rules: snap to it, kneel or stand, walk along it, blind shots, coming out over it or
     round its end, jumping over it. The slide button says Cover when there is some. While you are out, whoever looks for you sees you out there.
