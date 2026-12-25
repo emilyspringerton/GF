@@ -1,104 +1,76 @@
 name: Pages
 
-# The SHANKPIT project page (site/ -> _site/ -> GitHub Pages).
+# ARCADE in a browser: https://emilyspringerton.github.io/GF/
 #
-# Static, dependency-free and atomic: the build job runs the generator and its own artifact check, and only then
-# uploads. If the check fails, nothing is published and the last good deploy stays live.
+# Built from source on every push that changes the game, checked, then deployed whole; if anything fails the last good one stays up.
+# (This file used to publish SHANKPIT's project page, which came along with the fork. That one lives at /SHANKPIT/, from the SHANKPIT repo.)
 #
-# ONE-TIME SETUP (DONE 2026-11-04): Pages is enabled with source "GitHub Actions", via
-# `POST /repos/emilyspringerton/SHANKPIT/pages -f build_type=workflow`. It cannot be done from this workflow:
-# actions/configure-pages' `enablement` needs an admin token and GITHUB_TOKEN is not admin. Run 41755803522 was the
-# first successful build + deploy. The "Is Pages enabled?" step stays so that a future repo in the same state fails
-# with one actionable line instead of a bare "Get Pages site failed" -- it is cheap and it has already earned it.
-# See site/README.md.
+# ONE-TIME SETUP: Settings -> Pages -> Build and deployment -> Source: GitHub Actions. A workflow's own token is not allowed to do that.
 
 on:
   push:
-    branches: [master]
+    branches: [ "master" ]
     paths:
-      - 'site/**'
-      - 'docs/**'
-      - 'docs2/**'
-      # The published Roblox 460 install kit is a copy of roblox/SHANKPIT_* (never a rebuild), so a change to the
-      # layer or to the base place has to republish it -- otherwise the page keeps serving a kit src/ no longer
-      # matches. site/check.mjs then asserts the copied bytes are the committed ones.
-      - 'roblox/**'
-      - 'shankpit_roblox.rbxl'
+      - 'gf/**'
+      - 'shankphone/**'
+      - 'scripts/gf_build.sh'
+      - 'scripts/shankphone_web.sh'
+      - 'scripts/pages_site.sh'
+      - 'scripts/ts_strip.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch: {}
-
-# Scoped per workflow file, matching deploy.yml/tests.yml's own hard-won rule: a shared group key across sibling
-# workflows makes them cancel each other.
-concurrency:
-  group: shankpit-pages-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
+concurrency:
+  group: gf-pages
+  cancel-in-progress: true
+
+env:
+  # the same compiler shankphone.yml builds the app with
+  PARENA_REF: 0a4f3c52e9af56090e6b6fd8b2361817974c069f
+
 jobs:
   build:
-    name: Build the site
-    runs-on: ubuntu-latest
+    name: Build the game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      # The playable shankpit-460 build is authored in the WOTAN repo (one home for the three files) and copied
-      # into this artifact at build time, so the game is served from /SHANKPIT/shankpit-460/ instead of being
-      # linked to a host that is not answering. Public repo, so the default token can read it; no PAT in here.
+        with: { path: GF }
       - uses: actions/checkout@v4
-        with:
-          repository: emilyspringerton/WOTAN
-          path: vendor/wotan
-
+        with: { repository: emilyspringerton/PARENA, ref: '${{ env.PARENA_REF }}', path: PARENA }
       - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Build _site/
-        run: node site/build.mjs
-
-      - name: Check the artifact
-        run: node site/check.mjs
-
-      # Turning a cryptic action failure into one actionable line. actions/configure-pages fails with "Get Pages site
-      # failed" when the repository has never had Pages enabled, which reads like a bug in this workflow rather than
-      # a missing setting -- it is the setting. The site has already been built and checked by this point, so the
-      # message says exactly that: everything works, only publishing is blocked.
-      - name: Is Pages enabled?
-        env:
-          GH_TOKEN: ${{ github.token }}
+        with: { node-version: '22' }
+      - name: LLVM 18
         run: |
-          code=$(curl -s -o /tmp/pages.json -w '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H 'Accept: application/vnd.github+json' \
-            "https://api.github.com/repos/${{ github.repository }}/pages")
-          echo "GET /repos/${{ github.repository }}/pages -> $code"
-          if [ "$code" = "200" ]; then
-            echo "Pages is enabled on this repository."
-            exit 0
-          fi
-          echo "::error title=GitHub Pages is not enabled::The site built and checked cleanly; only publishing is blocked. Enable it once: Settings -> Pages -> Build and deployment -> Source: GitHub Actions. With an admin token: gh api -X POST repos/${{ github.repository }}/pages -f build_type=workflow"
-          exit 1
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload the artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
+          set -euo pipefail
+          [ -x /usr/lib/llvm-18/bin/opt ] && [ -x /usr/lib/llvm-18/bin/wasm-ld ] || { sudo apt-get update -qq; sudo apt-get install -y -qq llvm-18 lld-18 >/dev/null; }
+      - name: Build and check
+        working-directory: GF
+        env: { LLVM_TOOLCHAIN_ROOT: / }
+        run: |
+          set -euo pipefail
+          make -C ../PARENA .parena-bootstrap >/dev/null
+          scripts/pages_site.sh "$RUNNER_TEMP/site" "${GITHUB_SHA::7}"
+          node gf/tests/arcade_run_test.mjs "$RUNNER_TEMP/site/arcade.wasm"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: '${{ runner.temp }}/site' }
+      - name: Is Pages switched on?
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/pages")
+          [ "$code" = 200 ] || { echo "::error title=GitHub Pages is not switched on::The game built and passed; only publishing is blocked. Settings -> Pages -> Source: GitHub Actions, then run this again."; exit 1; }
 
   deploy:
-    name: Deploy to Pages
+    name: Put it on the web
     needs: build
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 10
+    environment: { name: github-pages, url: '${{ steps.go.outputs.page_url }}' }
     steps:
-      - name: Deploy
-        id: deployment
+      - id: go
         uses: actions/deploy-pages@v4

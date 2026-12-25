@@ -1,5 +1,9 @@
 ## 2026-12-25
 
+- **feat(gf): ARCADE on GitHub Pages** (founder: "GET IT RUNNING IN THE GF GITHUB IO PAGES"). `pages.yml` builds the game from source, checks it and serves it at the root of
+  `https://emilyspringerton.github.io/GF/`; it published SHANKPIT's project page before, left over from the fork. `scripts/pages_site.sh` stamps every file with the build,
+  so a cached old wasm never meets a new page. The title says which keys do what when there is a mouse. Pages has to be switched on once in the repo's settings.
+
 - **feat(gf): ARCADE, the rest of the arms** (`gf/arcade/ar_tools.prn`). The bow of SHANKPIT `bow-weapon-7` (hold to draw, let go; an arrow flies and drops, and for a thumb
   it leads whoever you mean), the hammer that throws a crowd down and builds the mini tower if you stand still for three seconds, and the rifle's grenade. The phone has one
   more button, the weapon's own: Grenade, Dash (the katana's, which a phone could not reach before) or Tower. `rules_sync.py` copies `bow_rules` too, now from PARENA `8925eb773530`.

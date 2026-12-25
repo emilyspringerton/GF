@@ -3,6 +3,8 @@
 The app that carries ARCADE. It installs beside SHANKPIT's SHANKPHONE (its own application id, `industrial.einhorn.gf.shankphone`) and has nothing
 of the network tools in it yet: a first screen with the game running behind it, the game, and a sheet for pausing and settings.
 
+**In a browser:** <https://emilyspringerton.github.io/GF/>, the same page (`scripts/pages_site.sh`, `.github/workflows/pages.yml`).
+
 **On a phone or tablet:** <https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk> (Android 8 or later). It is
 replaced by every push to `master` that builds and passes every GF test.
 

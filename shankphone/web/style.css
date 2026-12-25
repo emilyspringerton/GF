@@ -134,6 +134,8 @@ dl { display: flex; gap: 30px; margin-bottom: 20px; } dt { font-weight: 600; fon
 .start { display: flex; align-items: center; gap: 8px; } #home .plain { min-height: 58px; }
 .also { display: flex; gap: 20px; align-items: center; margin-top: 8px; font-weight: 600; } .small { min-height: 48px; font: 600 17px/1 "Barlow", sans-serif; text-decoration: underline; text-underline-offset: 4px; }
 
+#home .keys { display: none; margin: 10px 0 0; font-size: 15px; } @media (hover: hover) and (pointer: fine) { #home .keys { display: block; } }
+
 /* ---- the sheet: a pause, or the settings ---- */
 #sheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(43, 48, 68, .45); padding: 30px 16px 14px; }
 #sheet .wall { width: min(560px, 100%); max-height: calc(100% - 6px); overflow: visible; }
