@@ -3,8 +3,8 @@
 > remote is `gary`. **Plan of record: [`docs/GF_REWRITE_PLAN.md`](docs/GF_REWRITE_PLAN.md). Agents start at [`FREEBUFF.md`](FREEBUFF.md).**
 > The new game lives in `gf/`. `scripts/gf_test.sh` is the bar. The text below this box describes SHANKPIT as it was when it was forked.
 >
-> **Play it in a browser: <https://emilyspringerton.github.io/GF/>** (phone, tablet or keyboard and mouse; published by `.github/workflows/pages.yml`, which
-> needs Settings -> Pages -> Source: GitHub Actions switched on once).
+> **Play it in a browser: <https://emilyspringerton.github.io/GF/>** (phone, tablet or keyboard and mouse; published by
+> `.github/workflows/pages.yml` on every push that changes the game).
 >
 > **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**
 > It is **ARCADE**: a raptor with a backpack that shoots, in an endless city where everybody wants you dead. Pick an ultimate, level up, take parts and
