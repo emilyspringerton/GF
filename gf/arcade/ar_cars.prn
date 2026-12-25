@@ -131,7 +131,7 @@
               dmg (bigo-crash-damage hit) mine (= (ri (rw-car)) c)]
           (when ax (cf! c (c-x) (+ x dx))) (when (and az (not ax)) (cf! c (c-z) (+ z dz)))
           (cf! c (c-v) (if (or ax az) (* nv left) (* nv -0.25)))
-          (when (> hit 18) (snd-at! 7 x 1.0 z) (when mine (gi! (g-shake) (min-i 14 (/ hit 8)))))
+          (when (> hit 18) (snd-at! 30 x 1.0 z) (when mine (gi! (g-shake) (min-i 14 (/ hit 8)))))
           (when (> dmg 0) (car-hurt! c (if (and mine (has? 10)) (pct dmg (bigo-getaway-crash-pct)) dmg) (b2i mine)))
           (when (= (ci c (c-who)) 3) (ci! c (c-burn) (now)))))
     (when (town-wet? (cf c (c-x))) (cf! c (c-x) (rf (tw-shore))) (cf! c (c-v) (* 0.3 (cf c (c-v)))))))
@@ -155,7 +155,7 @@
         (when (and (!= o c) (and (= (ci o (c-on)) 1) (< (car-dist o nx nz) 5.0)))
           (let [dmg (pct (bigo-crash-damage k) (bigo-bump-share-pct)) (yw : F32) (cf c (c-yaw))]
             (car-hurt! o dmg (b2i mine)) (car-hurt! c (if (and (= who 1) (has? 10)) (pct dmg (bigo-getaway-crash-pct)) dmg) (b2i mine))
-            (cf! o (c-x) (+ (cf o (c-x)) (* 1.2 (fwd-x yw)))) (cf! o (c-z) (+ (cf o (c-z)) (* 1.2 (fwd-z yw)))) (cf! c (c-v) (* 0.45 v)) (snd-at! 7 nx 1.0 nz))))
+            (cf! o (c-x) (+ (cf o (c-x)) (* 1.2 (fwd-x yw)))) (cf! o (c-z) (+ (cf o (c-z)) (* 1.2 (fwd-z yw)))) (cf! c (c-v) (* 0.45 v)) (snd-at! 30 nx 1.0 nz))))
       (dotimes [q (ri (tw-pu-n))] (when (and (and (= (pui q 4) 0) (= (pui q 5) 0)) (and (< (len2 (- (puf q 1) nx) (- (puf q 3) nz)) 4.6) (>= k (bigo-pump-ram-kmh)))) (pui! q 5 (now)) (pui! q 6 (b2i mine)))))))
 ;; your hands on it, before the engine's step: he sits still, the car goes
 (defn cars-drive! [] : Unit
@@ -227,7 +227,7 @@
         (dotimes [i (be-n)]
           (when (and (is? i 1) (and (= (be i (b-strain)) 4) (and (!= (be i (b-side)) 1) (not (be-flat? i)))))
             (when (= (bigo-titan-grab (i32 (* 10.0 (be-hero i))) (i32 (kmh (cf c (c-v))))) 1)
-              (ci! c (c-grab) (+ (now) (bigo-titan-gap-ms))) (cf! c (c-vy) 0.9) (cf! c (c-y) 0.1) (cf! c (c-gx) (* 0.9 (fwd-x (bf i (b-yaw))))) (cf! c (c-gz) (* 0.9 (fwd-z (bf i (b-yaw))))) (snd-at! 7 (cf c (c-x)) 1.0 (cf c (c-z))))))))))
+              (ci! c (c-grab) (+ (now) (bigo-titan-gap-ms))) (cf! c (c-vy) 0.9) (cf! c (c-y) 0.1) (cf! c (c-gx) (* 0.9 (fwd-x (bf i (b-yaw))))) (cf! c (c-gz) (* 0.9 (fwd-z (bf i (b-yaw))))) (snd-at! 30 (cf c (c-x)) 1.0 (cf c (c-z))))))))))
 
 (defn cars-tick! [] : Unit
   (do

@@ -126,10 +126,18 @@
   (when (> (now) (+ (be i (b-turn-until)) 300))
     (be! i (b-turn) (+ 1 (rr 2))) (be! i (b-turn-until) (+ (now) (+ 350 (rr 900))))))
 
+;; Beyond the boxes the engine has, nobody knows about houses, and they walk through them. When the houses come within reach again, whoever is in
+;; one is put out by the nearest side of it
+(defn be-out! [(i : I32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (r : F32) (bf i (b-r)) k (if (be-near-town? x z) (be-box x (+ (bf i (b-y)) 0.3) z (* 0.35 r) 2.6) 0)]
+    (when (> k 0)
+      (let [(l : F32) (- x (arw-x0 k)) (q : F32) (- (arw-x1 k) x) (u : F32) (- z (arw-z0 k)) (d : F32) (- (arw-z1 k) z) (m : F32) (fmin2 (fmin2 l q) (fmin2 u d)) (o : F32) (+ r 0.1)]
+        (cond (= m l) (bf! i (b-x) (- (arw-x0 k) o)) (= m q) (bf! i (b-x) (+ (arw-x1 k) o)) (= m u) (bf! i (b-z) (- (arw-z0 k) o)) :else (bf! i (b-z) (+ (arw-z1 k) o)))))))
 ;; falling, sliding, lying down, thawing: every being, every tick, whatever it is doing
 (defn be-body! [(i : I32)] : Unit
   (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (y : F32) (bf i (b-y)) (r : F32) (bf i (b-r))
         (floor : F32) (if (be-near-town? x z) (arw-under x z (+ y 0.7) (* 0.8 r)) 0.0)]
+    (when (= (mod (+ i (/ (now) 16)) 4) 0) (be-out! i))
     (when (or (!= (bf i (b-kx)) 0.0) (!= (bf i (b-kz)) 0.0))
       (let [(nx : F32) (+ x (bf i (b-kx))) (nz : F32) (+ z (bf i (b-kz)))]
         (when (= (be-box nx y nz r 4.0) 0) (bf! i (b-x) nx) (bf! i (b-z) nz))

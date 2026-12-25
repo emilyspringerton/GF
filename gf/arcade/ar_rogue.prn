@@ -32,7 +32,7 @@
           (when (= through 0)
             (ri! (rw-hurt-ms) (now)) (ri! (rw-hit-by) by)
             (rf! (rw-hurt-yaw) (norm-yaw (yaw-to (- fx1 (p-x 0)) (- fz1 (p-z 0)))))
-            (gi! (g-dmg-flash) 12) (gi! (g-shake) (min-i 14 (+ 3 (/ dmg0 4)))) (snd-at! 4 (p-x 0) (p-y 0) (p-z 0)))
+            (gi! (g-dmg-flash) 12) (gi! (g-shake) (min-i 14 (+ 3 (/ dmg0 4)))) (snd-at! 12 (p-x 0) (p-y 0) (p-z 0)))
           (when (> left 0)
             (if (!= (ri (rw-borrow-until)) 0) (set-p-health! 0 1) (set-p-health! 0 (- (p-health 0) left))))
           (when (<= (p-health 0) 0)
@@ -122,7 +122,7 @@
 (defn be-die! [(i : I32) (by : I32)] : Unit
   (let [k (be i (b-kind)) st (be i (b-strain)) side (be i (b-side)) (x : F32) (bf i (b-x)) (y : F32) (bf i (b-y)) (z : F32) (bf i (b-z)) yours (< by 2)]
     (be! i (b-dead) (max-i 1 (now))) (be! i (b-hp) 0) (be! i (b-until) (+ (now) (case k 6 60000 7 3500 5 (rival-corpse-ms) 8 6000 9 9000 2 4000 11 300 1600)))
-    (snd-at! 6 x y z)
+    (snd-at! 29 x y z)
     (when (and (< by 2) (and (!= side 1) (!= k 3))) (ri+! (rw-kills) 1) (ri+! (rw-breaker-kills) 1))
     (when (!= side 1)
       (case k
@@ -232,7 +232,7 @@
             (when (= by 0) (pack-touch! i))
             (be-hurt! i (if (< d (* 0.5 r)) dmg (pct dmg (bigo-shell-splash-pct))) by)))))
     (flash! 3 x y z x y z r 420)
-    (snd-at! 20 x y z)))
+    (snd-at! 28 x y z)))
 ;; the way to the thickest of them within range: who has the most company
 (defn thickest [(range : F32) (not-near : I32)] : I32
   (let [at -1 best 0]
@@ -332,7 +332,10 @@
     (when (< (now) (ri (rw-frost-until))) (set! k (* k (- 1.0 (* 0.01 (f32 (bigo-frost-slow-pct)))))))
     (when (< (now) (ri (rw-grip-until))) (set! k (* k (* 0.01 (f32 (ri (rw-grip-pct)))))))
     (when (< (now) (ri (rw-fear-until))) (set! k (* k 0.62)))
+    (when (town-wet? (p-x 0)) (set! k (* k 0.55)))      ; swimming
     k))
+;; where they aim at: down on one knee behind something low, there is less of you to see (and what is low stops the shot)
+(defn hero-mid [] : F32 (+ (p-y 0) (if (!= (p-crouching 0) 0) 1.7 3.4)))
 (defn grip! [(ms : I32) (p : I32)] : Unit (do (ri! (rw-grip-until) (+ (now) ms)) (ri! (rw-grip-pct) p)))
 
 ;; ---- the launcher, and its jets --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -470,7 +473,7 @@
   (do (ri! (rw-phase) 3) (ri! (rw-end-ms) (now))
       (ri! (rw-score) (+ (bigo-score (secs) (ri (rw-kills)) (ri (rw-level))) (ri (rw-bosses))))
       (when (> (ri (rw-score)) (ri (rw-best))) (ri! (rw-best) (ri (rw-score))))
-      (snd-ui! 10)))
+      (snd-ui! 20)))
 (defn beat-tick! [] : Unit
   (when (>= (now) (ri (rw-beat)))
     (ri! (rw-beat) (+ (now) 1000))
@@ -505,5 +508,4 @@
     (when (and (!= k 1.0) (and (= (abi 0 (ab-st)) 0) (not (driving?))))
       (let [(x : F32) (+ (p-px 0) (* k (- (p-x 0) (p-px 0)))) (z : F32) (+ (p-pz 0) (* k (- (p-z 0) (p-pz 0))))]
         (when (or (< k 1.0) (arw-free? x (p-y 0) z (arw-tall 0))) (set-p-x! 0 x) (set-p-z! 0 z))))
-    (when (> (p-x 0) (- (rf (tw-shore)) 1.0)) (sea-edge!))))
-(defn sea-edge! [] : Unit (when (not (driving?)) (set-p-y! 0 (p-y 0))))
+    unit))

@@ -48,7 +48,7 @@
               (be! i (b-act) 0) (be! i (b-a) (+ (now) (rig-rest-ms 1 mad)))
               (let [(x : F32) (bf i (b-fa)) (z : F32) (bf i (b-fb))]
                 (when (and up (and (< (len2 (- (p-x 0) x) (- (p-z 0) z)) 10.0) (< (p-y 0) 6.0))) (hero-hurt! (rig-stomp-damage) x z 6 0))
-                (rig-treads! x z 10.0 (rig-stomp-damage)) (wave! x z 1) (gi! (g-shake) 14) (snd-at! 20 x 0.0 z))))
+                (rig-treads! x z 10.0 (rig-stomp-damage)) (wave! x z 1) (gi! (g-shake) 14) (snd-at! 28 x 0.0 z))))
       3 (do (bf! i (b-yaw) (norm-yaw (+ yaw (clamp-f off -0.6 0.6))))
             ;; the line of it walks after you: slower than you run
             (when (> (now) (be i (b-born)))
@@ -70,7 +70,7 @@
           (when (>= (now) (be i (b-until)))
             (bf! i (b-y) 0.0) (be! i (b-act) 0) (be! i (b-throw) (+ (now) (rig-rest-ms 3 mad)))
             (when (and up (and (< (be-hero i) (f32 (rig-leap-radius-m))) (< (p-y 0) 8.0))) (hero-hurt! (rig-leap-damage) (bf i (b-x)) (bf i (b-z)) 6 0))
-            (rig-treads! (bf i (b-x)) (bf i (b-z)) (f32 (rig-leap-radius-m)) (rig-leap-damage)) (wave! (bf i (b-x)) (bf i (b-z)) 3) (gi! (g-shake) 14) (snd-at! 20 (bf i (b-x)) 0.0 (bf i (b-z)))))
+            (rig-treads! (bf i (b-x)) (bf i (b-z)) (f32 (rig-leap-radius-m)) (rig-leap-damage)) (wave! (bf i (b-x)) (bf i (b-z)) 3) (gi! (g-shake) 14) (snd-at! 28 (bf i (b-x)) 0.0 (bf i (b-z)))))
       (let [sees (b2i (sees? i (p-x 0) (+ (p-y 0) 3.5) (p-z 0))) pick (if (and up (< gone (f32 (rig-lose-m)))) (rig-choose (i32 d) mad sees (- (be i (b-a)) (now)) (- (be i (b-b)) (now)) (- (be i (b-throw)) (now))) 0) (turn : F32) (u-ms (f32 (rig-turn-deg mad)))]
         (case pick
           1 (do (be! i (b-act) 2) (be! i (b-until) (+ (now) (rig-stomp-wind-ms mad)))
@@ -88,7 +88,7 @@
                 (let [(was : F32) (bf i (b-step))] (bf! i (b-step) (+ was (/ 16.0 (f32 (rig-step-ms mad)))))
                   (when (> (floor (bf i (b-step))) (floor was))      ; a foot comes down
                     (let [(s : F32) (if (= (mod (i32 (bf i (b-step))) 2) 0) 9.0 -9.0) (x : F32) (+ (bf i (b-x)) (* s (right-x yaw))) (z : F32) (+ (bf i (b-z)) (* s (right-z yaw))) (r : F32) (* 0.1 (f32 (rig-foot-dm)))]
-                      (gi! (g-shake) (max-i (gi (g-shake)) (/ (rig-shake-permille 9000 (i32 d)) 1000))) (snd-at! 7 x 0.0 z)
+                      (gi! (g-shake) (max-i (gi (g-shake)) (/ (rig-shake-permille 9000 (i32 d)) 1000))) (snd-at! 30 x 0.0 z)
                       (when (and up (and (< (len2 (- (p-x 0) x) (- (p-z 0) z)) r) (< (p-y 0) 5.0))) (hero-hurt! (rig-foot-damage) x z 6 0)) (rig-treads! x z r (rig-foot-damage)))))))))))))
 ;; whatever else was under it
 (defn rig-treads! [(x : F32) (z : F32) (r : F32) (dmg : I32)] : Unit

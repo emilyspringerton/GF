@@ -84,6 +84,54 @@ body[data-stick="right"] .thumb .act { scale: -1 1; }
 /* a keyboard, a mouse or a pad in use: the thumbs' things go away */
 body[data-hands="keys"] :is(.thumb, #stick) { opacity: 0; pointer-events: none; }
 
+/* ---- a run ---- */
+body:not([data-mode="run"]) .run-only { display: none !important; }
+.stats { position: absolute; left: var(--edge); top: var(--top); display: flex; gap: 12px; pointer-events: none; text-shadow: 0 1px 2px rgba(20, 22, 34, .7); }
+#map { width: 104px; height: 104px; border-radius: 50%; box-shadow: 0 0 0 3px rgba(43, 48, 68, .62); background: rgba(43, 48, 68, .5); }
+.bars { width: 178px; padding-top: 2px; }
+.bar { position: relative; height: 9px; margin-bottom: 4px; background: rgba(31, 35, 51, .68); overflow: hidden; }
+.bar i { position: absolute; inset: 0; transform-origin: 0 0; background: var(--white); }
+.bar.hp { height: 22px; } .bar.hp i { background: #e0563f; } .bar.hp b { position: relative; padding-left: 7px; font: 700 18px/22px "Barlow Condensed", sans-serif; }
+.bar.hp i.low { background: #ff3b2a; animation: low .5s infinite alternate; }
+@keyframes low { to { opacity: .55; } }
+.bar.shield i { background: #57b4f5; } .bar.xp { height: 6px; } .bar.xp i { background: #8fd06a; }
+.line { display: flex; gap: 11px; align-items: baseline; font: 700 18px/1.15 "Barlow Condensed", sans-serif; } .line b { font-size: 20px; } .line.soft { font-size: 16px; opacity: .86; }
+#boss { position: absolute; left: 50%; bottom: calc(var(--foot) + 78px); width: min(340px, 34vw); transform: translateX(-50%); text-align: center; pointer-events: none; text-shadow: 0 1px 2px rgba(20, 22, 34, .7); }
+#boss b { font: 800 22px/1.1 "Barlow Condensed", sans-serif; } .bar.foe { height: 12px; } .bar.foe i { background: #ff8a34; }
+#fare, #warn { position: absolute; left: 50%; transform: translateX(-50%); font: 800 26px/1 "Barlow Condensed", sans-serif; pointer-events: none; text-shadow: 0 1px 3px rgba(20, 22, 34, .8); white-space: nowrap; }
+#fare { top: calc(var(--top) + 62px); color: #7df0a8; } #warn { top: 34%; color: #ffd9a0; }
+/* where that came from: a wedge on a ring round the middle */
+#hurt { position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; margin: -95px; pointer-events: none; }
+#hurt::before { content: ""; position: absolute; left: 50%; top: 0; margin-left: -34px; border: 34px solid transparent; border-top: 0; border-bottom: 15px solid rgba(255, 70, 50, .85); }
+.gun { position: absolute; left: 50%; bottom: calc(var(--foot) + 2px); transform: translateX(-50%); display: grid; justify-items: center; min-width: 134px; min-height: 60px; padding: 9px 18px 7px; background: rgba(43, 48, 68, .62); font: 700 23px/1 "Barlow Condensed", sans-serif; }
+.gun span { font: 600 16px/1.2 "Barlow", sans-serif; opacity: .85; font-variant-numeric: tabular-nums; } .gun:active { background: rgba(31, 35, 51, .9); }
+body[data-mode="run"] .thumb { width: 330px; height: 300px; }
+body[data-mode="run"] #btn-fire { right: 0; bottom: 0; }
+body[data-mode="run"] #btn-fire.down { background: #b8402e; }
+body[data-mode="run"] #btn-jump { right: 128px; bottom: 0; width: 88px; height: 88px; font-size: 18px; } body[data-mode="run"] #btn-jump .sign { width: 30px; height: 30px; }
+body[data-mode="run"] #btn-slide { right: 224px; bottom: 0; width: 68px; height: 68px; font-size: 15px; } body[data-mode="run"] #btn-slide .sign { width: 22px; height: 22px; }
+body[data-mode="run"] #btn-run { right: 110px; bottom: 98px; width: 72px; height: 72px; font-size: 15px; } body[data-mode="run"] #btn-run .sign { width: 22px; height: 22px; }
+#btn-ult { right: 12px; bottom: 128px; } #btn-ult #ult-ring { stroke: #7ce0ff; stroke-dasharray: 100 100; } #btn-ult.ready, #btn-raise.ready, #btn-rocket.ready { background: var(--yellow); color: var(--slate); } #btn-ult.ready .breath circle { stroke: rgba(43, 48, 68, .25); } #btn-ult.ready #ult-ring { stroke: var(--slate); }
+#btn-raise { right: 196px; bottom: 84px; width: 74px; height: 74px; font-size: 16px; } #btn-car { right: 106px; bottom: 182px; width: 74px; height: 74px; font-size: 16px; } #btn-rocket { right: 18px; bottom: 222px; width: 74px; height: 74px; font-size: 15px; }
+#btn-raise .sign, #btn-car .sign, #btn-rocket .sign { width: 24px; height: 24px; }
+/* at the wheel: the stick is the wheel and the pedals, and most of the rest has nothing to do */
+body[data-drive="1"] :is(#btn-fire, #btn-jump, #btn-slide, #btn-run, #btn-raise) { display: none; }
+body[data-drive="1"] #btn-car { right: 0; bottom: 0; width: 118px; height: 118px; font-size: 22px; } body[data-drive="1"] #btn-car .sign { width: 40px; height: 40px; }
+body[data-mode="run"] #tip { top: calc(var(--top) + 2px); left: calc(50% + 66px); max-width: min(400px, 34vw); padding: 9px 16px; }
+body[data-mode="run"]:not([data-phase="1"]) :is(.thumb, #stick, .gun, #tip, .corner, #boss, #warn, #hurt) { opacity: 0; pointer-events: none; }
+
+#cards, #over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: rgba(34, 38, 56, .58); color: var(--white); padding: var(--top) var(--edge-r) var(--foot) var(--edge); }
+#cards h2 { font-size: 44px; margin: 0; } #cards-sub { margin: 2px 0 22px; font-weight: 600; min-height: 1.4em; }
+.hand { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 16px; }
+.card { position: relative; display: flex; flex-direction: column; min-height: 196px; padding: 24px 18px 16px; text-align: left; background: var(--concrete); color: var(--slate); font-weight: 500; line-height: 1.35; box-shadow: inset 0 8px 0 var(--yellow); transition: transform .09s; }
+.card:active { transform: translateY(3px); background: var(--concrete-shade); }
+.card b { font: 800 29px/1 "Barlow Condensed", sans-serif; margin: 3px 0 9px; } .card .kind { font: 600 15px/1 "Barlow", sans-serif; color: var(--slate-soft); }
+.card em { margin-top: auto; padding-top: 10px; font-style: normal; font-weight: 600; color: #9c2f1e; } .card.power { background: #e6dcc4; }
+#over .wall { color: var(--slate); width: min(520px, 100%); } .score { display: flex; align-items: baseline; gap: 16px; margin-bottom: 12px; font-weight: 600; } .score b { font: 800 74px/.85 "Barlow Condensed", sans-serif; }
+dl { display: flex; gap: 30px; margin-bottom: 20px; } dt { font-weight: 600; font-size: 15px; color: var(--slate-soft); } dd { font: 700 30px/1 "Barlow Condensed", sans-serif; }
+.start { display: flex; align-items: center; gap: 8px; } #home .plain { min-height: 58px; }
+.also { display: flex; gap: 20px; align-items: center; margin-top: 8px; font-weight: 600; } .small { min-height: 48px; font: 600 17px/1 "Barlow", sans-serif; text-decoration: underline; text-underline-offset: 4px; }
+
 /* ---- the sheet: a pause, or the settings ---- */
 #sheet { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(43, 48, 68, .45); padding: 30px 16px 14px; }
 #sheet .wall { width: min(560px, 100%); max-height: calc(100% - 6px); overflow: visible; }
@@ -107,6 +155,9 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   h1 { font-size: 76px; }
   h2 { font-size: 38px; margin-bottom: 10px; } .set { min-height: 52px; } #sheet .wall { padding: 16px 26px; }
   .slab, .plain { min-height: 50px; } .row { margin-bottom: 8px; } #btn-done { margin-top: 10px; }
+  .hand { gap: 12px; } .card { min-height: 158px; padding: 20px 15px 12px; font-size: 15px; } .card b { font-size: 25px; margin-bottom: 6px; } #cards h2 { font-size: 34px; } #cards-sub { margin-bottom: 14px; font-size: 15px; }
+  #map { width: 84px; height: 84px; } .bars { width: 150px; } .score b { font-size: 56px; } dl { margin-bottom: 12px; } dd { font-size: 25px; } .also { margin-top: 0; }
+  body[data-mode="run"] .thumb { transform: scale(.88); transform-origin: 100% 100%; } body[data-mode="run"][data-stick="right"] .thumb { transform: scale(-.88, .88); transform-origin: 50% 100%; }
 }
 /* held upright: the picture on top as wide as it goes, the thumbs under it */
 @media (orientation: portrait) {
@@ -120,5 +171,8 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   #tip { left: 18px; right: 146px; transform: none; max-width: none; text-align: left; }
   .thumb, #stick { margin-bottom: 6vh; }
   .set { gap: 12px; }
+  .hand { grid-template-columns: minmax(0, 420px); gap: 12px; } .card { min-height: 0; padding: 20px 18px 14px; } #cards { align-content: center; } #cards-sub { margin-bottom: 14px; }
+  .gun { bottom: calc(var(--foot) + 21vh + 90px); left: 26%; } #boss { bottom: 52vh; width: 60vw; } body[data-mode="run"] #tip { top: calc(var(--top) + 116px); left: 18px; right: 18px; max-width: none; }
+  #hurt { top: 25vh; } #warn { top: 17vh; } #fare { top: 42vh; } dl { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

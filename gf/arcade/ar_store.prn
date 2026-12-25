@@ -16,7 +16,7 @@
 
 ;; ---- hashing: SHANKPIT's packages/world/bigo_city.c, bit for bit, so a seed is the same city in both games ---------------------------------------
 (defn h32 [(x0 : I32)] : I32
-  (let [a (* (bit-xor x0 (ushr x0 16)) 2146120237)
+  (let [a (* (bit-xor x0 (ushr x0 16)) 2146121005)
         b (* (bit-xor a (ushr a 15)) -2073254261)]
     (bit-xor b (ushr b 16))))
 (defn hash4 [(seed : I32) (a : I32) (b : I32) (salt : I32)] : I32

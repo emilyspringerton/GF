@@ -4,9 +4,10 @@
 > The new game lives in `gf/`. `scripts/gf_test.sh` is the bar. The text below this box describes SHANKPIT as it was when it was forked.
 >
 > **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**
-> It is **ARCADE**: you are a raptor in SHANKPIT's city, and you run, slide, go over walls, climb containers and jump from roof to roof. Offline,
-> 365 KB of WebAssembly written in PARENA with its own renderer, no imports. It moves exactly as SURVIVAL does on foot (tested to the bit). Not in it
-> yet: anybody to fight, cover, cars, sound, other players. [`docs/ARCADE_NORTHSTAR.md`](docs/ARCADE_NORTHSTAR.md) · [`shankphone/`](shankphone/README.md)
+> It is **ARCADE**: a raptor with a backpack that shoots, in an endless city where everybody wants you dead. Pick an ultimate, level up, take parts and
+> powers, splice the horde's DNA into yourself, raise a horde of your own, drive cars, carry fares, and meet The Men, BIG RIG and THE DUCK. A seed is the
+> same city as in SHANKPIT. Offline, 670 KB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does
+> (tested to the bit). Not in it yet: hills, rooms you can walk into, islands and boats, the full cover move, music, other players. [`docs/ARCADE_NORTHSTAR.md`](docs/ARCADE_NORTHSTAR.md) · [`shankphone/`](shankphone/README.md)
 
 # SHANKPIT Game Architecture Document
 

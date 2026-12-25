@@ -1,5 +1,21 @@
 ## 2026-12-25
 
+- **feat(gf): R4..R9, the whole run of ARCADE on the SHANKPHONE** (founder: "we need literally all of the arcade mode ported to shankphone via GF repo").
+  What is in, what is not and where each thing lives: the table in `docs/ARCADE_NORTHSTAR.md`.
+  - **The city** (`ar_town.prn`): endless, nine kinds. `arcade_town_test` holds it against SHANKPIT's own `bigo_city.c` for 48 cities: kind, coast, every
+    street's width, every patch, what each block is given over to and the name are the same. (It found two mistyped hash constants the first time it ran.)
+  - **The run** (`ar_rogue.prn`): six ultimates, thirteen parts, thirteen powers with their prices, XP, Flow, five strains to splice into yourself, biomatter,
+    a horde of twelve, shrines, scrap, shield packs, the rocket launcher and its jets, score and best.
+  - **Everybody** (`ar_beings.prn`, `ar_foes.prn`, `ar_bosses.prn`): one table and one way to walk, be hurt and die for the horde, its throwers, citizens who turn,
+    The Men, giant bugs that molt, enemy scientists, robot dogs, raptors, BIG RIG, THE DUCK and what hatches under him.
+  - **Cars** (`ar_cars.prn`): parked, driven, crashed, blown up, thrown by TITANs, driven at you by The Men; fares with a clock; petrol pumps.
+  - **The phone** (`shankphone/host/sh_fight.prn`): a fire button the same thumb aims with, assisted aim, the bars, a map, cards, the last screen, sound.
+  - The rules are SHANKPIT's files, copied by `gf/tools/rules_sync.py` from PARENA `681d77732a65`; it rewrites `cond` clauses for the LLVM backend and nothing else.
+  - The engine: `mod-floor-reach` and `mod-ground` (a level without an end draws its own ground), six more surfaces. Parity unchanged.
+  - Tests: `arcade_town_test` (287), `arcade_run_test` (every rule once, then whole runs by a machine). A frame is 7 ms here in a crowd, a tick 0.08 ms.
+    Played in Chrome with simulated thumbs at 844 x 390. **Not run on a real phone or tablet**, and nobody has judged the difficulty by hand: a machine
+    that aims well lasts from one minute to more than six. The zombies' minds are simpler than SHANKPIT's networks. No `emily` CLI here: no session tag, Apple or backlog entry.
+
 - **feat(gf): ARCADE, and the app that carries it** (`docs/ARCADE_NORTHSTAR.md`; founder: "movement is actually better than natve", "this is a second
   chance", "YOU MUST PUBLISH TO ONLY GF REPO"). (sess-20261225-1231-bcf1ed43)
   - **R1 movement.** On foot SURVIVAL's engine, untouched: `arcade_feel_test` plays the same keys, stick, drags and views into both, and 3,700 ticks are

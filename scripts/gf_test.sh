@@ -12,6 +12,8 @@
 #   waterworld: W1, the garage's tanker gate, the faked sea and swimming
 #   boat     : W2, the launch on that water: board, drive, turn, ride, step off
 #   arcade   : A1, ARCADE on foot is SURVIVAL's movement to the bit; running, over, up, sliding, and a great many random keys
+#   town     : A2, a seed is the same city as in SHANKPIT, street for street and block for block (48 cities)
+#   run      : A2, a run of ARCADE: every rule once, and whole runs by a machine
 #   phone    : S1, the SHANKPHONE's page is whole and the game starts in it
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -35,4 +37,7 @@ echo "== boat (the launch: board, drive, turn, ride)"; node gf/tests/boat_test.m
 scripts/shankphone_web.sh "$W/web"
 echo "== arcade (on foot: the same bits as SURVIVAL)"; node gf/tests/arcade_feel_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade (run, over, up, slide, random keys)"; node gf/tests/arcade_test.mjs "$W/web/arcade.wasm" | tail -1
+echo "== arcade town (SHANKPIT's cities)"; node gf/tests/arcade_town_test.mjs "$W/web/arcade.wasm" | tail -1
+echo "== arcade run (the horde, the pack, the bosses, cars, whole runs)"; node gf/tests/arcade_run_test.mjs "$W/web/arcade.wasm" | tail -3
+echo "== rules (copied, not edited)"; python3 gf/tools/rules_sync.py --check && echo ok
 echo "== phone (the page the app carries)"; node shankphone/tools/verify.mjs "$W/web" | tail -1

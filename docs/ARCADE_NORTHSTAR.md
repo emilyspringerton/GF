@@ -44,7 +44,15 @@
 | `ar_camera.prn` | SURVIVAL's camera and controls (its numbers), three views, a thumb that steers, and it stays out of houses |
 | `ar_model.prn`, `raptor_data.prn`, `ar_raptor.prn` | a skeleton player; the raptor, packed; which of its animations is which move |
 | `ar_body.prn` | a man, drawn (The Men, when they come) |
-| `ar_mode.prn` | the run, the title's picture (the raptor doing the course by itself), the engine's hooks |
+| `ar_mode.prn` | the title's picture (the raptor doing the course by itself), the engine's hooks |
+| `rules/` | SHANKPIT's rule files, copied by `gf/tools/rules_sync.py`; never edited here |
+| `ar_store.prn` | where a run keeps its things, its words, its dice and hashes |
+| `ar_town.prn` | the endless city: what the seed says, what stands there, the ground |
+| `ar_beings.prn` | everybody but you: one row, one way to walk, be hit, fall |
+| `ar_rogue.prn` | the run: what hurts you, what pays, the pack, offers, ultimates |
+| `ar_fight.prn` | where your shots go, claws, the blade |
+| `ar_foes.prn`, `ar_bosses.prn`, `ar_cars.prn` | what each of them wants, and when they come |
+| `ar_show.prn`, `ar_page.prn` | what it looks like; what the page is told and may ask |
 
 A climb is worked out whole, every tick of it, before it is begun, and only begun if there is room at all of them. So he is never inside anything
 and always arrives. Running is the engine's own `accelerate!`, given the higher speed before the engine's step; sliding is not new at all: kneel at
@@ -52,20 +60,34 @@ a run and the engine always slid you.
 
 ## Where it stands
 
-| | |
-|---|---|
-| ✅ | walk, jump, slide, **run** (1.38×, 4.2 s of breath), **over** (to 6.0 high), **up** (to 8.2; a jump and a hand: 16) |
-| ✅ | the square, the title's runner, three views, touch, keyboard, mouse, pad |
-| ✅ | the raptor (13 animations, 8 in use) |
-| ✅ | the SHANKPHONE GF app (`shankphone/`) |
-| ⬜ | **cover** (state 3; the rules are in `shared/cover_rules.prn` already) |
-| ⬜ | something to hunt: The Men; the raptor's three attacks and its death are in the wasm, unused |
-| ⬜ | swimming (state 4), cars and boats (state 5) |
-| ⬜ | sound: the engine posts its sounds, nothing plays them in the app yet |
-| ⬜ | other players: waits for servers |
+SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler than there; ⬜ not yet.
+
+| | SHANKPIT | GF |
+|---|---|---|
+| ✅ | walking, running, over, up, sliding; three views; touch, keys, mouse, pad | `ar_move.prn`, `ar_camera.prn` |
+| ✅ | nine kinds of city, streets, patches, plans, names, the coast | `ar_town.prn`, the same city for the same seed |
+| 🟡 | the buildings: the founder's lofts and civic halls, shops, houses, motels, offices | boxes of the same size and place; nothing to walk into; the city's landmark is missing |
+| ⬜ | hills, the sunk highway, canals | the ground is level |
+| ✅ | the draft, parts, powers, ultimates, XP, Flow, shrines, score | `ar_rogue.prn` |
+| ✅ | five strains, DNA, splicing, biomatter, your horde, the Clone Vat, the Crypt, throws by both sides | `ar_rogue.prn`, `ar_foes.prn` |
+| 🟡 | the horde's minds (a small network each), citizens' lives and faces | they want you or whoever of yours is nearer; citizens walk, run away, and turn |
+| ✅ | The Men on foot and at the wheel, giant bugs, enemy scientists | `ar_foes.prn`, `ar_cars.prn` |
+| 🟡 | robot dogs (legs that come off), raptors (dodging, the vault) | they leap, bite, circle, hunt in turns; no parts, no dodge |
+| ✅ | BIG RIG | `ar_bosses.prn` |
+| 🟡 | THE DUCK | everything he does but the parry with a drawn blade, and his young do not spit |
+| ✅ | cars, wrecks, Car Bomb, TITANs that throw them, fares, petrol | `ar_cars.prn`; one fare waits at a time, not six |
+| ✅ | six guns, the katana and the three legendary ones, the rocket launcher and its jets | the engine's, `ar_fight.prn`; and claws |
+| ⬜ | the hammer, the spray can, grenades, the bow (SHANKPIT `bow-weapon-7`), duels blade against blade | |
+| 🟡 | cover | kneel behind something low and their shots stop on it; snapping to it and leaning out (`shared/cover_rules.prn`) is not in |
+| 🟡 | the sea | you swim, they do not; no diving, piers, boats, islands or treasure |
+| ⬜ | offices and the people in them, day and night, weather, music, thirteen languages, runs recorded and played back | |
+| ✅ | the phone: bars, map, cards, aim that helps a thumb, sound, the last screen | `ar_page.prn`, `shankphone/host/sh_fight.prn` |
+| ⬜ | other players | waits for servers |
+
+Next, in the order a player would miss them: hills; the cover move; music; boats and islands; rooms to walk into.
 
 ## What it is tested on
 
-`scripts/gf_test.sh`, the last three suites: `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
+`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
 default, 20,000 when it was written: never inside anything, never stuck, the camera never in a wall), `shankphone/tools/verify.mjs`.
 Not tested here: a real tablet. The page was played in Chrome with simulated thumbs at tablet and phone sizes, under the app's own security header.

@@ -1,0 +1,259 @@
+;; shankphone/host/sh_fight.prn -- a run of ARCADE, as the page tells it: the bars, the words, the cards you choose from, the buttons that fight, the
+;; last screen, and the sound. Everything it knows comes from the wasm in one go, sp_hud: a hundred numbers (gf/arcade/ar_page.prn says which is which).
+;; The words live here and not in the wasm; the rules' numbers in them are the rules' own (gf/arcade/rules/bigo_run_rules.prn).
+
+(def running false)             ; a run, not the square
+(def hud null)                  ; Int32Array over the wasm's hundred numbers
+(def map-pen null) (def map-image null)
+(def city -1)                   ; which kind of city you asked for, -1 whichever it turns out to be
+(def best 0)
+(def shown (js/obj))            ; what each thing on the page says now: nothing is written twice
+(def shown-phase -9) (def shown-toast 0) (def pictures 0)
+(def fire-id -1) (def fire-x 0.0) (def fire-y 0.0)
+(def seed 1)
+(def actx null) (def noise-buf null) (def snd-seen 0) (def sound true)
+
+;; ---- the words ------------------------------------------------------------------------------------------------------------------------------------
+(defn ult-name [(u : I32)] : String (case u 0 "Final Spark" 1 "Glacial Prison" 2 "Unbreakable Will" 3 "Requiem" 4 "Wish" "Monsoon"))
+(defn ult-says [(u : I32)] : String
+  (case u 0 "A beam down your aim. At 300 Flow, a wall of light." 1 "Freezes everybody around you. At 300 they shatter." 2 "Nothing hurts you for a while. At 200 it heals, at 300 what hits you dies."
+          3 "Hurts everybody near you, through anything. At 300, all of them." 4 "Heals you. At 300, all the way." "Throws them all away from you, and hurts them."))
+(defn part-name [(p : I32)] : String
+  (case p 0 "Pulse Laser" 1 "Railgun" 2 "Siege Cannon" 3 "Generator" 4 "Amplifier" 5 "Titanium Beam" 6 "Bulwark Plate" 7 "Mender" 8 "Battery" 9 "Aether Ore" 10 "Cryo-Vent" 11 "Clone Vat" "Crypt"))
+(defn part-says [(p : I32)] : String
+  (case p 0 "A beam at the nearest. Each level is faster, or one more beam." 1 "A slug through a whole line of them." 2 "A shell into the thickest crowd." 3 "Every weapon in the pack hits 12% harder." 4 "Every weapon in the pack fires 8% faster."
+          5 "Every weapon in the pack reaches 10% further." 6 "Turns aside 12% of every hit." 7 "Heals you 1 every second." 8 "25% more Flow from every kill." 9 "15% more XP." 10 "What the pack hits slows down." 11 "Grows a zombie that fights for you." "Some of the ones you kill rise again, yours."))
+(defn card-name [(c : I32)] : String
+  (case c 0 "Last Round" 1 "Deadeye" 2 "Shark" 3 "Butcher" 4 "Borrowed Time" 5 "Breaker" 6 "Blood Price" 7 "Cold Blood" 8 "Gravedigger" 9 "Public Enemy" 10 "Getaway" 11 "Car Bomb" "Meteor"))
+(defn card-says [(c : I32)] : String
+  (case c 0 "The last bullet in your magazine is a siege shell." 1 "Stand still a moment: your next shot goes through all of them." 2 "At a run the pack fires three times as fast." 3 "A kill at arm's reach heals you and fills your gun."
+          4 "Death waits 6 seconds. Kill four and it lets go." 5 "When your shield breaks it takes everybody near with it." 6 "Your ultimate always works." 7 "Hold fire 3 seconds: the next shot is 8 beams at triple damage."
+          8 "Every fifth kill rises, yours, and goes for what you aim at." 9 "Every one of The Men after you is one more laser beam." 10 "Running them down mends your car. Crashes barely hurt it." 11 "Get out and the car drives on until it hits something." "You land like a shell. The higher, the harder."))
+(defn card-costs [(c : I32)] : String
+  (case c 0 "The laser is gone." 1 "No laser, and moving, the pack is silent." 2 "Slow down and it stops." 3 "The pack only reaches 30 m." 4 "Each time takes 20 health for good." 5 "It does not recharge. Ten kills bring it back." 6 "Without Flow it costs 35 health."
+          7 "Every shot wakes the whole street." 8 "Every squad of The Men has one more." 9 "The Men come now, and twice as often." 10 "On foot you bleed." 11 "Every car you leave goes up." "The pack is silent in the air."))
+(defn strain-name [(s : I32)] : String (case s 1 "Frost" 2 "Rot" 3 "Jitter" 4 "Titan" 5 "Climber" "plain"))
+(defn gun-name [(w : I32)] : String (case w 0 "Claws" 1 "Magnum" 2 "Rifle" 3 "Shotgun" 4 "Sniper" "Katana"))
+(defn blade-name [(b : I32)] : String (case b 1 "Winter's blade: what it cuts slows down" 2 "The rotting blade: the cut goes on" "The thirsty blade: it heals you"))
+(defn city-name [(k : I32)] : String (case k 1 "Old Port" 2 "Sunbelt" 3 "Hill Town" 4 "City of Towers" 5 "Mill Town" 6 "Garden City" 7 "Neon Desert" 8 "Long Blocks" "Any city"))
+(defn killer [(k : I32)] : String
+  (case k 1 "The horde got you." 2 "A giant bug got you." 4 "The Men silenced you." 5 "A scientist got you." 6 "BIG RIG stood on you." 7 "THE DUCK got you." 8 "The robot dogs got you." 9 "The raptors got you." 10 "A baby dragon got you." "You blew up."))
+(defn toast-says [(id : I32) (n : I32)] : String
+  (cond
+    (and (>= id 40) (< id 46)) (str (ult-name (- id 40)) ", " n)
+    (and (>= id 60) (< id 73)) (if (> n 1) (str (part-name (- id 60)) " level " n) (part-name (- id 60)))
+    (and (>= id 80) (< id 93)) (card-name (- id 80))
+    :else
+      (case id 1 (str "Level " n) 2 "+60 Flow" 3 "Ambush ready" 4 "Borrowed time: kill four" 5 "It lets go" 6 "Not enough blood" 7 "Scrap: XP" 8 "A shrine. Choose a power" 9 "Shield full" 10 "The rocket launcher. Hold jump in the air for its jets"
+               11 "The Men have come to silence you" 12 "More of The Men are coming" 13 "Giant bug down" 14 (str "An enemy scientist is in the city. Strain: " (strain-name n)) 15 "His notes: choose a power" 16 (str n " rise for you") 17 "Your horde is full"
+               18 (str n " more biomatter. Take it from the dead") 19 "Biomatter: press Raise for a horde of your own" 20 "Frost is in you: your pack slows them" 21 "Rot is in you: your pack rots them" 22 "Jitter is in you: you run faster" 23 "Titan is in you: there is more of you"
+               24 "Climber is in you: hold jump against a wall" 25 "BIG RIG lives here" 26 "BIG RIG is down. Take a part" 27 "Something heard your horde" 28 "THE DUCK. Do not step on the eggs" 29 "THE DUCK bows" 30 "Raptors. Not friends of yours" 31 "Robot dogs"
+               32 (str "They're in. " n " seconds") 33 (str "Thank you! +" n " XP") 34 "Too late: they got out" 35 "The car is on fire. Get out" 36 "Petrol. Get back" 37 "A bug molted. It's bigger" 38 (blade-name n) "")))
+
+;; ---- writing on the page only what has changed ----------------------------------------------------------------------------------------------------------------
+(defn put! [(id : String) (v : Any)] : Unit (let [s (str v)] (when (!= (js/aget shown id) s) (do (js/aset! shown id s) (set-text! id s)))))
+(defn bar! [(id : String) (pct : I32)] : Unit
+  (let [k (str id "%")] (when (!= (js/aget shown k) pct) (do (js/aset! shown k pct) (js/set! (js/get (el id) "style") "transform" (str "scaleX(" (/ (math/max 0 (math/min 100 pct)) 100.0) ")"))))))
+(defn show! [(id : String) (on : Bool)] : Unit (let [k (str id "?")] (when (!= (js/aget shown k) (str on)) (do (js/aset! shown k (str on)) (set-hidden! id (not on))))))
+(defn mark! [(id : String) (c : String) (on : Bool)] : Unit (let [k (str id "." c)] (when (!= (js/aget shown k) (str on)) (do (js/aset! shown k (str on)) (class! id c on)))))
+(defn h [(k : I32)] : I32 (js/aget hud k))
+(defn two [(n : I32)] : String (if (< n 10) (str "0" n) (str n)))
+(defn clock [(s : I32)] : String (str (math/floor (/ s 60.0)) ":" (two (mod s 60))))
+(defn text-of [(a : I32)] : String
+  (let [m (js/new "Uint8Array" (js/get mem "buffer"))]
+    (loop [i a s ""] (if (and (!= (js/aget m i) 0) (< i (+ a 60))) (recur (+ i 1) (str s (js/call (js/global "String") "fromCharCode" (js/aget m i)))) s))))
+(defn proper [(s : String)] : String      ; "SALT HARBOR" -> "Salt Harbor"
+  (loop [i 0 o "" up true]
+    (if (< i (js/get s "length"))
+        (recur (+ i 1) (str o (if up (js/call s "charAt" i) (js/call (js/call s "charAt" i) "toLowerCase"))) (= (js/call s "charAt" i) " "))
+        o)))
+
+;; ---- the cards ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn card! [(k : I32) (c : I32)] : Unit
+  (let [id (str "card-" k) have (cond (>= c 100) 0 (>= c 13) (h (+ 45 (- c 13))) :else 0)]
+    (do (show! id (>= c 0))
+        (when (>= c 0)
+          (do (put! (str id "-name") (cond (>= c 100) (ult-name (- c 100)) (>= c 13) (part-name (- c 13)) :else (card-name c)))
+              (put! (str id "-kind") (cond (>= c 100) "Ultimate" (>= c 13) (if (> have 0) (str "Part, level " (+ have 1)) "New part") :else "Power"))
+              (put! (str id "-says") (cond (>= c 100) (ult-says (- c 100)) (>= c 13) (part-says (- c 13)) :else (card-says c)))
+              (put! (str id "-costs") (if (< c 13) (card-costs c) ""))
+              (mark! id "power" (< c 13)))))))
+(defn cards! [] : Unit
+  (do (put! "cards-title" (cond (= (h 0) 0) "Pick an ultimate" (= (h 25) 1) "A shrine" (= (h 25) 2) "His notes" (= (h 25) 3) "What's left of BIG RIG" :else (str "Level " (h 10))))
+      (put! "cards-sub" (if (= (h 0) 0) (str (proper (str (text-of (js/call x "sp_text" 0 0)) " " (text-of (js/call x "sp_text" 1 0)))) ". " (proper (text-of (js/call x "sp_text" 2 0))) ".") (if (= (h 25) 0) "Pick one." "A power changes how you play, and has a price.")))
+      (dotimes [k 3] (card! k (h (+ 22 k))))))
+(defn on-card [(e : Any)] : Unit
+  (when running
+    (let [k (num (js/get (js/get (js/get e "currentTarget") "dataset") "k"))]
+      (do (js/call x "sp_choose" k) (shell! "tap" 1) (set! shown-phase -9) (fight-frame! (now))))))
+
+;; ---- a run begins, a run ends ---------------------------------------------------------------------------------------------------------------------------------------------------
+(defn on-run [(e : Any)] : Unit (when (not (js/null? x)) (go-run!)))
+(defn go-run! [] : Unit
+  (do (ensure-audio!)
+      (let-go!) (set! view "play") (set! sheet "") (set! running true) (set! shown-phase -9)
+      (set! seed (+ 1 (math/floor (* 1000000000.0 (js/call (js/global "Math") "random")))))
+      (js/call x "sp_run_start" seed city best) (js/call x "sp_lock" 1) (js/call x "sp_pause" 0)
+      (set! hud (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_hud") 100))
+      (shell! "play" 1)
+      (data! (body) "mode" "run")
+      (set-hidden! "tip" true) (set! shown-toast (h 26))
+      (paint-state!)))
+(defn end-run! [] : Unit
+  (do (set! running false) (show! "cards" false) (show! "over" false) (data! (body) "mode" "square")))
+(defn last-screen! [] : Unit
+  (do (when (> (h 34) best) (do (set! best (h 34)) (keep! "best" best)))
+      (put! "over-why" (killer (h 35)))
+      (put! "over-score" (h 33)) (put! "over-best" (if (= (h 33) (h 34)) "Your best run yet" (str "Best " (h 34))))
+      (put! "over-time" (clock (h 14))) (put! "over-kills" (h 13)) (put! "over-level" (h 10)) (put! "over-fares" (h 93))
+      (put! "home-best" (str "Best run: " best))))
+(defn on-city [(e : Any)] : Unit
+  (do (set! city (if (>= city 8) -1 (if (< city 0) 1 (+ city 1)))) (set-text! "btn-city" (city-name city))))
+
+;; ---- each picture ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn toast-show! [(t : F64)] : Unit
+  (when (!= (h 26) shown-toast)
+    (do (set! shown-toast (h 26)) (let [s (toast-says (h 27) (h 28))] (when (!= s "") (say! s 2600.0))))))
+(defn fight-frame! [(t : F64)] : Unit
+  (do
+    (js/call x "sp_hud")
+    (set! pictures (+ pictures 1))
+    (let [ph (h 0)]
+      (do
+        (when (!= ph shown-phase)
+          (do (set! shown-phase ph)
+              (data! (body) "phase" ph)
+              (show! "cards" (or (= ph 0) (= ph 2)))
+              (when (or (= ph 0) (= ph 2)) (do (cards!) (fire! false)))
+              (when (= ph 3) (do (last-screen!) (let-go!) (shell! "tap" 1)))
+              (show! "over" (= ph 3))))
+        (toast-show! t)
+        (bar! "bar-hp" (/ (* 100 (h 1)) (math/max 1 (h 2)))) (bar! "bar-shield" (h 3)) (bar! "bar-xp" (/ (* 100 (h 8)) (math/max 1 (h 9))))
+        (put! "num-hp" (h 1)) (put! "num-level" (h 10)) (put! "num-time" (clock (h 14))) (put! "num-kills" (h 13))
+        (mark! "bar-hp" "low" (< (* 3 (h 1)) (h 2)))
+        ;; the ultimate: the ring is Flow, three times round
+        (let [f (h 11)] (do (put! "ult-word" (if (>= f 100) (* 100 (math/floor (/ f 100.0))) "Flow")) (mark! "btn-ult" "ready" (> (h 38) 0))
+                            (let [k "ring"] (when (!= (js/aget shown k) f) (do (js/aset! shown k f) (js/set! (js/get (el "ult-ring") "style") "strokeDashoffset" (str (- 100 (if (>= f 300) 100 (mod f 100))))))))))
+        (put! "raise-word" (if (> (h 39) 0) (str "Raise " (h 39)) (str (h 15) " / 6"))) (mark! "btn-raise" "ready" (> (h 39) 0)) (show! "btn-raise" (or (> (h 15) 0) (> (h 97) 0)))
+        (put! "horde-count" (if (> (h 16) 0) (str (h 16) " yours") ""))
+        (show! "btn-car" (> (h 19) 0)) (put! "car-word" (if (= (h 19) 2) "Get out" "Drive")) (show! "btn-rocket" (and (> (h 17) 0) (< (h 19) 2))) (mark! "btn-rocket" "ready" (> (h 90) 0))
+        (data! (body) "drive" (if (= (h 19) 2) 1 0))
+        (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str "Car " (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
+        (show! "boss" (> (h 30) 0)) (when (> (h 30) 0) (do (put! "boss-name" (if (= (h 30) 7) "THE DUCK" "BIG RIG")) (bar! "bar-boss" (/ (h 31) 10.0))))
+        (show! "fare" (= (h 40) 2)) (when (= (h 40) 2) (put! "fare" (str (math/max 0 (h 41)) " s, " (h 42) " m")))
+        (put! "place" (text-of (js/call x "sp_text" 3 (h 81))))
+        (put! "warn" (cond (> (h 85) 0) (str "Kill four. " (h 85)) (> (h 88) 0) "Afraid" (> (h 87) 0) "Untouchable" (> (h 84) 0) "Ambush" :else ""))
+        (let [a (h 44)] (do (show! "hurt" (>= a 0)) (when (>= a 0) (js/set! (js/get (el "hurt") "style") "transform" (str "rotate(" a "deg)")))))
+        (when (= (mod pictures 4) 0)
+          (do (js/call x "sp_map") (js/call map-pen "putImageData" map-image 0 0)))))))
+
+;; ---- hands ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; the fire button is held, and the same thumb goes on looking: a thumb that shoots cannot also be anywhere else
+(defn fire! [(on : Bool)] : Unit (do (class! "btn-fire" "down" on) (when (not (js/null? x)) (js/call x "sp_fire" (if on 1 0))) (when (not on) (set! fire-id -1))))
+(defn on-fire-down [(e : Any)] : Unit
+  (when (playing?)
+    (do (js/call e "preventDefault") (js/call e "stopPropagation") (hands! "touch") (ensure-audio!)
+        (set! fire-id (js/get e "pointerId")) (set! fire-x (js/get e "clientX")) (set! fire-y (js/get e "clientY"))
+        (js/call (el "btn-fire") "setPointerCapture" fire-id) (fire! true))))
+(defn on-fire-move [(e : Any)] : Unit
+  (when (and (playing?) (= (js/get e "pointerId") fire-id))
+    (let [k (/ (+ 0.2 (* 0.08 look-speed)) 0.15)]
+      (do (js/call x "sp_mouse" (* (- (js/get e "clientX") fire-x) k) (* (- (js/get e "clientY") fire-y) (* k 0.8)))
+          (set! fire-x (js/get e "clientX")) (set! fire-y (js/get e "clientY"))))))
+(defn on-fire-up [(e : Any)] : Unit (when (= (js/get e "pointerId") fire-id) (fire! false)))
+(defn on-do [(e : Any)] : Unit
+  (let [b (js/get e "currentTarget")]
+    (when (and running (playing?))
+      (do (js/call e "preventDefault") (js/call e "stopPropagation") (hands! "touch")
+          (when (> (do-it! (js/get (js/get b "dataset") "do")) 0) (shell! "tap" 1))))))
+(defn do-it! [(what : String)] : I32
+  (cond (= what "ult") (js/call x "sp_ult") (= what "raise") (js/call x "sp_raise") (= what "car") (js/call x "sp_use") (= what "rocket") (js/call x "sp_rocket")
+        (= what "gun") (next-gun!) :else 0))
+(defn next-gun! [] : I32 (do (js/call x "sp_weapon" (mod (+ (h 4) 1) 6)) 1))
+;; the keyboard's: Q the ultimate, E the horde, G a car, X the launcher, F fires (the wasm hears that one itself), 1 2 3 choose a card
+(defn fight-key! [(k : I32)] : Bool
+  (let [ph (if running (h 0) -9)]
+    (cond (not running) false
+          (and (or (= ph 0) (= ph 2)) (and (>= k 49) (<= k 51))) (do (js/call x "sp_choose" (- k 49)) true)
+          (and (= ph 3) (= k 13)) (do (go-run!) true)
+          (= k 81) (do (do-it! "ult") true)
+          (= k 69) (do (do-it! "raise") true)
+          (= k 71) (do (do-it! "car") true)
+          (= k 88) (do (do-it! "rocket") true)
+          :else false)))
+(defn on-fight-key [(e : Any)] : Unit (when (and (playing?) (not (js/get e "repeat"))) (when (fight-key! (js/get e "keyCode")) (js/call e "stopImmediatePropagation"))))
+;; a mouse shoots with its left button while a run is on; the right one, or no button at all once the pointer is caught, looks round
+(defn aim-with! [(touch : Bool)] : Unit (js/call x "sp_touch" (if touch 1 0) (if touch 15 6)))
+
+(defn wire-fight! [] : Unit
+  (do
+    (js/call (win) "addEventListener" "keydown" (callback on-fight-key))
+    (on! "btn-square" "click" (callback on-play)) (on! "btn-city" "click" (callback on-city))
+    (on! "btn-again" "click" (callback on-run)) (on! "btn-enough" "click" (callback on-quit))
+    (on! "btn-fire" "pointerdown" (callback on-fire-down)) (on! "btn-fire" "pointermove" (callback on-fire-move)) (on! "btn-fire" "pointerup" (callback on-fire-up)) (on! "btn-fire" "pointercancel" (callback on-fire-up))
+    (on! "btn-ult" "pointerdown" (callback on-do)) (on! "btn-raise" "pointerdown" (callback on-do)) (on! "btn-car" "pointerdown" (callback on-do)) (on! "btn-rocket" "pointerdown" (callback on-do)) (on! "btn-gun" "pointerdown" (callback on-do))
+    (on! "card-0" "click" (callback on-card)) (on! "card-1" "click" (callback on-card)) (on! "card-2" "click" (callback on-card))
+    (set! best (num (recall "best" "0")))
+    (when (> best 0) (set-text! "home-best" (str "Best run: " best)))
+    (set! sound (= (recall "sound" "1") "1"))
+    (set! map-pen (js/call (el "map") "getContext" "2d"))))
+(defn fight-ready! [] : Unit
+  (set! map-image (js/new "ImageData" (js/new "Uint8ClampedArray" (js/get mem "buffer") (js/call x "sp_map") 50176) 112 112)))
+
+;; ---- sound: the wasm posts what happened, this makes it of oscillators and noise, quiet by design (after gf/engine/sp_host.prn) ------------------------------------------------------------
+(defn ensure-audio! [] : Unit
+  (if (not (js/null? actx))
+      (when (= (js/get actx "state") "suspended") (js/call actx "resume"))
+      (when (js/defined? "AudioContext")
+        (do (set! actx (js/new "AudioContext"))
+            (let [rate (js/get actx "sampleRate") buf (js/call actx "createBuffer" 1 rate rate) ch (js/call buf "getChannelData" 0)]
+              (do (dotimes [i rate] (js/aset! ch i (- (* 2.0 (js/call (js/global "Math") "random")) 1.0))) (set! noise-buf buf)))))))
+(defn hear? [] : Bool (and sound (and (not (js/null? actx)) (= (js/get actx "state") "running"))))
+(defn out-node [(gain : F64) (pan : F64) (t : F64) (dur : F64)] : Any
+  (let [g (js/call actx "createGain") p (js/call actx "createStereoPanner")]
+    (do (js/call (js/get g "gain") "setValueAtTime" gain t) (js/call (js/get g "gain") "exponentialRampToValueAtTime" 0.0001 (+ t dur))
+        (js/set! (js/get p "pan") "value" pan) (js/call g "connect" p) (js/call p "connect" (js/get actx "destination")) g)))
+(defn tone! [(f0 : F64) (f1 : F64) (dur : F64) (gain : F64) (pan : F64) (kind : String) (delay : F64)] : Unit
+  (let [t (+ (js/get actx "currentTime") delay) o (js/call actx "createOscillator")]
+    (do (js/set! o "type" kind) (js/call (js/get o "frequency") "setValueAtTime" f0 t) (js/call (js/get o "frequency") "exponentialRampToValueAtTime" f1 (+ t dur))
+        (js/call o "connect" (out-node gain pan t dur)) (js/call o "start" t) (js/call o "stop" (+ t (+ dur 0.03))))))
+(defn hiss! [(dur : F64) (gain : F64) (pan : F64) (cutoff : F64) (kind : String)] : Unit
+  (let [t (js/get actx "currentTime") s (js/call actx "createBufferSource") f (js/call actx "createBiquadFilter")]
+    (do (js/set! s "buffer" noise-buf) (js/set! f "type" kind) (js/call (js/get f "frequency") "setValueAtTime" cutoff t)
+        (js/call s "connect" f) (js/call f "connect" (out-node gain pan t dur)) (js/call s "start" t) (js/call s "stop" (+ t (+ dur 0.03))))))
+(defn sound! [(id : I32) (gain0 : F64) (pan : F64) (pitch : F64)] : Unit
+  (let [g (* gain0 0.22)]
+    (case id
+      0 (do (tone! (* 190.0 pitch) 55.0 0.13 g pan "sine" 0.0) (hiss! 0.06 (* g 0.7) pan 1800.0 "lowpass"))
+      1 (do (tone! (* 240.0 pitch) 90.0 0.07 (* g 0.8) pan "triangle" 0.0) (hiss! 0.04 (* g 0.5) pan 2600.0 "lowpass"))
+      2 (do (hiss! 0.2 g pan 900.0 "lowpass") (tone! (* 120.0 pitch) 40.0 0.18 g pan "sine" 0.0))
+      3 (do (tone! (* 150.0 pitch) 38.0 0.34 g pan "sine" 0.0) (hiss! 0.12 (* g 0.8) pan 1400.0 "lowpass"))
+      4 (tone! (* 700.0 pitch) 180.0 0.16 (* g 0.7) pan "sawtooth" 0.0)
+      5 (do (tone! 900.0 700.0 0.03 (* g 0.5) pan "square" 0.0) (tone! 700.0 500.0 0.03 (* g 0.5) pan "square" 0.28))
+      6 (hiss! 0.14 (* g 0.7) pan 2200.0 "highpass")
+      7 (tone! 220.0 880.0 0.28 (* g 0.6) pan "sine" 0.0)
+      8 (tone! 1200.0 1000.0 0.018 (* g 0.5) pan "square" 0.0)
+      12 (do (tone! 160.0 90.0 0.16 (* g 1.4) pan "sine" 0.0) (hiss! 0.05 (* g 0.6) pan 700.0 "lowpass"))
+      15 (tone! 700.0 760.0 0.04 (* g 0.8) pan "sine" 0.0)
+      18 (tone! 880.0 884.0 0.18 g pan "sine" 0.0)
+      20 (do (tone! 440.0 436.0 0.2 g pan "triangle" 0.0) (tone! 330.0 326.0 0.3 g pan "triangle" 0.2) (tone! 220.0 160.0 0.7 g pan "triangle" 0.42))
+      21 (do (tone! 523.0 526.0 0.12 g pan "triangle" 0.0) (tone! 784.0 788.0 0.24 g pan "triangle" 0.1))
+      22 (do (tone! 90.0 360.0 0.5 (* g 1.3) pan "sawtooth" 0.0) (hiss! 0.5 (* g 0.7) pan 1200.0 "lowpass") (tone! 660.0 1320.0 0.4 (* g 0.6) pan "sine" 0.12))
+      23 (tone! 880.0 1320.0 0.07 (* g 0.7) pan "sine" 0.0)
+      24 (tone! 1900.0 620.0 0.09 (* g 0.34) pan "square" 0.0)
+      25 (do (tone! 1200.0 90.0 0.28 (* g 0.7) pan "sawtooth" 0.0) (hiss! 0.12 (* g 0.6) pan 3000.0 "highpass"))
+      26 (do (tone! 146.0 140.0 0.5 g pan "sawtooth" 0.0) (tone! 110.0 104.0 0.8 g pan "sawtooth" 0.34))
+      27 (do (tone! (* 620.0 pitch) 1400.0 0.18 (* g 0.9) pan "sawtooth" 0.0) (tone! (* 1400.0 pitch) 420.0 0.34 (* g 0.9) pan "sawtooth" 0.18))
+      28 (do (tone! (* 110.0 pitch) 28.0 0.7 (* g 1.7) pan "sine" 0.0) (hiss! 0.5 (* g 1.3) pan 700.0 "lowpass"))
+      29 (do (hiss! 0.09 (* g 0.7) pan 500.0 "lowpass") (tone! (* 130.0 pitch) 60.0 0.1 (* g 0.7) pan "triangle" 0.0))
+      30 (do (hiss! 0.16 g pan 1100.0 "lowpass") (tone! (* 90.0 pitch) 40.0 0.2 g pan "sine" 0.0))
+      unit)))
+(defn sounds! [] : Unit
+  (let [head (js/call x "sp_snd_head") base (js/call x "sp_snd_addr") v (js/new "DataView" (js/get mem "buffer"))]
+    (do (when (> (- head snd-seen) 12) (set! snd-seen (- head 12)))        ; a picture that took long does not play it all at once
+        (when (hear?)
+          (loop [i snd-seen]
+            (when (< i head)
+              (do (let [a (+ base (* (bit-and i 63) 16))] (sound! (js/call v "getInt32" a true) (js/call v "getFloat32" (+ a 4) true) (js/call v "getFloat32" (+ a 8) true) (js/call v "getFloat32" (+ a 12) true)))
+                  (recur (+ i 1))))))
+        (set! snd-seen head))))

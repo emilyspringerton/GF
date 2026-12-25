@@ -76,16 +76,16 @@
       (set! look-id -1) (set! chord false) (set! held (js/obj))
       (class! "btn-run" "down" false) (class! "btn-slide" "down" false) (class! "btn-jump" "down" false)
       (when (not (js/null? x))
-        (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0)
+        (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0) (fire! false)
             (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_steer" 0) (js/call x "sp_cam_run" 0)))))
 
 (defn go-home! [] : Unit
-  (do (let-go!) (set! view "home") (set! sheet "")
+  (do (let-go!) (end-run!) (set! view "home") (set! sheet "")
       (js/call x "sp_attract") (js/call x "sp_pause" 0)
       (shell! "play" 0)
       (paint-state!)))
 (defn go-play! [] : Unit
-  (do (let-go!) (set! view "play") (set! sheet "")
+  (do (let-go!) (end-run!) (ensure-audio!) (set! view "play") (set! sheet "")
       (js/call x "sp_play") (js/call x "sp_lock" 1) (js/call x "sp_pause" 0)
       (shell! "play" 1)
       (paint-state!)
@@ -111,6 +111,7 @@
         :else false))
 
 (defn on-play [(e : Any)] : Unit (when (not (js/null? x)) (go-play!)))
+(defn on-restart [(e : Any)] : Unit (if running (go-run!) (go-play!)))
 (defn on-settings [(e : Any)] : Unit (when (not (js/null? x)) (open-sheet! "settings")))
 (defn on-pause [(e : Any)] : Unit (open-sheet! "pause"))
 (defn on-close [(e : Any)] : Unit (close-sheet!))
@@ -129,7 +130,8 @@
   (do (js/set! (el "set-look") "value" (str look-speed))
       (data! (body) "stick" side)
       (press-one! "[data-stick-side]" "stickSide" side)
-      (press-one! "[data-buzz]" "buzz" (if buzz "1" "0"))))
+      (press-one! "[data-buzz]" "buzz" (if buzz "1" "0"))
+      (press-one! "[data-sound]" "sound" (if sound "1" "0"))))
 (defn on-look-speed [(e : Any)] : Unit
   (do (set! look-speed (num (js/get (el "set-look") "value"))) (keep! "look" look-speed)))
 (defn on-pick [(e : Any)] : Unit
@@ -138,11 +140,12 @@
       (let [d (js/get b "dataset")]
         (when (not (js/null? (js/get d "stickSide"))) (do (set! side (js/get d "stickSide")) (keep! "side" side)))
         (when (not (js/null? (js/get d "buzz"))) (do (set! buzz (= (js/get d "buzz") "1")) (keep! "buzz" (if buzz "1" "0")) (shell! "tap" 1)))
+        (when (not (js/null? (js/get d "sound"))) (do (set! sound (= (js/get d "sound") "1")) (keep! "sound" (if sound "1" "0")) (ensure-audio!)))
         (paint-settings!)))))
 
 ;; ---- hands: what they are ---------------------------------------------------------------------------------------------------------------------------
 (defn hands! [(h : String)] : Unit
-  (when (!= (js/get (js/get (body) "dataset") "hands") h) (data! (body) "hands" h)))
+  (when (!= (js/get (js/get (body) "dataset") "hands") h) (do (data! (body) "hands" h) (when (not (js/null? x)) (aim-with! (= h "touch"))))))
 (defn playing? [] : Bool (and (not (js/null? x)) (and (= view "play") (= sheet ""))))
 
 ;; ---- the stick: it starts where the thumb lands ---------------------------------------------------------------------------------------------------------
@@ -193,6 +196,7 @@
         (set! look-x (js/get e "clientX")) (set! look-y (js/get e "clientY")) (set! look-far 0.0) (set! chord false)
         (js/call (js/get e "currentTarget") "setPointerCapture" look-id)
         (js/call x "sp_cam_hold" 1)
+        (when (and running (and look-mouse (= (js/get e "button") 0))) (js/call x "sp_fire" 1))
         (if look-mouse (js/call x "sp_cam_steer" (if (= (js/get e "button") 2) 1 0)) (steer!)))))
 (defn abs [(v : F64)] : F64 (if (< v 0.0) (- 0.0 v) v))
 (defn on-look-move [(e : Any)] : Unit
@@ -211,8 +215,8 @@
 (defn on-look-up [(e : Any)] : Unit
   (when (= (js/get e "pointerId") look-id)
     (do (set! look-id -1)
-        (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_run" 0) (js/call x "sp_cam_steer" 0)
-        (when (and look-mouse (and (not chord) (and (< look-far 8.0) (= (js/get e "type") "pointerup"))))
+        (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_run" 0) (js/call x "sp_cam_steer" 0) (js/call x "sp_fire" 0)
+        (when (and (and look-mouse (not running)) (and (not chord) (and (< look-far 8.0) (= (js/get e "type") "pointerup"))))
           (js/call x "sp_click" (pic-x e) (pic-y e))))))
 (defn on-wheel [(e : Any)] : Unit
   (when (playing?)
@@ -304,6 +308,8 @@
         (do (pads!)
             (js/call x "sp_pad" 0 lx ly 0.0 0.0 0.0 0.0 0)))
       (js/call x "sp_frame" t)
+      (when (and running (= view "play")) (fight-frame! t))
+      (sounds!)
       (js/call small-pen "putImageData" image 0 0)
       (js/call pen "drawImage" small 0 0 1280 720)
       (when (playing?) (words! t))))
@@ -321,13 +327,13 @@
       (on! id "lostpointercapture" (callback on-act-up))))
 (defn wire! [] : Unit
   (do
-    (on! "btn-play" "click" (callback on-play))
+    (on! "btn-play" "click" (callback on-run))
     (on! "btn-settings" "click" (callback on-settings))
     (on! "btn-pause" "click" (callback on-pause))
     (on! "btn-view" "click" (callback on-view))
     (on! "btn-resume" "click" (callback on-close))
     (on! "btn-done" "click" (callback on-close))
-    (on! "btn-restart" "click" (callback on-play))
+    (on! "btn-restart" "click" (callback on-restart))
     (on! "btn-quit" "click" (callback on-quit))
     (on! "set-look" "input" (callback on-look-speed))
     (on! "sheet" "click" (callback on-pick))
@@ -353,6 +359,7 @@
     (js/call x "sp_init")
     (set! image (js/new "ImageData" (js/new "Uint8ClampedArray" (js/get mem "buffer") (js/call x "sp_fb_addr") 921600) 640 360))
     (js/call x "sp_attract")
+    (fight-ready!)
     (let [b (el "btn-play")] (do (js/set! b "disabled" false) (js/set! b "textContent" "Play")))
     (js/call (win) "requestAnimationFrame" (callback frame))))
 
@@ -373,6 +380,7 @@
     (set! told (= (recall "told" "0") "1"))
     (paint-settings!)
     (paint-state!)
+    (wire-fight!)
     (wire!)
     (js/call (js/call (js/call (js/call (js/call-fn (js/global "fetch") "arcade.wasm") "then" (callback on-response))
                                "then" (callback on-bytes))

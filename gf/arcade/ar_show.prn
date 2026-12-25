@@ -209,7 +209,7 @@
                 (when (> m 26.0)
                   (dotimes [side 2]
                     (let [(p : F32) (+ at (if (= side 0) o (- 0.0 o))) (x : F32) (if (= a 1) p along) (z : F32) (if (= a 1) along p)]
-                      (when (and (seen? x 6.0 z 7.0) (not (town-wet? x)))
+                      (when (and (seen? x 6.0 z 7.0) (and (not (town-wet? x)) (> (len2 (- x (gf (g-cam-x))) (- z (gf (g-cam-z)))) 13.0)))
                         (if (= (mod (+ n (* side 1)) 2) 0)
                             (do (fr! x 0.0 z 0.0 0.0 1.0) (fb! 0.0 7.0 0.0 0.16 7.0 0.16 (rgb 84 88 96))
                                 (let [(q1 : F32) (if (= side 0) -1.6 1.6)] (if (= a 1) (fb! q1 14.0 0.0 1.7 0.12 0.2 (rgb 84 88 96)) (fb! 0.0 14.0 (- 0.0 q1) 0.2 0.12 1.7 (rgb 84 88 96)))))

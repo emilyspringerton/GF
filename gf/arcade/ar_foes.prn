@@ -155,7 +155,7 @@
       (let [mine (= (be i (b-side)) 1) st (be i (b-strain)) (r : F32) (* 0.1 (f32 (bigo-throw-radius-dm))) dmg (pct (bigo-throw-damage (ri (rw-level))) (if (= st 3) (bigo-throw-jitter-pct) 100))]
         (be! i (b-act) 0) (be! i (b-down) (+ (now) 500))
         (when (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0) (be-hurt! i 60 2))
-        (ring! (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) r 350) (snd-at! 7 (bf i (b-x)) (bf i (b-y)) (bf i (b-z)))
+        (ring! (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) r 350) (snd-at! 30 (bf i (b-x)) (bf i (b-y)) (bf i (b-z)))
         (dotimes [j (be-n)]
           (when (and (live? j) (and (!= (be j (b-side)) (be i (b-side))) (< (- (be-dist j (bf i (b-x)) (bf i (b-z))) (bf j (b-r))) r)))
             (be-knock! j (- (bf j (b-x)) (bf i (b-x))) (- (bf j (b-z)) (bf i (b-z))) 0.9 (bigo-throw-down-ms))
@@ -205,7 +205,7 @@
   (let [lv (max-i 1 (ri (rw-men-level))) (d : F32) (be-hero i) blade (= (be i (b-cls)) 1)]
     (when (>= (now) (be i (b-think)))
       (be! i (b-think) (+ (now) 260))
-      (be! i (b-a) (b2i (and (hero-up?) (and (< d (f32 (bigo-men-sight-m))) (sees? i (p-x 0) (+ (p-y 0) 3.5) (p-z 0))))))
+      (be! i (b-a) (b2i (and (hero-up?) (and (< d (f32 (bigo-men-sight-m))) (sees? i (p-x 0) (hero-mid) (p-z 0))))))
       (let [t (prey-of-man i)] (be! i (b-tgt) t)))
     (let [t (be i (b-tgt)) near (and (>= t 0) (live? t)) see (= (be i (b-a)) 1) (range : F32) (if blade 9.0 (f32 (bigo-men-range-m)))]
       (cond
@@ -220,7 +220,7 @@
                 (be! i (b-bite) (+ (now) (if blade 1150 (bigo-men-cooldown-ms lv))))
                 (if blade (do (be! i (b-c) (now)) (when (< d 9.5) (hero-hurt! (+ 14 (* 3 lv)) (bf i (b-x)) (bf i (b-z)) 4 0)))
                     (let [miss (>= (rr 100) (if (> (hero-speed) 0.7) (- (bigo-men-hit-pct) 22) (bigo-men-hit-pct))) (o : F32) (if miss (* 5.0 (- (rrf) 0.5)) 0.0)]
-                      (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (+ (p-y 0) 3.4) (+ (p-z 0) o))
+                      (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (hero-mid) (+ (p-z 0) o))
                       (when (not miss) (hero-hurt! (bigo-men-damage lv) (bf i (b-x)) (bf i (b-z)) 4 0))))))
         :else
           (do (be! i (b-act) 0) (when (= (mod (+ i (/ (now) 16)) 12) 0) (be-route! i (p-x 0) (p-z 0)))
@@ -291,10 +291,10 @@
     (when (and (>= (now) (be i (b-throw))) (< horde cap)) (be! i (b-throw) (+ (now) (rival-raise-ms))) (rival-raise! i))
     (when (and (and (hero-up?) (< d (f32 (rival-ray-m)))) (>= (now) (be i (b-bite))))
       (be! i (b-bite) (+ (now) (rival-ray-ms)))
-      (when (sees? i (p-x 0) (+ (p-y 0) 3.5) (p-z 0))
+      (when (sees? i (p-x 0) (hero-mid) (p-z 0))
         (bf! i (b-yaw) (norm-yaw (yaw-to (- (p-x 0) (bf i (b-x))) (- (p-z 0) (bf i (b-z))))))
         (let [hit (< (rr 100) (rival-ray-hit-pct)) (o : F32) (if hit 0.0 3.5)]
-          (flash! 10 (bf i (b-x)) (+ (bf i (b-y)) 4.6) (bf i (b-z)) (+ (p-x 0) o) (+ (p-y 0) 3.4) (p-z 0) (f32 st) 260)
+          (flash! 10 (bf i (b-x)) (+ (bf i (b-y)) 4.6) (bf i (b-z)) (+ (p-x 0) o) (hero-mid) (p-z 0) (f32 st) 260)
           (when hit (hero-hurt! (rival-ray-damage) (bf i (b-x)) (bf i (b-z)) 5 0) (when (= st 1) (ri! (rw-frost-until) (+ (now) (bigo-frost-ms)))) (when (= st 2) (ri! (rw-rot-until) (+ (now) (bigo-rot-ms))))))))
     (be-walk! i (bf i (b-gx)) (bf i (b-gz)) (bf i (b-speed)) 0)))
 
@@ -382,8 +382,11 @@
     (dotimes [i (be-n)]
       (when (!= (be i (b-kind)) 0)
         (bf! i (b-px) (bf i (b-x))) (bf! i (b-py) (bf i (b-y))) (bf! i (b-pz) (bf i (b-z))) (bf! i (b-pyaw) (bf i (b-yaw)))
+        ;; nobody is kept who is a long way off; yours catch up
+        (when (and (> (be-hero i) 420.0) (and (!= (be i (b-kind)) 6) (!= (be i (b-kind)) 7)))
+          (if (and (live? i) (= (be i (b-side)) 1)) (do (bf! i (b-x) (- (p-x 0) (* 9.0 (fwd-x (p-yaw 0))))) (bf! i (b-z) (- (p-z 0) (* 9.0 (fwd-z (p-yaw 0))))) (bf! i (b-y) (p-y 0))) (be-away! i)))
         (if (!= (be i (b-dead)) 0)
-            (do (when (or (> (now) (be i (b-until))) (> (be-hero i) 420.0)) (be-away! i)) (when (and (< (be i (b-kind)) 6) (> (bf i (b-y)) 0.0)) (be-body! i)))
+            (do (when (> (now) (be i (b-until))) (be-away! i)) (when (and (< (be i (b-kind)) 6) (> (bf i (b-y)) 0.0)) (be-body! i)))
             (do
               ;; rot works by itself, once a second
               (when (and (< (now) (be i (b-rot))) (>= (now) (be i (b-rot-tick)))) (be! i (b-rot-tick) (+ (now) 1000)) (be-hurt! i (be i (b-rot-n)) 0))

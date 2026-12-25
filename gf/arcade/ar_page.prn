@@ -5,7 +5,7 @@
 (defn sp-hud [] : I32
   (let [w (p-weapon 0) c (ri (rw-car)) rig (ri (rg 0)) duck (ri (dk 2)) boss (cond (> duck 0) (- duck 1) (> rig 0) (- rig 1) :else -1) here (district-here)]
     (hw! 0 (if (rw-on?) (ri (rw-phase)) -1)) (hw! 1 (max-i 0 (p-health 0))) (hw! 2 (ri (rw-max-hp))) (hw! 3 (p-shield 0)) (hw! 4 w) (hw! 5 (if (> (wpn-ammo-max w) 0) (ammo 0 w) -1)) (hw! 6 (wpn-ammo-max w)) (hw! 7 (p-reload-timer 0))
-    (hw! 8 (ri (rw-xp))) (hw! 9 (bigo-xp-to-next (ri (rw-level)))) (hw! 10 (+ 1 (ri (rw-level)))) (hw! 11 (ri (rw-flow))) (hw! 12 (ri (rw-ult))) (hw! 13 (ri (rw-kills))) (hw! 14 (secs))
+    (hw! 8 (ri (rw-xp))) (hw! 9 (bigo-xp-to-next (ri (rw-level)))) (hw! 10 (+ 1 (ri (rw-level)))) (hw! 11 (ri (rw-flow))) (hw! 12 (ri (rw-ult))) (hw! 13 (ri (rw-kills))) (hw! 14 (if (= (ri (rw-phase)) 3) (/ (ri (rw-end-ms)) 1000) (secs)))
     (hw! 15 (ri (rw-bio))) (hw! 16 (allies -1)) (hw! 17 (ri (rw-launcher))) (hw! 18 (/ (ri (rw-jet)) 162)) (hw! 19 (cond (>= c 0) 2 (>= (car-near) 0) 1 :else 0)) (hw! 20 (if (>= c 0) (i32 (kmh (cf c (c-v)))) 0)) (hw! 21 (if (>= c 0) (/ (* 100 (max-i 0 (ci c (c-hp)))) (bigo-car-hull)) 0))
     (dotimes [k 3] (hw! (+ 22 k) (ri (+ (rw-choice) k)))) (hw! 25 (ri (rw-from))) (hw! 26 (ri (rw-toast-k))) (hw! 27 (ri (rw-toast))) (hw! 28 (ri (rw-toast-n))) (hw! 29 (b2i (< (now) (ri (rw-toast-until)))))
     (hw! 30 (if (>= boss 0) (be boss (b-kind)) 0)) (hw! 31 (if (>= boss 0) (/ (* 100 (be boss (b-hp))) (max-i 1 (/ (be boss (b-most)) 10))) 0)) (hw! 32 (ri (rw-men-level))) (hw! 33 (ri (rw-score))) (hw! 34 (ri (rw-best))) (hw! 35 (ri (rw-hit-by)))
@@ -86,3 +86,6 @@
 (defn sp-t-tier [(a : I32) (l : I32)] : I32 (town-tier-of a l))
 (defn sp-t-tb [(i : I32) (k : I32)] : F32 (if (< k 6) (tbf i k) (f32 (tbi i k))))
 (defn sp-t-boom [(x : F32) (z : F32) (r : F32) (n : I32)] : Unit (boom! x 2.0 z r n 0 true))
+(defn sp-t-plan [(x : I32) (z : I32)] : I32 (town-plan x z))
+(defn sp-t-hit [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32 (be-box x y z r h))
+(defn sp-t-solid [] : I32 (ri (rw-solid)))

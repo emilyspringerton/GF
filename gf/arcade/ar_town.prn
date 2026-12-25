@@ -36,7 +36,7 @@
 (defn tw-far [] : F32 1000000.0)
 
 ;; ---- what the seed says ---------------------------------------------------------------------------------------------------------------------
-(defn town-kind-of [(seed : I32)] : I32 (bigo-kind-pick (bit-and (ushr (h32 (bit-xor (if (= seed 0) 1 seed) 12680989)) 7) 65535)))
+(defn town-kind-of [(seed : I32)] : I32 (bigo-kind-pick (bit-and (ushr (h32 (bit-xor (if (= seed 0) 1 seed) 12679965)) 7) 65535)))
 (defn town-lattice [(seed : I32) (a : I32) (b : I32) (lo : F32) (hi : F32)] : F32
   (+ lo (/ (* (- hi lo) (f32 (umod (hash4 seed a b 81) 10000))) 9999.0)))
 (defn town-smooth [(t : F32)] : F32 (* (* t t) (- 3.0 (* 2.0 t))))

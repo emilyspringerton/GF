@@ -10,7 +10,7 @@
 </head>
 <!-- What is on the screen is body's data-view: home, play, sheet (a pause or the settings, over whichever of the two). host.js is generated from
      shankphone/host/*.prn; there is no hand-written JavaScript. The game's picture is one canvas, alive from the first second. -->
-<body data-view="home" data-hands="touch" data-stick="left">
+<body data-view="home" data-hands="touch" data-stick="left" data-mode="square" data-phase="1" data-drive="0">
 
 <canvas id="screen" width="1280" height="720" tabindex="-1" role="img" aria-label="The city, with a raptor running through it"></canvas>
 
@@ -21,8 +21,12 @@
   </header>
   <div class="wall">
     <h1>ARCADE</h1>
-    <p>You're the raptor. The city is yours to run, climb and slide through.</p>
-    <button id="btn-play" class="slab" type="button" disabled>Loading</button>
+    <p>You're the raptor, and everybody in the city wants you dead. Breed a horde of your own and see how long you last.</p>
+    <div class="start">
+      <button id="btn-play" class="slab" type="button" disabled>Loading</button>
+      <button id="btn-city" class="plain" type="button" aria-label="Which kind of city">Any city</button>
+    </div>
+    <div class="also"><button id="btn-square" class="small" type="button">Practice square</button><span id="home-best"></span></div>
   </div>
 </section>
 
@@ -31,6 +35,22 @@
   <div id="zone-stick"><div id="stick" aria-hidden="true"><i id="knob"></i></div></div>
 
   <p id="tip" role="status" hidden></p>
+
+  <!-- a run's own: what you have left, where you are, who is after you. sh_fight.prn writes it, and only what has changed -->
+  <div class="stats run-only">
+    <canvas id="map" width="112" height="112" aria-label="The streets around you"></canvas>
+    <div class="bars">
+      <div class="bar hp"><i id="bar-hp"></i><b id="num-hp">100</b></div>
+      <div class="bar shield"><i id="bar-shield"></i></div>
+      <div class="bar xp"><i id="bar-xp"></i></div>
+      <p class="line">Lv <b id="num-level">1</b><span id="num-time">0:00</span><span><b id="num-kills">0</b> kills</span></p>
+      <p class="line soft"><span id="place"></span><span id="horde-count"></span></p>
+    </div>
+  </div>
+  <div id="boss" class="run-only" hidden><b id="boss-name">BIG RIG</b><div class="bar foe"><i id="bar-boss"></i></div></div>
+  <p id="fare" class="run-only" hidden></p>
+  <p id="warn" class="run-only"></p>
+  <i id="hurt" class="run-only" aria-hidden="true" hidden></i>
 
   <div class="corner">
     <button id="btn-view" class="chip" type="button" aria-label="Change the view">
@@ -41,7 +61,29 @@
     </button>
   </div>
 
+  <button id="btn-gun" class="gun run-only" type="button" data-do="gun" aria-label="Next weapon"><b id="gun-word">Magnum</b><span id="gun-ammo">6 / 6</span></button>
   <div class="thumb">
+    <button id="btn-fire" class="act big run-only" type="button">
+      <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+      <span>Fire</span>
+    </button>
+    <button id="btn-ult" class="act run-only" type="button" data-do="ult" aria-label="Ultimate">
+      <svg class="breath" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="ult-ring" cx="50" cy="50" r="46" pathLength="100"/></svg>
+      <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6z"/></svg>
+      <span id="ult-word">Flow</span>
+    </button>
+    <button id="btn-raise" class="act run-only" type="button" data-do="raise" hidden>
+      <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21v-7a2 2 0 014 0V6a2 2 0 014 0v9M5 21h14M3 9l3-3M21 9l-3-3"/></svg>
+      <span id="raise-word">0</span>
+    </button>
+    <button id="btn-car" class="act run-only" type="button" data-do="car" hidden>
+      <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h12l3 5v4zM3 12h17"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>
+      <span id="car-word">Drive</span>
+    </button>
+    <button id="btn-rocket" class="act run-only" type="button" data-do="rocket" hidden>
+      <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l4-1 10-10c1-2 1-4 1-4s-2 0-4 1L6 15zM5 19l1-4M5 19l4-1"/></svg>
+      <span>Rocket</span>
+    </button>
     <button id="btn-run" class="act" type="button" data-key="run">
       <svg class="breath" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="breath" cx="50" cy="50" r="46" pathLength="100"/></svg>
       <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg>
@@ -57,6 +99,26 @@
       <svg class="sign s2" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 21V11h8M6.5 21V6M2 10.5L6.5 6l4.5 4.5M7 6h9"/></svg>
       <span id="jump-word">Jump</span>
     </button>
+  </div>
+</section>
+
+<!-- a card is a slab: press it. The world waits -->
+<section id="cards" role="dialog" aria-modal="true" aria-labelledby="cards-title" hidden>
+  <h2 id="cards-title">Pick an ultimate</h2>
+  <p id="cards-sub"></p>
+  <div class="hand">
+    <button id="card-0" class="card" type="button" data-k="0"><span class="kind" id="card-0-kind"></span><b id="card-0-name"></b><span id="card-0-says"></span><em id="card-0-costs"></em></button>
+    <button id="card-1" class="card" type="button" data-k="1"><span class="kind" id="card-1-kind"></span><b id="card-1-name"></b><span id="card-1-says"></span><em id="card-1-costs"></em></button>
+    <button id="card-2" class="card" type="button" data-k="2"><span class="kind" id="card-2-kind"></span><b id="card-2-name"></b><span id="card-2-says"></span><em id="card-2-costs"></em></button>
+  </div>
+</section>
+
+<section id="over" role="dialog" aria-modal="true" aria-labelledby="over-why" hidden>
+  <div class="wall">
+    <h2 id="over-why">The horde got you.</h2>
+    <p class="score"><b id="over-score">0</b><span id="over-best"></span></p>
+    <dl><div><dt>Lasted</dt><dd id="over-time">0:00</dd></div><div><dt>Kills</dt><dd id="over-kills">0</dd></div><div><dt>Level</dt><dd id="over-level">1</dd></div><div><dt>Fares</dt><dd id="over-fares">0</dd></div></dl>
+    <div class="row"><button id="btn-again" class="slab" type="button">Again</button><button id="btn-enough" class="plain" type="button">Leave</button></div>
   </div>
 </section>
 
@@ -82,6 +144,12 @@
       <span id="lab-buzz">Buzz when it grabs hold</span>
       <div class="pick" role="group" aria-labelledby="lab-buzz">
         <button type="button" data-buzz="1">On</button><button type="button" data-buzz="0">Off</button>
+      </div>
+    </div>
+    <div class="set">
+      <span id="lab-sound">Sound</span>
+      <div class="pick" role="group" aria-labelledby="lab-sound">
+        <button type="button" data-sound="1">On</button><button type="button" data-sound="0">Off</button>
       </div>
     </div>
     <button id="btn-done" class="slab" type="button">Done</button>
