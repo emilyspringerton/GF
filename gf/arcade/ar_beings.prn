@@ -1,0 +1,196 @@
+;; gf/arcade/ar_beings.prn -- everybody in the city but you.
+;;
+;; SHANKPIT keeps its zombies, citizens, bugs, dogs, raptors, scientists and bosses in eight different tables with eight ways to walk, fall and be
+;; hit. Here a being is a row: what it is, whose side it is on, a body, and a clock or two. One way to walk (nothing goes through a house, low
+;; things are clambered over, a long way is walked along the streets), one way to be hurt, one way to die. What makes a zombie a zombie is
+;; its line in ar_foes.prn.
+
+(defn be-n [] : I32 96)
+(defn be-at [(i : I32) (k : I32)] : I32 (+ 3276800 (+ (* i 256) (shl k 2))))
+(defn be [(i : I32) (k : I32)] : I32 (load32 (be-at i k)))
+(defn be! [(i : I32) (k : I32) (v : I32)] : Unit (store32! (be-at i k) v))
+(defn bf [(i : I32) (k : I32)] : F32 (loadf32 (be-at i k)))
+(defn bf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (be-at i k) v))
+
+(defn b-kind [] : I32 0)
+(defn bk-zombie [] : I32 1) (defn bk-bug [] : I32 2) (defn bk-citizen [] : I32 3) (defn bk-man [] : I32 4) (defn bk-rival [] : I32 5) (defn bk-rig [] : I32 6)
+(defn bk-duck [] : I32 7) (defn bk-hound [] : I32 8) (defn bk-raptor [] : I32 9) (defn bk-whelp [] : I32 10) (defn bk-egg [] : I32 11)
+(defn b-act [] : I32 1)           ; what it is doing, and until when; each kind's own numbers
+(defn b-hp [] : I32 2) (defn b-most [] : I32 3)
+(defn b-strain [] : I32 4)        ; 0 none, 1 FROST, 2 ROT, 3 JITTER, 4 TITAN, 5 CLIMBER
+(defn b-side [] : I32 5)          ; 0 the city's, 1 yours, 2..4 a scientist's, 5 The Men's, 6 nobody's
+(defn b-x [] : I32 6) (defn b-y [] : I32 7) (defn b-z [] : I32 8)
+(defn b-vy [] : I32 10) (defn b-yaw [] : I32 12)
+(defn b-speed [] : I32 13)        ; F32: units a tick
+(defn b-size [] : I32 14)         ; F32: 1 = a man
+(defn b-r [] : I32 15) (defn b-h [] : I32 16)          ; F32: half as wide, as high
+(defn b-tgt [] : I32 17)          ; whom it is after: -1 you, -2 nobody, else a row
+(defn b-think [] : I32 18) (defn b-bite [] : I32 19) (defn b-until [] : I32 20) (defn b-born [] : I32 21)
+(defn b-step [] : I32 22)         ; F32: the walk
+(defn b-px [] : I32 23) (defn b-py [] : I32 24) (defn b-pz [] : I32 25) (defn b-pyaw [] : I32 26)
+(defn b-frost [] : I32 27) (defn b-rot [] : I32 28) (defn b-rot-tick [] : I32 29) (defn b-rot-n [] : I32 30)
+(defn b-down [] : I32 31) (defn b-kx [] : I32 32) (defn b-kz [] : I32 33)     ; flat on its back until; F32: sliding
+(defn b-turn [] : I32 34) (defn b-turn-until [] : I32 35)      ; which way round what is in its way, and how long
+(defn b-flash [] : I32 36) (defn b-dead [] : I32 37)           ; ms it died, 0 alive
+(defn b-cls [] : I32 38)          ; a zombie's class; a bug's instar; a rival's DNA; a hound's level; a raptor's place in the pack
+(defn b-dmg [] : I32 39) (defn b-throw [] : I32 40) (defn b-gx [] : I32 41) (defn b-gz [] : I32 42)      ; F32: where it is going
+(defn b-ally [] : I32 43)         ; yours: 0 grown in the vat, 1 risen from the crypt, 2 the gravedigger's, 3 your horde's
+(defn b-last [] : I32 44) (defn b-power [] : I32 45) (defn b-hits [] : I32 46) (defn b-a [] : I32 47) (defn b-b [] : I32 48) (defn b-c [] : I32 49)
+(defn b-fa [] : I32 50) (defn b-fb [] : I32 51) (defn b-fc [] : I32 52) (defn b-fd [] : I32 53) (defn b-frozen [] : I32 54) (defn b-chill [] : I32 55) (defn b-by [] : I32 56) (defn b-held [] : I32 57)
+(defn b-moved [] : I32 58)        ; F32: how far it got this tick, smoothed: the walk, for the picture
+
+(defn live? [(i : I32)] : Bool (and (!= (be i (b-kind)) 0) (= (be i (b-dead)) 0)))
+(defn is? [(i : I32) (k : I32)] : Bool (and (live? i) (= (be i (b-kind)) k)))
+;; somebody you may shoot and be paid for (a citizen may be shot too, but not by the pack)
+(defn foe? [(i : I32)] : Bool (and (live? i) (and (!= (be i (b-side)) 1) (and (!= (be i (b-kind)) 3) (!= (be i (b-kind)) 11)))))
+(defn be-dist [(i : I32) (x : F32) (z : F32)] : F32 (len2 (- (bf i (b-x)) x) (- (bf i (b-z)) z)))
+(defn be-hero [(i : I32)] : F32 (be-dist i (p-x 0) (p-z 0)))
+(defn be-count [(kind : I32) (side : I32)] : I32
+  (let [n 0] (dotimes [i (be-n)] (when (and (is? i kind) (or (< side 0) (= (be i (b-side)) side))) (set! n (+ n 1)))) n))
+(defn be-chest [(i : I32)] : F32 (+ (bf i (b-y)) (* 0.55 (bf i (b-h)))))
+
+(defn be-new! [(kind : I32) (side : I32) (x : F32) (y : F32) (z : F32) (hp : I32) (r : F32) (h : F32) (speed : F32)] : I32
+  (let [at -1]
+    (loop [i 0] (when (< i (be-n)) (if (= (be i (b-kind)) 0) (set! at i) (recur (+ i 1)))))
+    (when (>= at 0)
+      (zero-words! (be-at at 0) 64)
+      (be! at (b-kind) kind) (be! at (b-side) side) (be! at (b-hp) hp) (be! at (b-most) hp)
+      (bf! at (b-x) x) (bf! at (b-y) y) (bf! at (b-z) z) (bf! at (b-px) x) (bf! at (b-py) y) (bf! at (b-pz) z)
+      (bf! at (b-gx) x) (bf! at (b-gz) z)
+      (bf! at (b-r) r) (bf! at (b-h) h) (bf! at (b-size) (/ h 6.4)) (bf! at (b-speed) speed)
+      (bf! at (b-yaw) (norm-yaw (yaw-to (- (p-x 0) x) (- (p-z 0) z)))) (bf! at (b-pyaw) (bf at (b-yaw)))
+      (be! at (b-tgt) -1) (be! at (b-born) (now)) (be! at (b-think) (+ (now) (rr 250))) (be! at (b-ally) -1))
+    at))
+(defn be-away! [(i : I32)] : Unit (be! i (b-kind) 0))
+
+;; ---- walking -------------------------------------------------------------------------------------------------------------------------------------------
+;; the box a body r wide and h high runs into at (x, y, z)
+(defn be-box [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32
+  (let [hit 0 (a : F32) (+ y 0.35) (b : F32) (+ y h)]
+    (loop [i 1]
+      (when (and (< i (map-count)) (= hit 0))
+        (when (and (and (< (fabs (- x (bx i))) (+ r (* 0.5 (bw i)))) (< (fabs (- z (bz i))) (+ r (* 0.5 (bd i))))) (and (> b (arw-y0 i)) (< a (arw-y1 i))))
+          (set! hit i))
+        (recur (+ i 1))))
+    hit))
+(defn be-near-town? [(x : F32) (z : F32)] : Bool (< (len2 (- x (rf (tw-fx))) (- z (rf (tw-fz)))) (- (rf (tw-reach)) 2.0)))
+
+;; along the streets: where somebody at (x, z) goes next to get to (tx, tz), left in b-gx, b-gz. Close by, straight there
+(defn be-route! [(i : I32) (tx : F32) (tz : F32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (pp : F32) (tw-pitch)
+        lu (ffloor-i (+ (/ x pp) 0.5)) lv (ffloor-i (+ (/ z pp) 0.5)) tu (ffloor-i (+ (/ tx pp) 0.5)) tv (ffloor-i (+ (/ tz pp) 0.5))
+        (mx : F32) (* pp (f32 lu)) (mz : F32) (* pp (f32 lv)) on-u (< (fabs (- x mx)) 26.0) on-v (< (fabs (- z mz)) 26.0)
+        (d : F32) (len2 (- tx x) (- tz z)) t-u (< (fabs (- tx (* pp (f32 tu)))) 24.0) t-v (< (fabs (- tz (* pp (f32 tv)))) 24.0)
+        (gx : F32) tx (gz : F32) tz]
+    (when (and (> d 60.0) (not (or (and on-u (and t-u (= lu tu))) (and on-v (and t-v (= lv tv))))))
+      (cond
+        (and on-u on-v)      ; at a crossing: the longer way first, unless he is on this street
+          (if (> (fabs (- tx x)) (fabs (- tz z))) (do (set! gx (+ mx (if (> tx x) pp (- 0.0 pp)))) (set! gz mz))
+              (do (set! gz (+ mz (if (> tz z) pp (- 0.0 pp)))) (set! gx mx)))
+        on-u (do (set! gx mx) (set! gz (if (> tz z) (* pp (ceil-f (/ z pp))) (* pp (floor (/ z pp))))))
+        on-v (do (set! gz mz) (set! gx (if (> tx x) (* pp (ceil-f (/ x pp))) (* pp (floor (/ x pp))))))
+        :else unit))
+    (bf! i (b-gx) gx) (bf! i (b-gz) gz)))
+
+(defn be-slow [(i : I32)] : F32
+  (let [(k : F32) 1.0]
+    (when (< (now) (be i (b-frost))) (set! k (* k 0.55)))
+    (when (< (now) (be i (b-chill))) (set! k (* k (- 1.0 (* 0.01 (f32 (bigo-cryo-slow-pct (part 10))))))))
+    k))
+;; one step towards (gx, gz), as fast as `speed`; it looks where it goes. climb: 0 low things, 1 anything
+(defn be-walk! [(i : I32) (gx : F32) (gz : F32) (speed0 : F32) (climb : I32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (y : F32) (bf i (b-y)) (z : F32) (bf i (b-z)) (r : F32) (bf i (b-r)) (h : F32) (fmin2 (bf i (b-h)) 9.0)
+        (dx : F32) (- gx x) (dz : F32) (- gz z) (l : F32) (len2 dx dz) (speed : F32) (* speed0 (be-slow i))]
+    (when (> l 0.4)
+      (let [(ux0 : F32) (/ dx l) (uz0 : F32) (/ dz l)
+            side (if (< (now) (be i (b-turn-until))) (be i (b-turn)) 0)
+            ;; round something: across the way it wants to go
+            (ux : F32) (case side 1 (- (* 0.35 ux0) uz0) 2 (+ (* 0.35 ux0) uz0) ux0) (uz : F32) (case side 1 (+ (* 0.35 uz0) ux0) 2 (- (* 0.35 uz0) ux0) uz0)
+            (want : F32) (yaw-to ux uz) (turn : F32) (clamp-f (arv-dyaw (bf i (b-yaw)) want) -9.0 9.0)
+            (nx : F32) (+ x (* ux speed)) (nz : F32) (+ z (* uz speed))]
+        (bf! i (b-yaw) (norm-yaw (+ (bf i (b-yaw)) turn)))
+        (when (town-wet? nx) (set! nx x))
+        (if (not (be-near-town? nx nz))
+            (do (bf! i (b-x) nx) (bf! i (b-z) nz))
+            (let [hit (be-box nx y nz r h)]
+              (cond
+                (= hit 0) (do (bf! i (b-x) nx) (bf! i (b-z) nz))
+                (= (be-box nx y z r h) 0) (do (bf! i (b-x) nx) (when (= side 0) (be-round! i ux0 uz0)))
+                (= (be-box x y nz r h) 0) (do (bf! i (b-z) nz) (when (= side 0) (be-round! i ux0 uz0)))
+                :else unit)
+              ;; hands on it: over what is low, up what is high if it is one that climbs
+              (when (and (!= hit 0) (and (= (be-box x (+ y 0.4) z r h) 0) (or (> climb 0) (< (- (arw-y1 hit) y) 5.4))))
+                (bf! i (b-y) (+ y (if (> climb 0) 0.34 0.17))) (bf! i (b-vy) 0.0)
+                (when (>= (+ (bf i (b-y)) 0.3) (arw-y1 hit)) (bf! i (b-x) nx) (bf! i (b-z) nz)))))))))
+(defn be-round! [(i : I32) (ux : F32) (uz : F32)] : Unit
+  (when (> (now) (+ (be i (b-turn-until)) 300))
+    (be! i (b-turn) (+ 1 (rr 2))) (be! i (b-turn-until) (+ (now) (+ 350 (rr 900))))))
+
+;; falling, sliding, lying down, thawing: every being, every tick, whatever it is doing
+(defn be-body! [(i : I32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (y : F32) (bf i (b-y)) (r : F32) (bf i (b-r))
+        (floor : F32) (if (be-near-town? x z) (arw-under x z (+ y 0.7) (* 0.8 r)) 0.0)]
+    (when (or (!= (bf i (b-kx)) 0.0) (!= (bf i (b-kz)) 0.0))
+      (let [(nx : F32) (+ x (bf i (b-kx))) (nz : F32) (+ z (bf i (b-kz)))]
+        (when (= (be-box nx y nz r 4.0) 0) (bf! i (b-x) nx) (bf! i (b-z) nz))
+        (bf! i (b-kx) (* 0.86 (bf i (b-kx)))) (bf! i (b-kz) (* 0.86 (bf i (b-kz))))
+        (when (< (+ (fabs (bf i (b-kx))) (fabs (bf i (b-kz)))) 0.02) (bf! i (b-kx) 0.0) (bf! i (b-kz) 0.0))))
+    (if (> y floor)
+        (do (bf! i (b-vy) (- (bf i (b-vy)) 0.045)) (bf! i (b-y) (fmax2 floor (+ y (bf i (b-vy))))))
+        (do (bf! i (b-vy) 0.0) (bf! i (b-y) floor)))
+    (let [(m : F32) (len2 (- (bf i (b-x)) (bf i (b-px))) (- (bf i (b-z)) (bf i (b-pz))))]
+      (bf! i (b-moved) (+ (* 0.8 (bf i (b-moved))) (* 0.2 m)))
+      (bf! i (b-step) (+ (bf i (b-step)) (/ m (fmax2 0.5 (bf i (b-size)))))))))
+(defn be-flat? [(i : I32)] : Bool (< (now) (be i (b-down))))
+(defn be-knock! [(i : I32) (dx : F32) (dz : F32) (push : F32) (ms : I32)] : Unit
+  (let [(l : F32) (fmax2 0.1 (len2 dx dz)) k (be i (b-kind))]
+    (when (and (!= k 6) (!= k 7))
+      (bf! i (b-kx) (* push (/ dx l))) (bf! i (b-kz) (* push (/ dz l)))
+      (when (> ms 0) (be! i (b-down) (+ (now) ms))))))
+;; they do not stand in each other
+(defn be-apart! [] : Unit
+  (dotimes [i (be-n)]
+    (when (and (live? i) (< (be i (b-kind)) 11))
+      (loop [j (+ i 1)]
+        (when (< j (be-n))
+          (when (and (live? j) (< (be j (b-kind)) 11))
+            (let [(dx : F32) (- (bf j (b-x)) (bf i (b-x))) (dz : F32) (- (bf j (b-z)) (bf i (b-z))) (need : F32) (* 0.95 (+ (bf i (b-r)) (bf j (b-r))))]
+              (when (and (< (fabs dx) need) (and (< (fabs dz) need) (< (fabs (- (bf j (b-y)) (bf i (b-y)))) 5.0)))
+                (let [(l : F32) (len2 dx dz)]
+                  (when (< l need)
+                    (let [(ux : F32) (if (> l 0.05) (/ dx l) 1.0) (uz : F32) (if (> l 0.05) (/ dz l) 0.0) (big : F32) (/ (bf i (b-r)) (+ (bf i (b-r)) (bf j (b-r)))) (p : F32) (* 0.3 (- need l))]
+                      (be-shift! i (* (* -1.0 ux) (* p (- 1.0 big))) (* (* -1.0 uz) (* p (- 1.0 big))))
+                      (be-shift! j (* ux (* p big)) (* uz (* p big)))))))))
+          (recur (+ j 1)))))))
+(defn be-shift! [(i : I32) (dx : F32) (dz : F32)] : Unit
+  (let [(x : F32) (+ (bf i (b-x)) dx) (z : F32) (+ (bf i (b-z)) dz)]
+    (when (or (not (be-near-town? x z)) (= (be-box x (bf i (b-y)) z (bf i (b-r)) 4.0) 0)) (bf! i (b-x) x) (bf! i (b-z) z))))
+
+;; ---- what a ray meets: its number, or -1; how far in rw-ray ---------------------------------------------------------------------------------------------------------------
+(defn g-ray-t [] : I32 860)       ; G word, F32
+(defn be-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far : F32) (fat : F32) (friends : Bool)] : I32
+  (let [at -1 (best : F32) far]
+    (dotimes [i (be-n)]
+      (when (and (live? i) (or friends (!= (be i (b-side)) 1)))
+        (let [(r : F32) (+ (bf i (b-r)) fat)]
+          (gf! (g-sl-n) 0.0001) (gf! (g-sl-f) best)
+          (slab! ox dx (- (bf i (b-x)) r) (+ (bf i (b-x)) r))
+          (slab! oy dy (- (bf i (b-y)) fat) (+ (bf i (b-y)) (+ (if (be-flat? i) 1.6 (bf i (b-h))) fat)))
+          (slab! oz dz (- (bf i (b-z)) r) (+ (bf i (b-z)) r))
+          (when (<= (gf (g-sl-n)) (gf (g-sl-f))) (set! best (gf (g-sl-n))) (set! at i)))))
+    (gf! (g-ray-t) best)
+    at))
+(defn sees? [(i : I32) (x : F32) (y : F32) (z : F32)] : Bool (line-clear? (bf i (b-x)) (+ (bf i (b-y)) (* 0.8 (bf i (b-h)))) (bf i (b-z)) x y z))
+
+;; ---- what flashes and burns --------------------------------------------------------------------------------------------------------------------------------------------------
+;; kinds: 1 a laser  2 a slug  3 a blast  4 a beam  5 a ring on the ground  6 ice  7 something taken  8 somebody rises  9 a shot  10 a scientist's ray  11 a breath of fire
+;; 12 where something will land  13 a shell in the air
+(defn fx-n [] : I32 96)
+(defn fxa [(i : I32) (k : I32)] : I32 (+ 3305472 (+ (* i 48) (shl k 2))))
+(defn rw-fx [] : I32 190)
+(defn flash! [(kind : I32) (x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (r : F32) (ms : I32)] : Unit
+  (let [i (mod (ri (rw-fx)) (fx-n))]
+    (ri+! (rw-fx) 1)
+    (store32! (fxa i 0) kind) (storef32! (fxa i 1) x0) (storef32! (fxa i 2) y0) (storef32! (fxa i 3) z0) (storef32! (fxa i 4) x1) (storef32! (fxa i 5) y1) (storef32! (fxa i 6) z1)
+    (storef32! (fxa i 7) r) (store32! (fxa i 8) (now)) (store32! (fxa i 9) (+ (now) ms))))
+(defn ring! [(x : F32) (y : F32) (z : F32) (r : F32) (ms : I32)] : Unit (flash! 5 x (+ y 0.4) z x y z r ms))

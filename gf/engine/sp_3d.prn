@@ -200,6 +200,29 @@
                 (> z 260.0) base
                 (or (< (fract (* u 0.0625)) (+ 0.012 (* z 0.0002))) (< (fract (* v 0.0625)) (+ 0.012 (* z 0.0002)))) (shade base 232)
                 :else base))
+      ;; 9: lit from inside, a sign: no shading.  11: a shop: glass along the street, windows over it.  12: a house: boards, a few windows.  13: shingles
+      (= kind 9) (if (< (fmin2 (fmin2 u (- (gf (g-pw)) u)) (fmin2 v (- (gf (g-ph)) v))) 0.35) (rgb 40 38 44) (gi (o-col)))
+      (= kind 10)
+        (let [(d : F32) (fmin2 u (- (gf (g-pw)) u)) (fv : F32) (fract (* v 0.0833)) (fu : F32) (fract (* u 0.2))]
+          (cond (> z 460.0) base (or (< fv 0.16) (< d 0.8)) (shade base 206) (< fu (+ 0.05 (* z 0.0004))) (shade base 224)
+                (= (bit-and (+ (* (i32 (* u 0.2)) 5) (* (i32 (* v 0.0833)) 3)) 7) 3) (shade base 288) :else (shade base (if (> fv 0.6) 270 254))))
+      (= kind 11)
+        (let [(d : F32) (fmin2 u (- (gf (g-pw)) u)) (h : F32) v]
+          (cond (> z 460.0) base (> (gf (g-ph)) 200.0) base
+                (< d 0.8) (shade base 226)
+                (< h 8.4) (if (or (< h 1.4) (< (fract (* u 0.14)) 0.08)) (shade base 150) (mix (rgb 92 132 146) base (if (< (fract (* (+ u h) 0.05)) 0.4) 70 20)))
+                :else (let [(fu : F32) (fract (* u 0.13)) (fv : F32) (fract (* (- h 8.4) 0.0961))] (if (and (and (> fu 0.28) (< fu 0.72)) (and (> fv 0.34) (< fv 0.8))) (shade base 128) base))))
+      (= kind 12)
+        (let [(fu : F32) (fract (* u 0.095)) (fv : F32) (fract (* v 0.0961)) (ev : F32) (- (gf (g-pw)) u)]
+          (cond (> z 300.0) base
+                (or (< u 0.5) (< ev 0.5)) (shade base 284)
+                (and (and (> fu 0.3) (< fu 0.62)) (and (> fv 0.3) (< fv 0.72))) (if (or (< fu 0.33) (or (> fu 0.59) (or (< fv 0.34) (> fv 0.68)))) (rgb 236 232 224) (rgb 74 92 110))
+                (and (< z 90.0) (< (fract (* v 0.9)) 0.16)) (shade base 236)
+                :else base))
+      (= kind 13) (if (and (< z 160.0) (< (fract (* v 0.5)) 0.18)) (shade base 224) base)
+      ;; 14: the generated city's ground (gf/arcade/ar_town.prn); a build without it answers its base colour
+      (= kind 14) (mod-ground u v z base)
+      (= kind 15) (gi (o-col))      ; a light: its own colour, whatever the sun does
       :else base)))
 
 (defn fog-mix [(c : I32) (z : F32)] : I32
@@ -313,7 +336,7 @@
 
 ;; the city's kinds look different from above: a house has a roof (7), painted concrete a yellow line all round (8)
 (defn surface-top [(kind : I32) (ny : F32)] : I32
-  (if (< ny 0.9) kind (cond (= kind 3) 7 (= kind 5) 8 :else kind)))
+  (if (< ny 0.9) kind (cond (or (= kind 3) (or (= kind 10) (or (= kind 11) (= kind 12)))) 7 (= kind 5) 8 :else kind)))
 
 ;; one face: centre + n*half-extent, spanned by axes (a1 * h1) and (a2 * h2); culled when it faces away
 (defn draw-face! [(nx : F32) (ny : F32) (nz : F32) (off : F32)

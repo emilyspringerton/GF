@@ -1,0 +1,99 @@
+;; gf/arcade/ar_fight.prn -- your guns, your claws, and where they point.
+;;
+;; The guns are the engine's (sp_phys.prn): the same six, the same clocks and magazines as the arena's. What is ARCADE's is whom they find. In the
+;; third-person views the shot goes where the middle of the picture is, as in SHANKPIT; and because a thumb is not a mouse, somebody close to that
+;; line is taken to be who you meant (rw-assist, degrees; the page turns it up for thumbs and down for a mouse).
+;; Turning to shoot changes nothing about where you walk: the wish is turned back by as much (aim-turn!).
+
+(defn rw-aim-yaw [] : I32 180) (defn rw-aim-pitch [] : I32 181)      ; F32
+(defn cam-dx [] : F32 (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (defn cam-dy [] : F32 (gf (g-cam-sp))) (defn cam-dz [] : F32 (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))))
+(defn hero-eye [] : F32 (+ (p-y 0) (c-eye-height)))
+(defn gun-reach [(w : I32)] : F32 (case w 0 13.0 1 170.0 2 130.0 3 62.0 4 260.0 5 14.0 100.0))
+(defn aim-yaw-now [] : F32 (if (arv-tp?) (rf (rw-aim-yaw)) (p-yaw 0)))
+
+;; the one you mean: near the line you look along, near you, in sight
+(defn aim-pick [(far : F32) (cone : F32)] : I32
+  (let [at -1 (best : F32) 1000000.0 (cx : F32) (gf (g-cam-x)) (cy : F32) (gf (g-cam-y)) (cz : F32) (gf (g-cam-z)) (top : Bool) (arv-top?) (hy : F32) (gf (g-arv-hyaw))]
+    (dotimes [i (be-n)]
+      (when (and (foe? i) (!= (be i (b-kind)) 11))
+        (let [(d : F32) (- (be-hero i) (bf i (b-r)))]
+          (when (< d far)
+            (let [(dx : F32) (- (bf i (b-x)) cx) (dy : F32) (- (be-chest i) cy) (dz : F32) (- (bf i (b-z)) cz) (l : F32) (fmax2 0.1 (len3 dx dy dz))
+                  ;; from above, the way he faces; from behind, the line of the camera, looser up and down than side to side
+                  (off : F32) (if top (fabs (arv-dyaw hy (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)))))
+                                  (let [(a : F32) (fabs (arv-dyaw (gf (g-cam-yaw)) (yaw-to dx dz))) (b : F32) (fabs (- (* (rad2deg) (atan2f dy (len2 dx dz))) (gf (g-cam-pitch))))] (+ a (* 0.22 b))))
+                  (w : F32) (+ (if top (* 3.0 cone) cone) (/ 220.0 (+ 8.0 d)))
+                  (score : F32) (+ (/ off w) (* 0.008 d))]
+              (when (and (< off w) (< score best))
+                (when (line-clear? (p-x 0) (hero-eye) (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z))) (set! best score) (set! at i))))))))
+    at))
+(defn aimed-at [(far : F32)] : I32 (let [i (ri (rw-aim))] (if (and (>= i 0) (and (foe? i) (< (be-hero i) far))) i -1)))
+
+(defn aim-turn! [(yaw : F32) (pitch : F32)] : Unit
+  (let [(f : F32) (p-in-fwd 0) (s : F32) (p-in-strafe 0) (y0 : F32) (p-yaw 0)
+        (wx : F32) (+ (* f (fwd-x y0)) (* s (right-x y0))) (wz : F32) (+ (* f (fwd-z y0)) (* s (right-z y0)))]
+    (set-p-in-fwd! 0 (+ (* wx (fwd-x yaw)) (* wz (fwd-z yaw)))) (set-p-in-strafe! 0 (+ (* wx (right-x yaw)) (* wz (right-z yaw))))
+    (set-p-yaw! 0 yaw) (set-p-pitch! 0 pitch)))
+(defn aim-tick! [] : Unit
+  (let [w (p-weapon 0) (far : F32) (gun-reach w) first (not (arv-tp?))
+        i (aim-pick far (if (and first (= (ri (rw-touch)) 0)) 0.0 (f32 (ri (rw-assist)))))]
+    (ri! (rw-aim) i)
+    (if (and first (= (ri (rw-touch)) 0)) (do (rf! (rw-aim-yaw) (p-yaw 0)) (rf! (rw-aim-pitch) (p-pitch 0)))
+        (let [(ox : F32) (p-x 0) (oy : F32) (hero-eye) (oz : F32) (p-z 0) (tx : F32) 0.0 (ty : F32) 0.0 (tz : F32) 0.0]
+          (cond
+            (>= i 0) (do (set! tx (bf i (b-x))) (set! ty (if (be-flat? i) (+ (bf i (b-y)) 0.8) (be-chest i))) (set! tz (bf i (b-z))))
+            (arv-top?) (do (set! tx (+ ox (* 100.0 (fwd-x (gf (g-arv-hyaw)))))) (set! ty oy) (set! tz (+ oz (* 100.0 (fwd-z (gf (g-arv-hyaw)))))))
+            :else      ; whatever the middle of the picture is on, past himself
+              (let [(cx : F32) (gf (g-cam-x)) (cy : F32) (gf (g-cam-y)) (cz : F32) (gf (g-cam-z)) (s0 : F32) (+ 2.0 (len3 (- cx ox) (- cy oy) (- cz oz)))
+                    (t : F32) (+ s0 (ray-world (+ cx (* s0 (cam-dx))) (+ cy (* s0 (cam-dy))) (+ cz (* s0 (cam-dz))) (cam-dx) (cam-dy) (cam-dz) 240.0))]
+                (set! tx (+ cx (* t (cam-dx)))) (set! ty (+ cy (* t (cam-dy)))) (set! tz (+ cz (* t (cam-dz))))))
+          (rf! (rw-aim-yaw) (norm-yaw (yaw-to (- tx ox) (- tz oz))))
+          (rf! (rw-aim-pitch) (clamp-pitch (* (rad2deg) (atan2f (- ty oy) (len2 (- tx ox) (- tz oz))))))
+          (when (or (!= (p-in-shoot 0) 0) (> (p-is-shooting 0) 0)) (aim-turn! (rf (rw-aim-yaw)) (rf (rw-aim-pitch))))))))
+
+;; ---- a shot of the engine's ------------------------------------------------------------------------------------------------------------------------------------------
+(defn mod-hitscan! [(p : I32) (ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32)] : Unit
+  (when (and (rw-on?) (= p 0))
+    (let [w (p-weapon 0)]
+      (if (= w 0) (bite!)
+          (let [through (if (= w 4) 3 1) dmg (wpn-dmg w) (from : F32) 0.0 (far : F32) (ray-world ox oy oz dx dy dz (gun-reach w))]
+            (cars-ray! ox oy oz dx dy dz far dmg)
+            (dotimes [k through]
+              (let [i (be-ray (+ ox (* dx from)) (+ oy (* dy from)) (+ oz (* dz from)) dx dy dz (- far from) 0.25 false)]
+                (when (>= i 0)
+                  (let [(t : F32) (+ from (gf (g-ray-t))) (hx : F32) (+ ox (* dx t)) (hy : F32) (+ oy (* dy t)) (hz : F32) (+ oz (* dz t))
+                        head (> hy (+ (bf i (b-y)) (* 0.78 (bf i (b-h))))) small (and (!= (be i (b-kind)) 6) (!= (be i (b-kind)) 7))]
+                    (fx-sparks! hx hy hz (if head 1 2) (if head 8 5))
+                    (gi! (g-hitmark) (if head 268 12))
+                    (when small (be-knock! i dx dz (if (= w 3) 0.7 0.12) 0))
+                    (ri! (rw-strikes) (+ 1 (ri (rw-strikes))))
+                    (be-hurt! i (if (and head small) (* dmg 2) dmg) 0)
+                    (set! from (+ t 0.6)))))))))))
+
+;; ---- teeth and claws: the raptor's own. Three of them, one after the other, and the third throws them down -------------------------------------------------------
+(defn rw-bites [] : I32 185) (defn rw-bite-ms [] : I32 186)
+(defn bite! [] : Unit
+  (let [n (if (> (- (now) (ri (rw-bite-ms))) 1500) 0 (mod (+ (ri (rw-bites)) 1) 3)) (yaw : F32) (p-yaw 0) hit 0]
+    (ri! (rw-bites) n) (ri! (rw-bite-ms) (now))
+    (dotimes [i (be-n)]
+      (when (and (live? i) (!= (be i (b-side)) 1))
+        (let [(d : F32) (- (be-hero i) (bf i (b-r)))]
+          (when (and (< d (if (= n 2) 12.0 10.0)) (and (< (fabs (- (bf i (b-y)) (p-y 0))) 9.0) (< (fabs (arv-dyaw yaw (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0))))) (if (= n 2) 100.0 62.0))))
+            (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) (if (= n 2) 1.1 0.35) (if (= n 2) 700 0))
+            (be-hurt! i (pct (case n 0 90 1 110 160) (bigo-growth-pct (ri (rw-level)))) 0) (set! hit (+ hit 1))))))
+    (when (> hit 0) (gi! (g-hitmark) 12) (gi! (g-shake) (if (= n 2) 6 2)))
+    ;; and a step into it
+    (when (and (!= (p-on-ground 0) 0) (not (driving?))) (set-p-vx! 0 (+ (p-vx 0) (* 0.25 (fwd-x yaw)))) (set-p-vz! 0 (+ (p-vz 0) (* 0.25 (fwd-z yaw)))))))
+;; the katana: the engine swings it; whom it meets is asked here, once a swing. Plain, or one of the three THE DUCK leaves
+(defn rw-kat-was [] : I32 187)
+(defn claws-tick! [] : Unit
+  (let [t (p-katana-slash-timer 0) dash (p-dash-timer 0)]
+    (when (or (and (> t 0) (= (ri (rw-kat-was)) 0)) (> dash 0))
+      (let [lg (ri (rw-legend)) (reach : F32) (if (> dash 0) 6.0 (if (= lg 0) 14.0 18.0)) dmg (if (> dash 0) 60 (pct (if (= lg 0) 150 340) (bigo-growth-pct (ri (rw-level)))))]
+        (dotimes [i (be-n)]
+          (when (and (live? i) (!= (be i (b-side)) 1))
+            (when (and (< (- (be-hero i) (bf i (b-r))) reach) (and (< (fabs (- (bf i (b-y)) (p-y 0))) 10.0) (or (> dash 0) (< (fabs (arv-dyaw (p-yaw 0) (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0))))) 75.0))))
+              (when (= lg 1) (be! i (b-frost) (+ (now) 2500))) (when (= lg 2) (be! i (b-rot) (+ (now) 3000)) (be! i (b-rot-n) 60))
+              (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 0.5 0)
+              (be-hurt! i dmg 0) (when (= lg 3) (hero-heal! 2)) (gi! (g-hitmark) 12))))))
+    (ri! (rw-kat-was) t)))

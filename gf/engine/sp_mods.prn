@@ -20,6 +20,8 @@
 ;;   mod-box-color -> I32   draw-arena!                     a box colour, or -1 for the engine's own
 ;;   mod-box-kind -> I32    draw-arena!                     how a box's faces are drawn (sp_3d.prn surface): 1 the engine's own panel
 ;;   mod-floor-kind -> I32  draw-arena!                     how the ground is drawn: 0 the engine's own tiles
+;;   mod-floor-reach -> F32 draw-arena!                     > 0: the level has no end; the mode draws the ground round the camera, that far
+;;   mod-ground -> I32      sp_3d.prn surface, kind 14     the ground's colour at (u, v), z away: a mode's own streets
 ;;   mod-draw-world!        draw-arena!, after the boxes    the mode's props (items, chests)
 ;;   mod-hud!               draw-hud!                       the mode's HUD (replaces the score bar)
 ;;   mod-title! -> Bool     render-title!                   true = the mode drew its own title screen
@@ -82,3 +84,5 @@
 (defn mod-atmo-tick! [] : Unit unit)
 (defn mod-atmo-fog! [] : Unit unit)
 (defn mod-atmo! [] : Unit unit)
+(defn mod-floor-reach [] : F32 0.0)
+(defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)

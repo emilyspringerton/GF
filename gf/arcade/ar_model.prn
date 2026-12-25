@@ -146,6 +146,8 @@
           (md-kf! o 1 (+ y (* scale sy)))
           (md-kf! o 2 (+ z (* scale (- (* s (- 0.0 sx)) (* c rz))))))))))
 
+(defn g-md-tint [] : I32 861)          ; a colour laid over the animal's own, 0 none: the ones that are not you
+(defn md-color [(k : I32)] : I32 (let [t (gi (g-md-tint))] (if (= t 0) (rd-color k) (mix (rd-color k) t 150))))
 (defn md-draw! [] : Unit
   (dotimes [f (rd-faces)]
     (let [e (+ (+ (md-data) (rd-at-faces)) (* f 4))
@@ -157,7 +159,7 @@
           (facing : F32) (+ (+ (* nx (- (gf (g-cam-x)) ax)) (* ny (- (gf (g-cam-y)) ay))) (* nz (- (gf (g-cam-z)) az)))]
       (when (> facing 0.0)
         (let [(l : F32) (/ 1.0 (fmax2 0.000001 (len3 nx ny nz)))]
-          (set-surface! (shade (rd-color (load8 (+ e 3))) (/ (* (face-light (* nx l) (* ny l) (* nz l)) 335) 256)) 2 0.0 0.0)
+          (set-surface! (shade (md-color (load8 (+ e 3))) (/ (* (face-light (* nx l) (* ny l) (* nz l)) 335) 256)) 2 0.0 0.0)
           (pv-set! 0 ax ay az 0.0 0.0)
           (pv-set! 1 (md-kf b 0) (md-kf b 1) (md-kf b 2) 0.0 0.0)
           (pv-set! 2 (md-kf c 0) (md-kf c 1) (md-kf c 2) 0.0 0.0)

@@ -66,18 +66,21 @@
         (loop [x 0]
           (when (< x 640) (store32! (px-addr x y) c) (recur (+ x 1))))))))
 
+;; the ground: one big field round (cx, cz)
+(defn draw-floor! [(cx : F32) (cz : F32) (fe : F32)] : Unit
+  (do
+    (set-surface! (floor-color) (mod-floor-kind) 0.0 0.0)
+    (pv-set! 0 (- cx fe) 0.0 (- cz fe) (- cx fe) (- cz fe))
+    (pv-set! 1 (+ cx fe) 0.0 (- cz fe) (+ cx fe) (- cz fe))
+    (pv-set! 2 (+ cx fe) 0.0 (+ cz fe) (+ cx fe) (+ cz fe))
+    (pv-set! 3 (- cx fe) 0.0 (+ cz fe) (- cx fe) (+ cz fe))
+    (draw-poly! 4)))
 ;; ---- the arena ---------------------------------------------------------------------------------------------
 (defn draw-arena! [] : Unit
   (do
     ;; floor: one big tile field under everything (the slab at index 0 is never drawn as a box)
-    (set-surface! (floor-color) (mod-floor-kind) 0.0 0.0)
     (gi! (g-pa) 255)
-    (let [(fe : F32) (fmax2 900.0 (* 2.0 (stadium-bounds)))]
-      (pv-set! 0 (- 0.0 fe) 0.0 (- 0.0 fe) (- 0.0 fe) (- 0.0 fe))
-      (pv-set! 1 fe 0.0 (- 0.0 fe) fe (- 0.0 fe))
-      (pv-set! 2 fe 0.0 fe fe fe)
-      (pv-set! 3 (- 0.0 fe) 0.0 fe (- 0.0 fe) fe))
-    (draw-poly! 4)
+    (when (not (> (mod-floor-reach) 0.0)) (draw-floor! 0.0 0.0 (fmax2 900.0 (* 2.0 (stadium-bounds)))))   ; (else the mode draws it: a level without an end)
     (gf! (g-pe) 0.45)
     (loop [i 1]
       (when (< i (map-count))

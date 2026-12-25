@@ -78,3 +78,5 @@
 (defn mod-atmo! [] : Unit unit)
 (defn mod-box-kind [(i : I32)] : I32 1)
 (defn mod-floor-kind [] : I32 0)
+(defn mod-floor-reach [] : F32 0.0)
+(defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)

@@ -1,0 +1,264 @@
+;; gf/arcade/ar_show.prn -- what everybody looks like, and what flashes, burns and lies about. Drawing only: nothing here changes a run.
+;; Everybody is boxes on one frame (right, up, forward), set once; falling over is turning the frame. Far off they are two boxes and not eight.
+
+;; the frame: 870..872 where, 873..875 right, 876..878 up, 879..881 forward (F32), 882 how big
+(defn fr! [(x : F32) (y : F32) (z : F32) (yaw : F32) (tip : F32) (size : F32)] : Unit
+  (let [(fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (c : F32) (cosf tip) (s : F32) (sinf tip)]
+    (gf! 870 x) (gf! 871 y) (gf! 872 z) (gf! 873 (right-x yaw)) (gf! 874 0.0) (gf! 875 (right-z yaw))
+    (gf! 876 (* s fx1)) (gf! 877 c) (gf! 878 (* s fz1)) (gf! 879 (* c fx1)) (gf! 880 (- 0.0 s)) (gf! 881 (* c fz1)) (gf! 882 size)))
+(defn fb! [(ox0 : F32) (oy0 : F32) (oz0 : F32) (hw : F32) (hh : F32) (hd : F32) (col : I32)] : Unit
+  (let [(k : F32) (gf 882) (ox : F32) (* k ox0) (oy : F32) (* k oy0) (oz : F32) (* k oz0)]
+    (gf! (o-cx) (+ (gf 870) (+ (* ox (gf 873)) (+ (* oy (gf 876)) (* oz (gf 879))))))
+    (gf! (o-cy) (+ (gf 871) (+ (* oy (gf 877)) (* oz (gf 880)))))
+    (gf! (o-cz) (+ (gf 872) (+ (* ox (gf 875)) (+ (* oy (gf 878)) (* oz (gf 881))))))
+    (gf! (o-xx) (gf 873)) (gf! (o-xy) 0.0) (gf! (o-xz) (gf 875)) (gf! (o-yx) (gf 876)) (gf! (o-yy) (gf 877)) (gf! (o-yz) (gf 878)) (gf! (o-zx) (gf 879)) (gf! (o-zy) (gf 880)) (gf! (o-zz) (gf 881))
+    (gf! (o-hw) (* k hw)) (gf! (o-hh) (* k hh)) (gf! (o-hd) (* k hd)) (gi! (o-col) col) (gi! (o-kind) 2) (draw-obox!)))
+;; a rod from a to b, lit by itself
+(defn rod! [(ax : F32) (ay : F32) (az : F32) (bx1 : F32) (by1 : F32) (bz1 : F32) (w : F32) (col : I32)] : Unit
+  (let [(dx : F32) (- bx1 ax) (dy : F32) (- by1 ay) (dz : F32) (- bz1 az) (l : F32) (fmax2 0.01 (len3 dx dy dz)) (ux : F32) (/ dx l) (uy : F32) (/ dy l) (uz : F32) (/ dz l) (h : F32) (len2 ux uz)
+        (rx : F32) (if (> h 0.01) (/ uz h) 1.0) (rz : F32) (if (> h 0.01) (/ (- 0.0 ux) h) 0.0)]
+    (gf! (o-cx) (+ ax (* 0.5 dx))) (gf! (o-cy) (+ ay (* 0.5 dy))) (gf! (o-cz) (+ az (* 0.5 dz)))
+    (gf! (o-xx) rx) (gf! (o-xy) 0.0) (gf! (o-xz) rz) (gf! (o-yx) ux) (gf! (o-yy) uy) (gf! (o-yz) uz)
+    (gf! (o-zx) (* rz uy)) (gf! (o-zy) (- (* rx uz) (* rz ux))) (gf! (o-zz) (- 0.0 (* rx uy)))
+    (gf! (o-hw) w) (gf! (o-hh) (* 0.5 l)) (gf! (o-hd) w) (gi! (o-col) col) (gi! (o-kind) 15) (draw-obox!)))
+(defn ground-ring! [(x : F32) (y : F32) (z : F32) (r : F32) (w : F32) (col : I32)] : Unit
+  (let [n 24]
+    (set-surface! col 15 0.0 0.0) (gi! (o-col) col)
+    (dotimes [k n]
+      (let [(a : F32) (* 0.2617994 (f32 k)) (b : F32) (+ a 0.2617994) (ca : F32) (cosf a) (sa : F32) (sinf a) (cb : F32) (cosf b) (sb : F32) (sinf b) (q : F32) (- r w)]
+        (draw-quad! (+ x (* r ca)) y (+ z (* r sa)) (+ x (* r cb)) y (+ z (* r sb)) (+ x (* q cb)) y (+ z (* q sb)) (+ x (* q ca)) y (+ z (* q sa)) 1.0 1.0)))))
+(defn strain-color [(s : I32)] : I32 (case s 1 (rgb 96 168 236) 2 (rgb 112 190 70) 3 (rgb 240 208 60) 4 (rgb 238 134 48) 5 (rgb 214 58 56) (rgb 134 146 112)))
+(defn seen? [(x : F32) (y : F32) (z : F32) (r : F32)] : Bool
+  (let [(dx : F32) (- x (gf (g-cam-x))) (dz : F32) (- z (gf (g-cam-z))) (f : F32) (+ (* dx (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (+ (* (- y (gf (g-cam-y))) (gf (g-cam-sp))) (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))) (s : F32) (fabs (+ (* dx (gf (g-cam-cy))) (* dz (gf (g-cam-sy)))))]
+    (and (> (+ f r) 0.0) (and (< (- f r) (gf (g-fog-far))) (< s (+ (* (fmax2 0.0 f) (/ 330.0 (gf (g-proj-scale)))) (* 2.0 r)))))))
+
+;; somebody on two legs. arms: 0 at his sides, 1 out in front (the dead), 2 one hand up with a gun, 3 overhead
+(defn man! [(skin : I32) (shirt : I32) (legs : I32) (step : F32) (move : F32) (arms : I32) (far : Bool)] : Unit
+  (let [(sw : F32) (* (fmin2 0.85 (* move 3.2)) (sinf (* step 1.5)))]
+    (if far (do (fb! 0.0 1.7 0.0 0.7 1.7 0.45 legs) (fb! 0.0 4.6 0.0 0.95 1.3 0.55 shirt) (fb! 0.0 6.0 0.0 0.5 0.5 0.5 skin))
+        (do
+          (fb! -0.48 1.45 sw 0.36 1.45 0.40 legs) (fb! 0.48 1.45 (- 0.0 sw) 0.36 1.45 0.40 legs)
+          (fb! 0.0 4.0 0.0 0.92 1.25 0.52 shirt)
+          (fb! 0.0 5.85 0.12 0.56 0.62 0.56 skin)
+          (case arms
+            1 (do (fb! -0.95 4.7 1.05 0.24 0.24 1.15 shirt) (fb! 0.95 4.5 1.05 0.24 0.24 1.15 shirt) (fb! -0.95 4.7 2.35 0.24 0.22 0.26 skin) (fb! 0.95 4.5 2.35 0.24 0.22 0.26 skin))
+            2 (do (fb! -1.1 3.9 0.0 0.24 1.05 0.26 shirt) (fb! 0.9 4.7 0.95 0.24 0.24 1.0 shirt) (fb! 0.9 4.85 2.2 0.14 0.24 0.55 (rgb 34 34 40)))
+            3 (do (fb! -0.95 6.5 0.2 0.24 1.2 0.24 shirt) (fb! 0.95 6.5 0.2 0.24 1.2 0.24 shirt))
+            (do (fb! -1.15 3.9 (* -0.6 sw) 0.24 1.05 0.26 shirt) (fb! 1.15 3.9 (* 0.6 sw) 0.24 1.05 0.26 shirt)))))))
+(defn cloth [(h : I32)] : I32 (case (mod (abs-i h) 9) 0 (rgb 92 104 134) 1 (rgb 156 84 72) 2 (rgb 118 126 90) 3 (rgb 178 160 126) 4 (rgb 88 80 96) 5 (rgb 70 120 124) 6 (rgb 196 176 80) 7 (rgb 150 100 130) (rgb 206 204 196)))
+(defn skins [(h : I32)] : I32 (case (mod (abs-i h) 4) 0 (rgb 232 190 156) 1 (rgb 196 146 108) 2 (rgb 140 96 70) (rgb 96 66 50)))
+(defn hit-tint [(i : I32) (c : I32)] : I32 (if (< (- (now) (be i (b-flash))) 90) (mix c (rgb 255 250 240) 170) (if (< (now) (be i (b-frozen))) (mix c (rgb 170 220 255) 190) (if (< (now) (be i (b-frost))) (mix c (rgb 130 190 250) 90) c))))
+
+(defn bug! [(i : I32) (in : I32)] : Unit
+  (let [c (hit-tint i (case in 1 (rgb 104 86 70) 2 (rgb 86 66 88) (rgb 116 46 50))) (s : F32) (* 0.5 (sinf (* 2.0 (bf i (b-step))))) (b : F32) (if (< (- (now) (be i (b-c))) 220) 0.7 0.0)]
+    (fb! 0.0 2.0 -1.6 1.5 1.1 1.7 c) (fb! 0.0 2.2 0.4 1.15 0.95 0.9 (shade c 228)) (fb! 0.0 1.9 (+ 1.9 b) 0.8 0.7 0.7 (shade c 200))
+    (fb! -0.35 2.2 (+ 2.55 b) 0.18 0.18 0.1 (rgb 250 90 60)) (fb! 0.35 2.2 (+ 2.55 b) 0.18 0.18 0.1 (rgb 250 90 60))
+    (dotimes [k 3] (let [(z : F32) (- 0.9 (* 1.1 (f32 k))) (o : F32) (if (= (bit-and k 1) 0) s (- 0.0 s))] (fb! -2.0 1.2 (+ z o) 0.9 0.16 0.16 (shade c 180)) (fb! 2.0 1.2 (- z o) 0.9 0.16 0.16 (shade c 180)) (fb! -2.8 0.6 (+ z o) 0.14 0.6 0.14 (shade c 160)) (fb! 2.8 0.6 (- z o) 0.14 0.6 0.14 (shade c 160))))))
+(defn hound! [(i : I32)] : Unit
+  (let [c (hit-tint i (rgb 58 62 74)) (s : F32) (* (fmin2 0.9 (* 2.0 (bf i (b-moved)))) (sinf (* 1.5 (bf i (b-step)))))]
+    (fb! 0.0 2.7 -0.1 0.62 0.55 1.7 c) (fb! 0.0 3.3 1.9 0.42 0.42 0.72 (shade c 280)) (fb! 0.0 3.4 2.66 0.36 0.1 0.06 (rgb 255 60 48)) (fb! 0.0 3.25 -0.4 0.3 0.14 0.7 (rgb 220 60 50))
+    (fb! -0.6 1.2 (+ 1.2 s) 0.17 1.2 0.2 (shade c 200)) (fb! 0.6 1.2 (- 1.2 s) 0.17 1.2 0.2 (shade c 200)) (fb! -0.6 1.2 (- -1.3 s) 0.17 1.2 0.2 (shade c 200)) (fb! 0.6 1.2 (+ -1.3 s) 0.17 1.2 0.2 (shade c 200))))
+(defn whelp! [(i : I32)] : Unit
+  (let [c (hit-tint i (rgb 60 58 74)) o (rgb 244 156 50) (w : F32) (* 0.5 (sinf (* 0.012 (f32 (bit-and (now) 1048575)))))]
+    (fb! 0.0 1.5 0.0 0.8 0.75 1.0 c) (fb! 0.0 2.9 0.7 0.5 0.75 0.5 c) (fb! 0.0 3.1 1.45 0.34 0.2 0.42 o) (fb! -1.3 (+ 2.0 w) -0.2 0.7 0.1 0.6 (rgb 180 60 60)) (fb! 1.3 (+ 2.0 w) -0.2 0.7 0.1 0.6 (rgb 180 60 60))
+    (fb! -0.35 0.4 0.0 0.14 0.4 0.3 o) (fb! 0.35 0.4 0.0 0.14 0.4 0.3 o) (fb! 0.0 1.4 -1.4 0.2 0.2 0.6 c)))
+;; THE DUCK, three times as tall as a man, dressed for it
+(defn duck! [(i : I32)] : Unit
+  (let [c (hit-tint i (rgb 34 34 42)) o (rgb 246 160 46) act (be i (b-act)) (s : F32) (* 0.9 (sinf (* 0.55 (bf i (b-step))))) (nod : F32) (case act 4 -1.6 2 0.8 1 -0.5 0.0) (open : F32) (if (or (= act 2) (= act 3)) 0.55 0.12)]
+    (fb! -1.5 1.4 s 0.35 1.4 0.35 o) (fb! 1.5 1.4 (- 0.0 s) 0.35 1.4 0.35 o) (fb! -1.5 0.2 (+ s 0.8) 1.0 0.2 1.3 o) (fb! 1.5 0.2 (- 0.8 s) 1.0 0.2 1.3 o)
+    (fb! 0.0 5.6 0.0 3.0 3.0 3.9 c) (fb! 0.0 6.4 -4.4 1.7 1.4 1.4 (shade c 300)) (fb! -3.2 5.8 -0.2 0.35 2.0 2.9 (shade c 320)) (fb! 3.2 5.8 -0.2 0.35 2.0 2.9 (shade c 320))
+    (fb! 0.0 10.8 2.6 1.2 2.6 1.2 c) (fb! 0.0 8.9 3.9 1.4 0.6 0.3 (rgb 214 44 52)) (fb! 0.0 8.9 4.1 0.4 0.4 0.3 (rgb 160 26 34))
+    (fb! 0.0 (+ 14.2 nod) 3.0 1.7 1.6 1.8 c) (fb! 0.0 (+ (+ 14.1 nod) open) 5.7 1.3 0.28 1.6 o) (fb! 0.0 (- (+ 13.6 nod) open) 5.5 1.2 0.26 1.4 (shade o 220))
+    (fb! -1.72 (+ 14.8 nod) 3.7 0.1 0.42 0.42 (rgb 250 250 240)) (fb! 1.72 (+ 14.8 nod) 3.7 0.1 0.42 0.42 (rgb 250 250 240)) (fb! -1.8 (+ 14.8 nod) 3.9 0.1 0.2 0.2 (rgb 200 30 40)) (fb! 1.8 (+ 14.8 nod) 3.9 0.1 0.2 0.2 (rgb 200 30 40))
+    (fb! 0.0 (+ 15.9 nod) 2.8 2.3 0.16 2.3 (rgb 20 20 26)) (fb! 0.0 (+ 17.4 nod) 2.8 1.5 1.5 1.5 (rgb 20 20 26)) (fb! 0.0 (+ 16.4 nod) 2.8 1.56 0.3 1.56 (rgb 214 44 52))))
+;; BIG RIG: a lorry that got up. Cab for a head, trailer for a back, one arm a gun
+(defn rig! [(i : I32)] : Unit
+  (let [act (be i (b-act)) mad (= (rig-mad (be i (b-hp)) (be i (b-most))) 1) c (hit-tint i (if mad (rgb 196 60 44) (rgb 62 104 168))) st (rgb 146 150 160) dk1 (rgb 48 50 58)
+        (up : F32) (if (= act 1) (clamp-f (- 1.0 (/ (f32 (- (be i (b-until)) (now))) (f32 (rig-rise-ms)))) 0.15 1.0) (if (= act 4) 0.72 1.0)) (ph : F32) (* 3.14159 (bf i (b-step))) (l : F32) (fmax2 0.0 (sinf ph)) (r : F32) (fmax2 0.0 (- 0.0 (sinf ph)))
+        (lift : F32) (if (= act 2) (* 14.0 (clamp-f (/ (f32 (- (now) (- (be i (b-until)) 1100))) 800.0) 0.0 1.0)) (* 5.0 r)) (h : F32) (* 24.0 up) (gun : F32) (if (= act 3) 1.0 0.0)]
+    (fb! -7.0 (+ 9.0 (* 4.0 l)) (* 2.0 (cosf ph)) 2.2 9.0 2.4 dk1) (fb! 7.0 (+ 9.0 (* 0.6 lift)) (* -2.0 (cosf ph)) 2.2 9.0 2.4 dk1)
+    (fb! -7.0 (+ 1.2 (* 4.0 l)) 1.5 3.6 1.2 5.0 st) (fb! 7.0 (+ 1.2 lift) 1.5 3.6 1.2 5.0 st)
+    (fb! 0.0 (+ h -4.0) 0.0 7.4 2.4 4.0 st) (fb! 0.0 (+ h 6.0) -1.0 8.6 8.0 5.4 c) (fb! 0.0 (+ h 6.0) -7.6 6.6 9.0 1.6 (rgb 226 224 216))
+    (fb! 0.0 (+ h 5.0) 4.6 6.4 4.4 0.6 dk1) (fb! 0.0 (+ h 17.0) 1.0 4.4 3.4 4.2 c) (fb! 0.0 (+ h 17.8) 5.3 3.8 1.5 0.2 (if mad (rgb 255 90 40) (rgb 255 236 160))) (fb! -5.2 (+ h 18.0) -1.0 0.5 5.4 0.5 st) (fb! 5.2 (+ h 18.0) -1.0 0.5 5.4 0.5 st)
+    (fb! -11.6 (+ h 4.0) (* -3.0 (sinf ph)) 2.4 7.4 2.6 c) (fb! -11.6 (- h 5.4) (* -3.0 (sinf ph)) 2.8 2.6 3.0 dk1)
+    (if (> gun 0.5) (do (fb! 11.8 (+ h 3.0) 5.0 2.2 2.2 8.0 dk1) (fb! 11.8 (+ h 3.0) 14.6 1.2 1.2 2.4 (rgb 255 190 90)))
+        (do (fb! 11.6 (+ h 4.0) (* 3.0 (sinf ph)) 2.4 7.4 2.6 c) (fb! 11.6 (- h 5.4) (* 3.0 (sinf ph)) 1.8 3.4 1.8 dk1)))))
+
+(defn rw-models [] : I32 197)
+(defn be-draw! [(i : I32) (alpha : F32)] : Unit
+  (let [(x : F32) (lerp (bf i (b-px)) (bf i (b-x)) alpha) (y : F32) (lerp (bf i (b-py)) (bf i (b-y)) alpha) (z : F32) (lerp (bf i (b-pz)) (bf i (b-z)) alpha) k (be i (b-kind)) (sz : F32) (bf i (b-size))
+        dead (!= (be i (b-dead)) 0) (gone : F32) (if dead (fmin2 1.0 (/ (f32 (- (now) (be i (b-dead)))) 420.0)) 0.0) (d : F32) (len3 (- x (gf (g-cam-x))) (- y (gf (g-cam-y))) (- z (gf (g-cam-z)))) far (> d 105.0)
+        (yaw : F32) (+ (bf i (b-pyaw)) (* alpha (arv-dyaw (bf i (b-pyaw)) (bf i (b-yaw)))))
+        (tip : F32) (if dead (* -1.45 gone) (if (be-flat? i) -1.45 0.0)) (move : F32) (bf i (b-moved)) h (* (+ i 1) 7919)
+        ;; what the dead leave goes into the ground at the end
+        (sink : F32) (if dead (* 0.004 (f32 (max-i 0 (- 500 (- (be i (b-until)) (now)))))) 0.0)]
+    (when (seen? x (+ y (* 0.5 (bf i (b-h)))) z (fmax2 4.0 (* 0.6 (bf i (b-h)))))
+      (when (and (not dead) (and (< d 90.0) (and (< y 30.0) (!= k 6)))) (ap-shadow! x y z))
+      (case k
+        1 (let [st (be i (b-strain)) mine (= (be i (b-side)) 1) body (hit-tint i (if (> st 0) (mix (cloth h) (strain-color st) 190) (cloth h))) skin (hit-tint i (if (> st 0) (mix (rgb 134 150 108) (strain-color st) 130) (case (be i (b-cls)) 3 (rgb 120 120 92) 4 (rgb 150 70 74) (rgb 134 150 108))))]
+            (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw (+ tip (if (and (= st 3) (= tip 0.0)) 0.28 0.10)) sz)
+            (man! skin body (hit-tint i (shade (cloth (+ h 3)) 180)) (bf i (b-step)) move (cond (= (be i (b-act)) 2) 3 (!= (be i (b-act)) 3) 1 :else 3) far)
+            (when (not far)
+              (when (= st 1) (fb! 0.0 5.4 -0.8 0.5 0.8 0.4 (rgb 200 236 255)) (fb! 0.5 4.4 -0.9 0.3 0.7 0.3 (rgb 180 226 255)))
+              (when (= st 2) (fb! 0.0 3.6 0.55 0.8 0.75 0.3 (rgb 130 210 80)))
+              (when (= st 5) (fb! -0.95 4.7 2.9 0.3 0.1 0.5 (rgb 250 230 220)) (fb! 0.95 4.5 2.9 0.3 0.1 0.5 (rgb 250 230 220))))
+            (when (and (not dead) (or mine (> (be i (b-side)) 1)))      ; whose it is, over its head
+              (let [(b : F32) (* 0.3 (sinf (* 0.005 (f32 (bit-and (now) 1048575)))))] (fr! x (+ y (+ (* 7.6 sz) b)) z (* 0.12 (f32 (bit-and (now) 1048575))) 0.0 1.0) (fb! 0.0 0.0 0.0 0.34 0.34 0.34 (if mine (rgb 90 240 190) (rgb 230 90 220))))))
+        2 (do (fr! x (- y sink) z yaw (* 2.1 tip) (bf i (b-size))) (bug! i (be i (b-cls))))
+        3 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 0.97) (man! (skins h) (cloth h) (cloth (+ h 5)) (bf i (b-step)) move (if (or (= (be i (b-act)) 1) (= (be i (b-ally)) 9)) 3 0) far)
+              (when (and (= (be i (b-ally)) 9) (not dead)) (ground-ring! x 0.12 z (cu (taxi-ring-cu)) 1.1 (tw-pm (taxi-tier-pm (ri (tx 2)) 0) (taxi-tier-pm (ri (tx 2)) 1) (taxi-tier-pm (ri (tx 2)) 2)))))
+        4 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 1.02)
+              (man! (rgb 226 196 172) (hit-tint i (rgb 26 26 32)) (rgb 22 22 28) (bf i (b-step)) move (if (= (be i (b-cls)) 1) 0 2) far)
+              (when (not far) (fb! 0.0 4.4 0.55 0.24 0.7 0.05 (rgb 240 240 236)) (fb! 0.0 6.0 0.62 0.5 0.14 0.08 (rgb 10 10 12))
+                (when (= (be i (b-cls)) 1) (let [(sw : F32) (if (< (- (now) (be i (b-c))) 260) 2.2 0.6)] (fb! 1.2 (+ 3.4 sw) 1.6 0.05 0.12 1.7 (rgb 220 230 240))))))
+        5 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 1.03) (man! (skins h) (hit-tint i (rgb 236 236 230)) (rgb 220 220 214) (bf i (b-step)) move 2 far)
+              (fb! 0.0 4.4 -0.95 0.75 1.1 0.42 (strain-color (be i (b-strain)))) (fb! 0.0 6.0 0.66 0.5 0.16 0.08 (strain-color (be i (b-strain))))
+              (when (not dead) (fr! x (+ y 8.6) z (* 0.1 (f32 (bit-and (now) 1048575))) 0.0 1.0) (fb! 0.0 0.0 0.0 0.5 0.5 0.5 (rgb 230 90 220))))
+        6 (do (fr! x (- y (* 20.0 (if dead (fmin2 1.0 (/ (f32 (- (now) (be i (b-dead)))) 2600.0)) 0.0))) z yaw (if dead (* 1.35 (fmin2 1.0 (/ (f32 (- (now) (be i (b-dead)))) 2600.0))) 0.0) 1.0) (rig! i))
+        7 (when (!= (be i (b-act)) 7) (fr! x (if (= (be i (b-act)) 6) (* 0.05 (f32 (max-i 0 (- (be i (b-until)) (now))))) y) z yaw (if dead (* 0.6 gone) 0.0) 1.0) (duck! i)
+            (when (= (be i (b-act)) 3) (gi! (g-pa) 90) (rod! x 8.0 z (+ x (* 90.0 (fwd-x (bf i (b-yaw))))) 1.0 (+ z (* 90.0 (fwd-z (bf i (b-yaw))))) 0.6 (rgb 255 90 110)) (gi! (g-pa) 255))
+            (when (= (be i (b-act)) 2) (ground-ring! x 0.2 z (f32 (duck-quack-m)) 1.0 (rgb 255 120 80))))
+        8 (do (fr! x (- y sink) z yaw (if dead (* 0.9 tip) (if (= (be i (b-act)) 1) -0.25 0.0)) 1.0) (hound! i))
+        9 (if (and (< d 120.0) (< (ri (rw-models)) 4))
+              (let [clip (cond dead (rc-death) (= (be i (b-act)) 3) (rc-attack2) (< (- (now) (be i (b-c))) 700) (rc-attack1) (> move 0.35) (rc-run) (> move 0.03) (rc-sneak1) :else (rc-idle-stand))
+                    (t : F32) (case clip 12 (fmin2 (- (f32 (rc-ms 12)) 20.0) (f32 (- (now) (be i (b-dead))))) 9 (fmin2 1100.0 (* 2.0 (f32 (- (now) (- (be i (b-until)) 480))))) 8 (f32 (- (now) (be i (b-c)))) 0 (f32 (bit-and (+ (now) (* i 311)) 4095)) (* (bf i (b-step)) (if (= clip (rc-run)) 34.0 110.0)))]
+                (ri+! (rw-models) 1)
+                (md-sample! 0 clip t) (md-kf! (md-slot 0) 1 (fmin2 0.60 (md-kf (md-slot 0) 1))) (md-build!) (md-place! x (- y sink) z yaw 5.6 0.0 0.0 0.45)
+                (gi! (g-md-tint) (hit-tint i (rgb 150 60 48))) (md-draw!) (gi! (g-md-tint) 0))
+              (do (fr! x (- y sink) z yaw tip 1.0) (fb! 0.0 3.0 0.0 0.8 0.9 2.0 (rgb 130 62 48)) (fb! 0.0 4.4 2.2 0.5 0.5 1.1 (rgb 130 62 48)) (fb! 0.0 3.2 -3.0 0.3 0.3 1.6 (rgb 130 62 48)) (fb! 0.0 1.1 0.0 0.5 1.1 0.5 (rgb 90 44 36))))
+        10 (do (fr! x (- y sink) z yaw tip 1.0) (whelp! i))
+        11 (when (not dead) (let [(sh : F32) (if (> (be i (b-act)) 0) (* 0.12 (sinf (* 0.06 (f32 (bit-and (now) 1048575))))) 0.0) c (hit-tint i (if (= (be i (b-a)) 0) (rgb 46 44 54) (rgb 240 234 216)))] (fr! x y z (* 40.0 (f32 i)) sh 1.0) (fb! 0.0 1.2 0.0 1.0 1.0 1.0 c) (fb! 0.0 2.4 0.0 0.66 0.5 0.66 c) (fb! 0.0 0.3 0.0 0.8 0.3 0.8 (shade c 220))))
+        unit))))
+
+(defn car-draw! [(c : I32) (alpha : F32)] : Unit
+  (let [(x : F32) (lerp (cf c (c-px)) (cf c (c-x)) alpha) (y : F32) (lerp (cf c (c-py)) (cf c (c-y)) alpha) (z : F32) (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (yaw : F32) (+ (cf c (c-pyaw)) (* alpha (arv-dyaw (cf c (c-pyaw)) (cf c (c-yaw))))) wreck (= (ci c (c-on)) 2)
+        col (if wreck (rgb 44 40 40) (ci c (c-col))) glass (if wreck (rgb 24 22 24) (rgb 60 84 104)) tyre (rgb 30 30 34)]
+    (when (seen? x y z 7.0)
+      (fr! x y z yaw 0.0 1.0)
+      (fb! 0.0 1.55 0.0 2.1 0.75 4.5 col) (fb! 0.0 1.0 0.0 2.0 0.3 4.6 (shade col 170))
+      (when (not (= (ri (rw-car)) c)) (fb! 0.0 2.85 -0.4 1.75 0.62 2.2 glass) (fb! 0.0 3.55 -0.4 1.7 0.1 2.0 col))
+      (when (= (ri (rw-car)) c) (fb! 0.0 2.6 1.9 1.7 0.42 0.1 glass) (fb! 0.0 2.4 -2.7 1.7 0.2 0.3 (shade col 220)))
+      (fb! -1.95 0.75 2.8 0.3 0.75 0.75 tyre) (fb! 1.95 0.75 2.8 0.3 0.75 0.75 tyre) (fb! -1.95 0.75 -2.8 0.3 0.75 0.75 tyre) (fb! 1.95 0.75 -2.8 0.3 0.75 0.75 tyre)
+      (when (not wreck) (fb! -1.4 1.7 4.52 0.4 0.22 0.06 (rgb 255 244 200)) (fb! 1.4 1.7 4.52 0.4 0.22 0.06 (rgb 255 244 200)) (fb! -1.5 1.7 -4.52 0.35 0.2 0.06 (rgb 220 40 36)) (fb! 1.5 1.7 -4.52 0.35 0.2 0.06 (rgb 220 40 36)))
+      (when (= (ci c (c-kind)) 2) (fb! 0.0 3.85 -0.4 0.8 0.22 0.4 (rgb 255 240 190)))
+      ;; smoke, then fire
+      (when (or wreck (< (ci c (c-hp)) 150))
+        (dotimes [k 3]
+          (let [(t : F32) (fract (+ (* 0.0011 (f32 (bit-and (now) 1048575))) (* 0.33 (f32 k)))) fire (and (!= (ci c (c-burn)) 0) (= k 0))]
+            (gi! (g-pa) (i32 (* 170.0 (- 1.0 t)))) (fr! x (+ y (+ 3.0 (* 7.0 t))) z (* 90.0 t) 0.0 (+ 0.6 (* 1.6 t))) (fb! 0.0 0.0 1.4 0.8 0.8 0.8 (if (or fire (and wreck (< t 0.3))) (rgb 255 150 50) (rgb 70 68 72)))))
+        (gi! (g-pa) 255)))))
+
+;; a ball of light at (x, y, z), unless a house is in front of it
+(defn glow! [(x : F32) (y : F32) (z : F32) (r : F32) (col : I32) (a : I32)] : Unit
+  (let [(d : F32) (project-point x y z)]
+    (when (> d 0.5)
+      (let [sx (i32 (gf (g-sx))) sy (i32 (gf (g-sy))) (iz : F32) (/ 1.0 (fmax2 0.5 (- d r))) pr (min-i 150 (i32 (/ (* r (gf (g-proj-scale))) d)))]
+        (when (and (inside? sx sy) (> iz (loadf32 (+ (zb-base) (shl (+ (* sy 640) sx) 2))))) (fill-circle-a sx sy (max-i 1 pr) col a))))))
+(defn flashes! [] : Unit
+  (dotimes [i (fx-n)]
+    (when (and (!= (load32 (fxa i 0)) 0) (< (now) (load32 (fxa i 9))))
+      (let [t0 (load32 (fxa i 8)) (t : F32) (clamp-f (/ (f32 (- (now) t0)) (f32 (max-i 1 (- (load32 (fxa i 9)) t0)))) 0.0 1.0) (x : F32) (loadf32 (fxa i 1)) (y : F32) (loadf32 (fxa i 2)) (z : F32) (loadf32 (fxa i 3)) (x1 : F32) (loadf32 (fxa i 4)) (y1 : F32) (loadf32 (fxa i 5)) (z1 : F32) (loadf32 (fxa i 6)) (r : F32) (loadf32 (fxa i 7)) a (i32 (* 230.0 (- 1.0 t)))]
+        (gi! (g-pa) (max-i 20 a))
+        (case (load32 (fxa i 0))
+          1 (do (rod! x y z x1 y1 z1 0.10 (rgb 255 90 90)) (gi! (g-pa) 80) (rod! x y z x1 y1 z1 0.28 (rgb 255 130 110)))
+          2 (do (rod! x y z x1 y1 z1 0.24 (rgb 170 230 255)) (gi! (g-pa) 70) (rod! x y z x1 y1 z1 0.7 (rgb 110 180 255)))
+          3 (do (glow! x y z (* r (+ 0.35 (* 0.5 t))) (rgb 255 150 60) (/ a 2)) (glow! x y z (* r (+ 0.2 (* 0.25 t))) (rgb 255 236 170) a) (when (> r 7.0) (ground-ring! x 0.25 z (* r (+ 0.3 (* 0.7 t))) 0.8 (rgb 255 190 110))))
+          4 (do (rod! x y z x1 y1 z1 (* 0.45 r) (rgb 255 246 214)) (gi! (g-pa) (/ a 3)) (rod! x y z x1 y1 z1 r (rgb 255 214 120)))
+          5 (ground-ring! x y z (* r (+ 0.15 (* 0.85 t))) 1.6 (rgb 255 232 170))
+          6 (do (gi! (g-pa) 120) (ground-ring! x (+ y 0.3) z r 2.0 (rgb 170 224 255)))
+          7 (do (gi! (g-pa) a) (rod! x y z x (+ y (+ 4.0 (* 16.0 t))) z 0.5 (rgb 255 226 120)))
+          8 (do (ground-ring! x (+ y 0.2) z (+ 1.0 (* r t)) 0.7 (rgb 110 240 180)) (rod! x y z x (+ y (* 9.0 (- 1.0 t))) z 0.4 (rgb 110 240 180)))
+          9 (rod! x y z x1 y1 z1 (fmax2 0.06 (* 0.3 r)) (rgb 255 230 150))
+          10 (rod! x y z x1 y1 z1 0.2 (strain-color (i32 r)))
+          11 (dotimes [k 5] (let [(q : F32) (* 0.2 (+ (f32 k) (* 0.9 t)))] (glow! (lerp x x1 q) (lerp y y1 q) (lerp z z1 q) (+ 0.5 (* 2.4 q)) (if (= (bit-and k 1) 0) (rgb 255 170 60) (rgb 255 110 40)) 150)))
+          12 (do (gi! (g-pa) 150) (ground-ring! x 0.2 z r 0.9 (rgb 255 90 60)) (ground-ring! x 0.2 z (* r t) 0.6 (rgb 255 170 90)))
+          13 (rod! (lerp x x1 (* 0.8 t)) (lerp y y1 (* 0.8 t)) (lerp z z1 (* 0.8 t)) (lerp x x1 (fmin2 1.0 (+ 0.2 t))) (lerp y y1 (fmin2 1.0 (+ 0.2 t))) (lerp z z1 (fmin2 1.0 (+ 0.2 t))) 0.4 (rgb 255 210 120))
+          unit)))
+    (gi! (g-pa) 255)))
+(defn things! [] : Unit
+  (let [(spin : F32) (* 0.08 (f32 (bit-and (now) 1048575))) (bob : F32) (* 0.35 (sinf (* 0.004 (f32 (bit-and (now) 1048575)))))]
+    (dotimes [i (lp-n)]
+      (when (!= (lpi i 0) 0)
+        (let [(x : F32) (lpf i 2) (y : F32) (lpf i 3) (z : F32) (lpf i 4)]
+          (when (and (seen? x y z 2.0) (< (len2 (- x (p-x 0)) (- z (p-z 0))) 150.0))
+            (case (lpi i 0)
+              1 (let [(s : F32) (fmin2 1.5 (+ 0.5 (* 0.06 (f32 (lpi i 1)))))] (fr! x y z spin 0.0 s) (fb! 0.0 0.4 0.0 0.9 0.4 0.9 (rgb 160 44 60)) (fb! 0.3 0.9 0.2 0.4 0.3 0.4 (rgb 214 80 90)))
+              2 (do (fr! x (+ (+ y 2.4) bob) z (* 2.0 spin) 0.0 1.0) (let [c (strain-color (lpi i 1))] (dotimes [k 4] (let [(o : F32) (- (* 0.7 (f32 k)) 1.0) (w : F32) (* 0.6 (cosf (* 1.4 (f32 k))))] (fb! w o 0.0 0.2 0.2 0.2 c) (fb! (- 0.0 w) o 0.0 0.2 0.2 0.2 (shade c 330))))))
+              3 (do (fr! x (+ (+ y 1.8) bob) z spin 0.0 1.0) (fb! 0.0 0.0 0.0 0.9 1.1 0.3 (rgb 70 170 255)) (fb! 0.0 0.0 0.0 0.4 0.6 0.36 (rgb 220 244 255)))
+              (do (fr! x (+ (+ y 2.0) bob) z spin 0.0 1.0) (fb! 0.0 0.0 0.0 0.4 0.4 2.0 (rgb 96 120 70)) (fb! 0.0 0.0 1.6 0.6 0.6 0.4 (rgb 250 190 60))))))))
+    (dotimes [i (ri (tw-tk-n))]
+      (let [(x : F32) (tkf i 1) (y : F32) (tkf i 2) (z : F32) (tkf i 3)]
+        (when (and (>= (tki i 4) 0) (and (seen? x y z 3.0) (< (len2 (- x (p-x 0)) (- z (p-z 0))) 260.0)))
+          (case (tki i 4)
+            0 (do (fr! x (- y 1.0) z 24.0 0.0 1.0) (fb! 0.0 1.1 0.0 1.2 1.1 1.2 (rgb 178 150 90)) (fb! 0.0 1.1 0.0 1.26 0.2 1.26 (rgb 246 196 58)))
+            1 (do (fr! x y z spin 0.0 1.0) (fb! 0.0 (+ 3.6 bob) 0.0 1.0 1.0 1.0 (rgb 255 226 110)) (gi! (g-pa) 70) (rod! x y z x (+ y 60.0) z 0.9 (rgb 255 226 130)) (gi! (g-pa) 255))
+            2 (do (fr! x (+ y (+ 1.0 bob)) z spin 0.0 1.0) (fb! 0.0 0.0 0.0 0.9 1.1 0.3 (rgb 70 170 255)))
+            (do (fr! x (+ y (+ 1.4 bob)) z spin 0.0 1.0) (fb! 0.0 0.0 0.0 0.4 0.4 2.0 (rgb 96 120 70)) (fb! 0.0 0.0 1.6 0.6 0.6 0.4 (rgb 250 190 60)))))))
+    ;; where your fare is going, and where BIG RIG lives
+    (when (= (ri (tx 0)) 2) (ground-ring! (rf (tx 3)) 0.15 (rf (tx 4)) (cu (taxi-drop-cu)) 1.6 (rgb 90 230 140)) (gi! (g-pa) 70) (rod! (rf (tx 3)) 0.0 (rf (tx 4)) (rf (tx 3)) 90.0 (rf (tx 4)) 1.4 (rgb 90 230 140)) (gi! (g-pa) 255))
+    (when (!= (ri 216) 0) (ground-ring! (rf 212) 0.4 (rf 213) (rf 214) 2.4 (rgb 255 150 70)))))
+;; lamps and trees along the kerbs near you: to look at
+(defn kerbs! [] : Unit
+  (let [px1 (ffloor-i (/ (gf (g-cam-x)) 34.0)) pz1 (ffloor-i (/ (gf (g-cam-z)) 34.0)) kind (ri (tw-kind))]
+    (dotimes [a 2]
+      (dotimes [ln 3]
+        (let [l0 (+ (ffloor-i (+ (/ (if (= a 1) (gf (g-cam-x)) (gf (g-cam-z))) (tw-pitch)) 0.5)) (- ln 1)) t (town-tier a l0) (at : F32) (* (tw-pitch) (f32 l0)) (o : F32) (+ (town-half a l0) 2.6)]
+          (when (> t 0)
+            (dotimes [q 14]
+              (let [n (+ (if (= a 1) pz1 px1) (- q 6)) (along : F32) (+ 17.0 (* 34.0 (f32 n))) (m : F32) (fabs (- along (* (tw-pitch) (floor (+ (/ along (tw-pitch)) 0.5))))) h (hash4 (ri (tw-seed)) (+ (* l0 2) a) n 6151)]
+                (when (> m 26.0)
+                  (dotimes [side 2]
+                    (let [(p : F32) (+ at (if (= side 0) o (- 0.0 o))) (x : F32) (if (= a 1) p along) (z : F32) (if (= a 1) along p)]
+                      (when (and (seen? x 6.0 z 7.0) (not (town-wet? x)))
+                        (if (= (mod (+ n (* side 1)) 2) 0)
+                            (do (fr! x 0.0 z 0.0 0.0 1.0) (fb! 0.0 7.0 0.0 0.16 7.0 0.16 (rgb 84 88 96))
+                                (let [(q1 : F32) (if (= side 0) -1.6 1.6)] (if (= a 1) (fb! q1 14.0 0.0 1.7 0.12 0.2 (rgb 84 88 96)) (fb! 0.0 14.0 (- 0.0 q1) 0.2 0.12 1.7 (rgb 84 88 96)))))
+                            (when (< (umod (ushr h (* side 9)) 100) (max-i 14 (bigo-kind-street-trees kind t)))
+                              (tree! x z (bigo-kind-tree kind (umod (ushr h (+ 3 side)) 100)) (+ 0.85 (* 0.004 (f32 (umod (ushr h 12) 90)))))))))))))))))))
+(defn tree! [(x : F32) (z : F32) (kind : I32) (s : F32)] : Unit
+  (do (fr! x 0.0 z (* 37.0 x) 0.0 s)
+      (let [leaf (case kind 0 (rgb 92 142 70) 1 (rgb 208 128 54) 2 (rgb 60 106 74) 4 (rgb 86 130 66) (rgb 120 158 78)) bark (rgb 112 86 66)]
+        (case kind
+          2 (do (fb! 0.0 1.5 0.0 0.3 1.5 0.3 bark) (fb! 0.0 5.0 0.0 2.3 1.6 2.3 leaf) (fb! 0.0 8.0 0.0 1.5 1.6 1.5 (shade leaf 280)) (fb! 0.0 10.6 0.0 0.7 1.3 0.7 leaf))
+          3 (do (fb! 0.0 6.5 0.0 0.32 6.5 0.32 (rgb 150 124 96)) (fb! 0.0 13.2 0.0 3.6 0.2 0.6 leaf) (fb! 0.0 13.2 0.0 0.6 0.2 3.6 leaf) (fb! 0.0 13.5 0.0 1.4 0.3 1.4 (shade leaf 280)))
+          4 (do (fb! 0.0 1.2 0.0 0.3 1.2 0.3 bark) (fb! 0.0 8.0 0.0 1.4 6.0 1.4 leaf))
+          5 (do (fb! 0.0 4.0 0.0 0.26 4.0 0.26 bark) (fb! 0.0 7.0 0.0 1.8 0.16 0.16 bark) (fb! 0.0 6.0 0.0 0.16 0.16 1.6 bark))
+          (do (fb! 0.0 2.0 0.0 0.34 2.0 0.34 bark) (fb! 0.0 6.0 0.0 2.6 2.1 2.6 leaf) (fb! 0.3 8.8 -0.2 1.7 1.3 1.7 (shade leaf 284)))))))
+
+(defn run-draw! [(alpha : F32)] : Unit
+  (do
+    (ri! (rw-models) 0)
+    (town-draw!)
+    (kerbs!)
+    (draw-floor! (gf (g-cam-x)) (gf (g-cam-z)) (mod-floor-reach))
+    (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (car-draw! c alpha)))
+    (dotimes [i (be-n)] (when (!= (be i (b-kind)) 0) (be-draw! i alpha)))
+    (things!)
+    (flashes!)))
+
+;; ---- over the picture: the sight, the ones you cannot see ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn sight! [] : Unit
+  (when (and (hero-up?) (and (not (driving?)) (= (ri (rw-phase)) 1)))
+    (let [i (ri (rw-aim)) hit (gi (g-hitmark)) c (if (> hit 0) (rgb 255 90 70) (rgb 250 250 246))]
+      (when (not (arv-top?))
+        (fill-rect-a 314 179 5 2 c 200) (fill-rect-a 322 179 5 2 c 200) (fill-rect-a 319 174 2 5 c 200) (fill-rect-a 319 182 2 5 c 200))
+      (when (and (>= i 0) (live? i))
+        (let [(d : F32) (project-point (bf i (b-x)) (be-chest i) (bf i (b-z)))]
+          (when (> d 1.0)
+            (let [x (i32 (gf (g-sx))) y (i32 (gf (g-sy))) r (clamp-i (i32 (/ (* (* 0.6 (bf i (b-h))) (gf (g-proj-scale))) d)) 7 60) q (/ r 2) hp (/ (* (* 2 r) (be i (b-hp))) (max-i 1 (be i (b-most))))]
+              (line-a (- x r) (- y r) (- x q) (- y r) c 210) (line-a (- x r) (- y r) (- x r) (- y q) c 210) (line-a (+ x r) (- y r) (+ x q) (- y r) c 210) (line-a (+ x r) (- y r) (+ x r) (- y q) c 210)
+              (line-a (- x r) (+ y r) (- x q) (+ y r) c 210) (line-a (- x r) (+ y r) (- x r) (+ y q) c 210) (line-a (+ x r) (+ y r) (+ x q) (+ y r) c 210) (line-a (+ x r) (+ y r) (+ x r) (+ y q) c 210)
+              (when (> (be i (b-most)) 120) (fill-rect-a (- x r) (+ y (+ r 3)) (* 2 r) 2 (rgb 20 20 26) 160) (fill-rect-a (- x r) (+ y (+ r 3)) (max-i 1 hp) 2 (rgb 255 90 70) 230)))))))))
+(defn run-over! [] : Unit
+  (do
+    (when (and (> (gi (g-dmg-flash)) 0) (hero-up?)) (vignette! (rgb 190 24 20) (* 9 (gi (g-dmg-flash)))))
+    (when (< (now) (ri (rw-frost-until))) (vignette! (rgb 120 190 255) 70))
+    (when (< (now) (ri (rw-rot-until))) (vignette! (rgb 110 200 60) 60))
+    (when (< (now) (ri (rw-fear-until))) (vignette! (rgb 60 20 80) 130))
+    (when (< (now) (ri (rw-will-until))) (vignette! (rgb 255 220 120) 70))
+    (when (!= (ri (rw-borrow-until)) 0) (vignette! (rgb 200 0 30) 120))
+    (when (= (ri (rw-phase)) 3) (fill-rect-a 0 0 640 360 (rgb 40 8 12) 90))
+    (sight!)))
+;; the edges of the picture, coloured
+(defn vignette! [(c : I32) (a : I32)] : Unit
+  (dotimes [k 8] (let [q (/ (* (clamp-i a 0 200) (- 8 k)) 20) o (* k 7)] (fill-rect-a o o (- 640 (* 2 o)) 7 c q) (fill-rect-a o (- 353 o) (- 640 (* 2 o)) 7 c q) (fill-rect-a o (+ o 7) 7 (- 346 (* 2 o)) c q) (fill-rect-a (- 633 o) (+ o 7) 7 (- 346 (* 2 o)) c q))))

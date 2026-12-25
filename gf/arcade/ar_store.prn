@@ -1,0 +1,80 @@
+;; gf/arcade/ar_store.prn -- where a run keeps its things: 0x310000..0x33FFFF, in ARCADE's build only (docs/GF_REWRITE_PLAN.md §9).
+;;
+;;   0x310000  the city around you, 1200 boxes of 40 bytes         0x31C000  its streets and blocks, near you
+;;   0x31E000  what lies about to be picked up, 128 x 32           0x31F000  what has been taken, 1024 ids
+;;   0x320000  everybody but you: 96 bodies of 256 bytes           0x327000  what flashes and burns: 96 x 48
+;;   0x329000  the run: 1024 words                                 0x32A000  cars: 16 x 128
+;;   0x32B000  what the dead leave: 96 x 32                        0x32C000  words for the page to read
+
+;; ---- the run's words: ri, rf; the ones with names are in the file that owns them -----------------------------------------------------------
+(defn rw-base [] : I32 3313664)
+(defn ri [(k : I32)] : I32 (load32 (+ (rw-base) (shl k 2))))
+(defn ri! [(k : I32) (v : I32)] : Unit (store32! (+ (rw-base) (shl k 2)) v))
+(defn rf [(k : I32)] : F32 (loadf32 (+ (rw-base) (shl k 2))))
+(defn rf! [(k : I32) (v : F32)] : Unit (storef32! (+ (rw-base) (shl k 2)) v))
+(defn ri+! [(k : I32) (d : I32)] : Unit (ri! k (+ (ri k) d)))
+
+;; ---- hashing: SHANKPIT's packages/world/bigo_city.c, bit for bit, so a seed is the same city in both games ---------------------------------------
+(defn h32 [(x0 : I32)] : I32
+  (let [a (* (bit-xor x0 (ushr x0 16)) 2146120237)
+        b (* (bit-xor a (ushr a 15)) -2073254261)]
+    (bit-xor b (ushr b 16))))
+(defn hash4 [(seed : I32) (a : I32) (b : I32) (salt : I32)] : I32
+  (h32 (bit-xor seed (h32 (bit-xor (* a -1640531535) (h32 (bit-xor (* b -2048144777) (* salt -1028477379))))))))
+;; h % n with h read as unsigned
+(defn umod [(h : I32) (n : I32)] : I32
+  (let [q (* (/ (ushr h 1) n) 2)
+        r (- h (* q n))]
+    (loop [v r] (if (or (< v 0) (>= v n)) (recur (- v n)) v))))
+(defn roll100 [(seed : I32) (a : I32) (b : I32) (salt : I32)] : I32 (umod (hash4 seed a b salt) 100))
+(defn floordiv [(a : I32) (b : I32)] : I32 (if (>= a 0) (/ a b) (- 0 (/ (- (+ (- 0 a) b) 1) b))))
+(defn ffloor-i [(x : F32)] : I32 (i32 (floor x)))
+;; the run's own dice, apart from the engine's: nothing the picture does can change them
+(defn rw-rng [] : I32 0)
+(defn rr [(n : I32)] : I32
+  (do (ri! (rw-rng) (+ (* (ri (rw-rng)) 1103515245) 12345))
+      (umod (ushr (ri (rw-rng)) 8) (max-i n 1))))
+(defn rrf [] : F32 (/ (f32 (rr 10000)) 10000.0))
+(defn mu->ms [(ticks : I32)] : I32 (* ticks 16))
+(defn rw-on [] : I32 20)
+(defn rw-on? [] : Bool (!= (ri (rw-on)) 0))
+(defn rw-ms [] : I32 21)          ; the run's clock, ms: it stands still while you choose
+(defn rw-phase [] : I32 22)       ; 0 choosing an ultimate, 1 playing, 2 choosing a part or a power, 3 dead
+(defn rw-ult [] : I32 23)
+(defn rw-choice [] : I32 24)      ; 24..26: 0..12 a power, 13..25 a part, 100..105 an ultimate, -1 nothing
+(defn rw-choice-n [] : I32 27)
+(defn rw-from [] : I32 28)        ; an offer from: 0 a level, 1 a shrine, 2 a scientist's notes, 3 what was left of BIG RIG
+(defn rw-pend-level [] : I32 29) (defn rw-pend-notes [] : I32 30) (defn rw-pend-scrap [] : I32 31)
+(defn rw-xp [] : I32 32) (defn rw-level [] : I32 33) (defn rw-flow [] : I32 34) (defn rw-kills [] : I32 35) (defn rw-score [] : I32 36) (defn rw-best [] : I32 37)
+(defn rw-max-hp [] : I32 38) (defn rw-xp-c [] : I32 39) (defn rw-flow-c [] : I32 40)
+(defn rw-toast [] : I32 43) (defn rw-toast-until [] : I32 44) (defn rw-toast-n [] : I32 45) (defn rw-toast-k [] : I32 49)
+(defn rw-beat [] : I32 46) (defn rw-still [] : I32 47) (defn rw-was-shot [] : I32 48) (defn rw-last-ammo [] : I32 50)
+(defn rw-held [] : I32 51) (defn rw-ambush [] : I32 52) (defn rw-borrow-until [] : I32 53) (defn rw-borrow-from [] : I32 54) (defn rw-blood-ms [] : I32 55)
+(defn rw-breaker-kills [] : I32 56) (defn rw-shield-was [] : I32 57) (defn rw-grave [] : I32 58) (defn rw-bleed [] : I32 59) (defn rw-air [] : I32 60) (defn rw-peak [] : I32 61)
+(defn rw-will-until [] : I32 62) (defn rw-will-tier [] : I32 63) (defn rw-freeze-until [] : I32 64) (defn rw-shatter [] : I32 65)
+(defn rw-frost-until [] : I32 66) (defn rw-rot-until [] : I32 67) (defn rw-rot-ms [] : I32 68) (defn rw-next-public [] : I32 69)
+(defn rw-next-fire [] : I32 70)   ; 70..72
+(defn rw-bio [] : I32 73) (defn rw-bio-plus [] : I32 74) (defn rw-bio-ms [] : I32 75) (defn rw-raised [] : I32 76) (defn rw-vat [] : I32 77)
+(defn rw-launcher [] : I32 78) (defn rw-jet [] : I32 79)
+(defn rw-part [] : I32 80)        ; 80..92
+(defn rw-card [] : I32 95)        ; 95..107
+(defn rw-dna [] : I32 110) (defn rw-splice [] : I32 116) (defn rw-harvest [] : I32 122)
+(defn rw-men-level [] : I32 130) (defn rw-men-due [] : I32 131) (defn rw-men-squads [] : I32 132) (defn rw-men-next [] : I32 133) (defn rw-men-on [] : I32 134)
+(defn rw-z-next [] : I32 140) (defn rw-bug-next [] : I32 141) (defn rw-cit-next [] : I32 142) (defn rw-rival-next [] : I32 145)
+(defn rw-hound-next [] : I32 150) (defn rw-raptor-next [] : I32 151) (defn rw-raptor-n [] : I32 152) (defn rw-men-kills [] : I32 153) (defn rw-duck-down [] : I32 154)
+(defn rw-hit-by [] : I32 155) (defn rw-end-ms [] : I32 156) (defn rw-aim [] : I32 157) (defn rw-hurt-ms [] : I32 158) (defn rw-hurt-yaw [] : I32 159)
+(defn rw-touch [] : I32 160) (defn rw-rocket-ms [] : I32 161) (defn rw-climbed [] : I32 162) (defn rw-assist [] : I32 163) (defn rw-want-pause [] : I32 164)
+(defn rw-crates [] : I32 165) (defn rw-shrines [] : I32 166) (defn rw-bosses [] : I32 167) (defn rw-legend [] : I32 168) (defn rw-grip-until [] : I32 169) (defn rw-grip-pct [] : I32 170)
+(defn rw-fear-until [] : I32 171) (defn rw-strikes [] : I32 172) (defn rw-chain [] : I32 173) (defn rw-chain-ms [] : I32 174)
+(defn rw-car [] : I32 175)        ; the car you are in, -1 none
+(defn rw-god [] : I32 176)        ; tests: nothing hurts you
+(defn rw-calm [] : I32 177)       ; tests: nobody comes by themselves
+(defn rw-fire [] : I32 178)       ; the page's button is down
+(defn now [] : I32 (ri (rw-ms)))
+(defn secs [] : I32 (/ (now) 1000))
+(defn part [(p : I32)] : I32 (ri (+ (rw-part) p)))
+(defn has? [(c : I32)] : Bool (!= (ri (+ (rw-card) c)) 0))
+(defn spliced [(s : I32)] : I32 (ri (+ (rw-splice) s)))
+(defn pct [(v : I32) (p : I32)] : I32 (/ (+ (* v p) 50) 100))
+(defn toast! [(id : I32) (n : I32)] : Unit (do (ri! (rw-toast) id) (ri! (rw-toast-n) n) (ri! (rw-toast-until) (+ (now) 2600)) (ri+! (rw-toast-k) 1)))
+(defn driving? [] : Bool (>= (ri (rw-car)) 0))

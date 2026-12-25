@@ -1,0 +1,551 @@
+;; COPIED by gf/tools/rules_sync.py from PARENA 681d77732a65 stdlib/shankpit/bigo_city_rules.prn -- do not edit. sha256 9f7cd3d056f6bbc9
+;; stdlib/shankpit/bigo_city_rules.prn -- BIG_O's procedural city: the numbers and choices behind every block.
+;;
+;; Founder 2026-12-21: "it needs to be all procedurally generated via seed maybe you can take the city that i as a
+;; human built and take some of the soul into your fractal algos ... we make the city like a biome that we are
+;; basically trapped in it can repeat forever in all directions like ikea but a city ... there needs to be like some
+;; terrainification like in megabonk they trace a route and then have the terrain go up or down so there is some
+;; verticality ... but they can always reach the top of the level still because of the way the routes are planned
+;; ... if there are issues like the streets being way too wide ... its not a matter of rebuilding the whole city its
+;; tweaking the algo".
+;;
+;; So the city is a function, not a file: (seed, block x, block z) -> that block. The host
+;; (packages/world/bigo_city.c) owns the geometry -- hashing, noise, box emission, the route guarantee -- and asks these
+;; rules everything that decides how the city looks and plays. Tuning the city (narrower streets, taller towers, more
+;; parks) is an edit here and `make regen-bigo-city`, never a rebuild of the city.
+;;
+;; Units are engine units: a player is 6.47 tall and jumps about 9.
+;;
+;; THE ROUTE GUARANTEE (host side, named here because these numbers feed it): two crossings that are neighbours never differ by more
+;; than bigo-hill-step, the street between them rolls from one to the other with no step in it, and whatever is built stands on ground
+;; levelled for it that runs out into the street's. So every place outdoors is walkable from every other, and every landmark tower has
+;; a switchback of ramps to its roof. (Until 2026-12-24 the city stood on five terraces, 14 apart.)
+;;
+;; Districts: 0 DOWNTOWN (towers), 1 LOFTS (the founder's loft buildings), 2 MARKET (shops, awnings, a plaza),
+;; 3 CIVIC (the founder's municipal buildings), 4 PARK (grass, trees), 5 INDUSTRIAL (warehouses, containers),
+;; 6 SUBURBS (houses with yards).
+(module shankpit/bigo-city-rules)
+(export bigo-city-block bigo-city-street bigo-city-sidewalk bigo-city-alley bigo-city-terrace
+        bigo-hill-base bigo-hill-rough bigo-hill-period bigo-hill-step bigo-hill-keep-pm bigo-hill-bulge bigo-street-bend bigo-highway-period bigo-highway-at bigo-highway-exit bigo-highway-deep bigo-shelter-pct bigo-dumpster-pct bigo-pad-margin bigo-plinth
+        bigo-city-radius bigo-city-refresh-m bigo-city-slack-m
+        bigo-city-open-m bigo-city-keep-m bigo-city-core-size bigo-city-facade-size bigo-city-min-angle
+        bigo-city-district-period bigo-city-lots bigo-city-height bigo-city-landmark
+        bigo-city-crates bigo-city-roof-shield-pct bigo-city-roof-launcher-pct bigo-city-prefab-scale-permille
+        bigo-low-most bigo-low-kind bigo-low-run bigo-low-in-cu bigo-low-clear-cu bigo-low-corner-cu bigo-low-leave-cu
+        bigo-prop-lamp-gap bigo-prop-poles bigo-prop-poles-street bigo-prop-wires bigo-prop-hydrant-pct bigo-prop-bin-pct
+        bigo-haze-far bigo-haze-pm bigo-haze-warm-pm bigo-night-pm
+        bigo-zone-period bigo-city-zoned bigo-block-plan bigo-houses-row bigo-house-storeys bigo-house-open-pct bigo-house-garage-pct
+        bigo-rows-units bigo-row-storeys bigo-row-wall-pm bigo-row-brick-pct bigo-tower-style bigo-tower-pm bigo-roof-tank-pct
+        bigo-house-siding-pm bigo-house-roof-pm bigo-lot-car-pct bigo-lot-car-max bigo-lot-car-kind bigo-shop-loot-pct bigo-yard-tree-pct
+        bigo-pump-blast-u bigo-pump-damage bigo-pump-chain-u bigo-pump-fuse-ms bigo-pump-ram-kmh
+        bigo-kinds bigo-kind-pick bigo-kind-tier bigo-tier-half bigo-tier-walk bigo-kind-hill-pm bigo-kind-keep-pm bigo-kind-step bigo-kind-thick bigo-kind-zoned
+        bigo-kind-start bigo-kind-highway-pct bigo-kind-bend-pm bigo-kind-plan bigo-kind-house bigo-kind-siding bigo-kind-roof bigo-kind-tree bigo-kind-street-trees bigo-prop-tree-gap bigo-kind-lawn bigo-kind-tint-pm bigo-kind-hour
+        bigo-office-story bigo-office-storeys bigo-office-names bigo-office-name bigo-office-need-u bigo-pane-tint
+        bigo-shops bigo-shop-name bigo-shop-style bigo-shop-pick bigo-shop-loot bigo-plaza-open bigo-plaza-diner-pct bigo-shop-wall-pm
+        bigo-kind-icon bigo-kind-label bigo-name-first bigo-name-last bigo-name-firsts bigo-name-lasts)
+
+;; ---- the grid ------------------------------------------------------------------------------------------------
+;; A block is 180 across (the founder's lofts are 157 long at their phi^2 scale and must fit inside the pavement)
+;; and a street 28 (about 8 m: two lanes and a kerb). nextown's streets were laid 200+ wide and
+;; its blocks 2000 across; the racers' SCENE_CITY uses 230 + 54. Smaller blocks are what make a city feel like
+;; corners and alleys instead of a car park.
+(defn bigo-city-block [] : I32 180)
+(defn bigo-city-street [] : I32 28)
+;; the pavement ring inside a block, flush with its ground (there are no kerbs to trip on: the physics has no step-up)
+(defn bigo-city-sidewalk [] : I32 8)
+;; the gap left between two lots of one block: an alley zombies come out of
+(defn bigo-city-alley [] : I32 9)
+
+;; ---- the ground (founder 2026-12-24, with a painting: houses up a hill, the towers down on the flat) ---------------
+;; A crossing's height, in units (0.5 m): a base (high enough to dig the highway into it) and hills on top of it, by how built up it is there (0..99): thin is high and rough
+(defn bigo-hill-base [(thick : I32)] : I32 (- 50 (/ (* thick 28) 100)))
+(defn bigo-hill-rough [(thick : I32)] : I32 (- 52 (/ (* thick 28) 100)))
+;; crossings from one hill to the next
+(defn bigo-hill-period [] : I32 3)
+;; the most a street may climb from one crossing to the next. Over the 176 between them, with the roll of it and the hump, 12 degrees
+(defn bigo-hill-step [] : I32 20)
+;; how much of the hill a district leaves, thousandths: a car park is level (BIG RIG lives there), shops want nearly that, houses love it
+(defn bigo-hill-keep-pm [(district : I32)] : I32 (case district 0 600 1 750 2 420 3 650 4 0 5 500 9 550 10 700 11 300 1000))
+;; how far a street may sag or hump half way
+(defn bigo-hill-bulge [] : I32 3)
+;; how far a street with houses along both sides swings out to one side half way between two crossings, units; 0 = straight. Never more
+;; than 11: somebody who goes straight from crossing to crossing (every car and every zombie does) is still on the road. roll: 0..99
+(defn bigo-street-bend [(roll : I32)] : I32
+  (cond (< roll 10) 0 (< roll 55) (+ 7 (/ (- roll 10) 10)) :else (- 0 (+ 7 (/ (- roll 55) 10)))))
+;; The highway (founder 2026-12-24, a painting: a road down in a cutting, and the street going over it): every so many streets one that
+;; runs north to south is sunk. How many streets from one highway to the next, and which it is, counted from where the run starts: three
+;; to the east or three to the west of it, mostly. Three blocks are a patch, so no house and no shop has one at its door. roll: 0..99
+(defn bigo-highway-period [] : I32 12)
+(defn bigo-highway-at [(roll : I32)] : I32 (cond (< roll 45) 3 (< roll 90) 9 :else 6))
+;; at every so-manieth crossing it comes up level, and that is where you get on and off; the streets between pass over it on bridges
+(defn bigo-highway-exit [] : I32 3)
+;; how deep it lies, units: a lorry under a bridge, and air
+(defn bigo-highway-deep [] : I32 18)
+;; how many in a hundred of the blocks of a district have a bus shelter on their pavement, and a dumpster in the alley between two buildings
+(defn bigo-shelter-pct [(district : I32)] : I32 (case district 0 55 1 40 2 60 3 55 4 0 5 25 8 35 10 55 0))
+;; waist-high things along the kerb, to get behind (cover_rules.prn): to a block at the most; what: 0 concrete barriers, 1 a planter with a hedge in it,
+;; 2 crates, 3 bricks on a pallet; how many barriers stand in a row; how far in from the kerb they begin, and how far they keep from a lamp, a tree, a
+;; crossing, hundredths of a unit
+(defn bigo-low-most [(district : I32)] : I32 (case district 0 5 1 5 2 5 3 5 4 4 5 6 8 4 10 4 11 4 0))
+(defn bigo-low-kind [(district : I32) (roll : I32)] : I32
+  (case district
+    1 (cond (< roll 40) 0 (< roll 75) 2 :else 3)
+    2 (cond (< roll 45) 1 (< roll 80) 2 :else 0)
+    3 (cond (< roll 70) 1 :else 0)
+    4 1
+    5 (cond (< roll 35) 2 (< roll 70) 3 :else 0)
+    8 (cond (< roll 60) 1 (< roll 80) 3 :else 0)
+    (cond (< roll 55) 0 (< roll 90) 1 :else 2)))
+(defn bigo-low-run [(roll : I32)] : I32 (cond (< roll 30) 1 (< roll 75) 2 :else 3))
+(defn bigo-low-in-cu [] : I32 40)
+(defn bigo-low-clear-cu [] : I32 120)
+(defn bigo-low-corner-cu [] : I32 1700)
+;; the pavement left behind them, at the least
+(defn bigo-low-leave-cu [] : I32 340)
+(defn bigo-dumpster-pct [(district : I32)] : I32 (case district 0 45 1 70 2 60 3 25 4 0 5 70 10 50 0))
+;; how far the levelled ground under a building takes to run out into the land round it
+(defn bigo-pad-margin [] : I32 13)
+;; how far a building's walls go on below its floor, for where the ground falls away
+(defn bigo-plinth [] : I32 12)
+;; one floor of a tower's outdoor stairs
+(defn bigo-city-terrace [] : I32 14)
+
+;; ---- streaming -------------------------------------------------------------------------------------------------
+;; blocks generated around the player's block in each direction: 3 -> a 7 x 7 neighbourhood, a kilometre of city,
+;; under the engine's 2048-box level cap
+(defn bigo-city-radius [] : I32 3)
+;; Detail follows the player, not the block grid (founder 2026-12-22: "it snaps in a lot of detailed geometry right in
+;; front of your face"). The city is refreshed every time they have moved this far, at any speed.
+(defn bigo-city-refresh-m [] : I32 16)
+;; the 7 x 7 window moves on once they are this far outside its centre block (so pacing a corner does not flip it)
+(defn bigo-city-slack-m [] : I32 24)
+;; A founder building this near is OPEN: walk-in, its real rooms. An open one stays open out to keep-m.
+(defn bigo-city-open-m [] : I32 130)
+(defn bigo-city-keep-m [] : I32 165)
+;; Sizes are the side of a square with the area of the box's biggest face, in metres of city.
+;; An open building always has everything this big and up (floors, walls, stairs); smaller things are filled in.
+(defn bigo-city-core-size [] : I32 12)
+;; A closed building is a shell wearing its own walls and windows this big and up.
+(defn bigo-city-facade-size [] : I32 20)
+;; ...both in order of size / distance, the biggest on screen first, down to this many thousandths (40 = 2.3 degrees),
+;; until the engine's box cap is full.
+(defn bigo-city-min-angle [] : I32 40)
+
+;; ---- districts -------------------------------------------------------------------------------------------------
+;; blocks per district cell: districts are patches 3 blocks across, so a walk crosses one every few corners
+(defn bigo-city-district-period [] : I32 3)
+;; Which district a patch is (founder 2026-12-24, with a painting: towers, then shops, then houses on the hill). thick: 0..99, how
+;; built up it is there, a smooth noise over the patches, so the towers stand together and thin out into streets of shops and then into
+;; houses. roll: 0..99, this patch's own.
+(defn bigo-zone-period [] : I32 3)
+(defn bigo-city-zoned [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 38) 0 (< roll 74) 1 (< roll 96) 3 :else 2)
+        (>= thick 42) (cond (< roll 18) 2 (< roll 56) 1 (< roll 82) 3 (< roll 90) 6 :else 4)
+        :else (cond (< roll 46) 6 (< roll 71) 4 (< roll 82) 2 (< roll 89) 1 :else 5)))
+
+;; lots in a block (1..4): towers and civic buildings want a whole block or half; shops and lofts pack in.
+;; roll: 0..99
+(defn bigo-city-lots [(district : I32) (roll : I32)] : I32
+  (cond (= district 0) (if (< roll 35) 1 (if (< roll 75) 2 4))
+        (= district 1) (if (< roll 30) 2 4)
+        (= district 2) 4
+        (= district 3) (if (< roll 50) 1 2)
+        (= district 4) 1
+        (= district 6) 1
+        :else (if (< roll 50) 2 4)))
+
+;; a building's height above its ground, roll 0..99. Downtown climbs to 150; a market stall is one storey.
+(defn bigo-city-height [(district : I32) (roll : I32)] : I32
+  (cond (= district 0) (+ 60 roll)
+        (= district 1) (+ 34 (/ (* roll 40) 100))
+        (= district 2) (+ 14 (/ (* roll 10) 100))
+        (= district 3) (+ 30 (/ (* roll 20) 100))
+        (= district 4) 0
+        (= district 6) 0
+        :else (+ 20 (/ (* roll 16) 100))))
+
+;; 1 = this block's tallest building gets a switchback of ramps to its roof and a SHRINE on top (a part for the
+;; backpack). Downtown is where the high ground is; about one block in three there, fewer elsewhere.
+(defn bigo-city-landmark [(district : I32) (roll : I32)] : I32
+  (cond (= district 0) (if (< roll 55) 1 0)
+        (= district 1) (if (< roll 22) 1 0)
+        (= district 3) (if (< roll 25) 1 0)
+        (= district 5) (if (< roll 15) 1 0)
+        :else 0))
+
+;; scrap crates on the ground of a block (XP when you walk through them): markets and industry are full of junk
+(defn bigo-city-crates [(district : I32) (roll : I32)] : I32
+  (cond (= district 2) (if (< roll 60) 2 1)
+        (= district 5) (if (< roll 50) 2 1)
+        (= district 4) (if (< roll 50) 1 0)
+        :else (if (< roll 30) 1 0)))
+
+;; What waits on a roof (founder 2026-12-22: "shield powerups should also randomly spawn on rooftops"; the rocket launcher
+;; "can either spawn on rooftops or randomly drop"). Percent, by how you get up there: 0 a landmark's stairs, 1 a warehouse's
+;; stack of containers, 2 no way up at all (a jump off something higher, or a climber's DNA in you).
+(defn bigo-city-roof-shield-pct [(way : I32)] : I32 (if (= way 0) 60 (if (= way 1) 45 20)))
+(defn bigo-city-roof-launcher-pct [(way : I32)] : I32 (if (= way 0) 30 (if (= way 1) 12 5)))
+
+;; The founder's loft and municipal buildings are authored at phi^3 (4.236) in nextown: a storey 34 tall, five
+;; people. In the generated city they stand at phi^2 (2.618) -- the founder's own first scale ("scale up by double using
+;; phi"): a storey of 21, a loft 157 x 53, a courthouse 157 x 164: one whole block.
+(defn bigo-city-prefab-scale-permille [] : I32 2618)
+
+;; ---- what stands along the pavement ----------------------------------------------------------------------------
+;; Founder 2026-12-24, a painting of the city: houses on a hill, a petrol station, power lines down the street, leafy trees, towers in
+;; a warm haze. These are to look at (SHANKPIT packages/world/bigo_props.c says where, apps/lobby/src/city_props.h draws them): no
+;; boxes, so nothing here costs the city a wall, and a car goes straight through a lamp post.
+;; units between one lamp and the next, down each side of a street
+(defn bigo-prop-lamp-gap [] : I32 72)
+;; does this district have its wires on poles? Downtown, the civic blocks and the parks have theirs underground
+(defn bigo-prop-poles [(district : I32)] : I32
+  (cond (= district 0) 0 (= district 3) 0 (= district 4) 0 :else 1))
+;; how many poles to a street, and how many wires between them
+(defn bigo-prop-poles-street [] : I32 3)
+(defn bigo-prop-wires [] : I32 3)
+;; percent of corners with a hydrant, of blocks with a bin
+(defn bigo-prop-hydrant-pct [] : I32 70)
+(defn bigo-prop-bin-pct [(district : I32)] : I32 (if (= district 4) 20 65))
+
+;; ---- the air ---------------------------------------------------------------------------------------------------
+;; how far you can see in the city's haze, in units, by how light it is (0 night .. 1000 noon): it is there by day, and the towers
+;; stand in it. The weather's own fog, when it is thicker, wins.
+(defn bigo-haze-far [(light_pm : I32)] : I32 (- 2600 (/ (* light_pm 115) 100)))
+;; its colour, thousandths of red, green, blue: dust with the sun in it
+(defn bigo-haze-pm [(ch : I32)] : I32 (case ch 0 930 1 850 690))
+;; how much of that colour is in it rather than the sky's own, thousandths, by how light it is
+(defn bigo-haze-warm-pm [(light_pm : I32)] : I32 (/ (* light_pm 820) 1000))
+
+;; what is left of the light on the walls at the dead of night, thousandths: 0 sky light, 1 the sun's side, then 2 red, 3 green, 4 blue of
+;; what is left. Gentle: you must still see who is coming. The windows and the neon do the rest.
+(defn bigo-night-pm [(what : I32)] : I32 (case what 0 800 1 430 2 800 3 900 1120))
+
+;; ---- houses, and shops with a car park --------------------------------------------------------------------------
+;; What a whole block is given over to: 0 lots as above, 1 houses, 2 a petrol station with a corner shop and a row of small ones,
+;; 3 a supermarket behind its car park, 4 two rows of shops with flats over them, back to back across a yard. place: 0..8, a different number for each of the nine blocks of a patch, so a patch of shops has
+;; one petrol station and not three in a row. roll: 0..99, the patch's.
+(defn bigo-block-plan [(district : I32) (place : I32) (roll : I32)] : I32
+  (cond (= district 6) (cond (= place 0) (if (< roll 45) 2 1) (= place 1) (if (< roll 30) 3 1) :else 1)
+        (= district 2) (cond (= place 0) 2 (<= place 2) 3 :else 4)
+        (= district 0) (if (<= place 2) 4 0)
+        :else 0))
+;; ---- rows of shops ----
+;; how many side by side down one side of a block
+(defn bigo-rows-units [(roll : I32)] : I32 (if (< roll 55) 4 5))
+;; storeys, the shop's own counted: two or three where the shops are, up to six between the towers
+(defn bigo-row-storeys [(district : I32) (roll : I32)] : I32
+  (cond (= district 0) (+ 4 (/ (* roll 3) 100)) (= district 1) (+ 3 (/ (* roll 3) 100)) :else (+ 2 (/ (* roll 2) 100))))
+;; how many are bare brick; the others are painted, thousandths of red, green, blue
+(defn bigo-row-brick-pct [] : I32 58)
+(defn bigo-row-wall-pm [(i : I32) (ch : I32)] : I32
+  (case i 0 (case ch 0 880 1 800 660) 1 (case ch 0 720 1 780 760) 2 (case ch 0 860 1 640 520) 3 (case ch 0 780 1 760 700) 4 (case ch 0 610 1 690 640) (case ch 0 900 1 840 740)))
+;; a tower: 0 glass from the pavement up, 1 stone, stepping back as it climbs, 2 a brick block with a water tank on it
+(defn bigo-tower-style [(roll : I32)] : I32 (cond (< roll 42) 0 (< roll 74) 1 :else 2))
+;; its colour, by style and which of four
+(defn bigo-tower-pm [(style : I32) (i : I32) (ch : I32)] : I32
+  (cond (= style 0) (case i 0 (case ch 0 520 1 760 840) 1 (case ch 0 560 1 800 760) 2 (case ch 0 640 1 700 790) (case ch 0 760 1 720 640))
+        :else (case i 0 (case ch 0 860 1 790 670) 1 (case ch 0 780 1 760 730) 2 (case ch 0 820 1 700 590) (case ch 0 690 1 700 710))))
+;; how many flat brick roofs have a water tank on legs
+(defn bigo-roof-tank-pct [] : I32 55)
+;; houses down each of the two sides of a block that have them (back to back, an alley between their yards)
+(defn bigo-houses-row [(roll : I32)] : I32 (if (< roll 65) 3 4))
+(defn bigo-house-storeys [(roll : I32)] : I32 (if (< roll 58) 2 1))
+;; percent with their doors open: you can go in, and there is something there
+(defn bigo-house-open-pct [] : I32 34)
+(defn bigo-house-garage-pct [] : I32 62)
+(defn bigo-yard-tree-pct [] : I32 72)
+;; thousandths of red, green, blue: the boards, and the shingles
+(defn bigo-house-siding-pm [(i : I32) (ch : I32)] : I32
+  (case i
+    0 (case ch 0 930 1 850 600)     ;; butter
+    1 (case ch 0 560 1 740 690)     ;; sea green
+    2 (case ch 0 620 1 720 820)     ;; pale blue
+    3 (case ch 0 900 1 640 640)     ;; faded pink
+    4 (case ch 0 930 1 910 850)     ;; white
+    5 (case ch 0 760 1 690 560)     ;; sand
+    6 (case ch 0 720 1 380 340)     ;; brick red
+    7 (case ch 0 640 1 700 540)     ;; sage
+    8 (case ch 0 850 1 720 460)     ;; ochre
+    ;; up a hill by the sea: no two alike
+    9 (case ch 0 800 1 690 860)     ;; lilac
+    10 (case ch 0 640 1 880 760)    ;; mint
+    11 (case ch 0 980 1 900 520)    ;; lemon
+    12 (case ch 0 960 1 620 500)    ;; coral
+    13 (case ch 0 560 1 790 930)    ;; sky
+    ;; plaster, in the sun
+    14 (case ch 0 950 1 900 790)    ;; cream
+    15 (case ch 0 830 1 560 400)    ;; terracotta
+    16 (case ch 0 930 1 780 680)    ;; sand pink
+    17 (case ch 0 780 1 620 470)    ;; adobe
+    18 (case ch 0 960 1 950 910)    ;; white
+    ;; where nobody has painted since the mill shut
+    19 (case ch 0 600 1 600 600)    ;; grey
+    20 (case ch 0 760 1 750 690)    ;; old white
+    21 (case ch 0 540 1 610 520)    ;; faded green
+    22 (case ch 0 680 1 580 460)    ;; tan
+    (case ch 0 470 1 530 590)))     ;; slate
+(defn bigo-house-roof-pm [(i : I32) (ch : I32)] : I32
+  (case (mod i 5)
+    0 (case ch 0 560 1 360 280)     ;; clay
+    1 (case ch 0 340 1 350 380)     ;; slate
+    2 (case ch 0 450 1 360 280)     ;; brown
+    3 (case ch 0 380 1 420 400)     ;; green grey
+    (case ch 0 620 1 330 240)))     ;; red
+;; a car on a driveway, in a car park, at the pumps: percent of the places that have one, and which it is (street_car_rules.prn's)
+(defn bigo-lot-car-pct [(plan : I32)] : I32 (case plan 1 55 3 62 45))
+;; how many of them at a time, on top of the ones in the street (the engine has 16 seats for all cars, and The Men want some)
+(defn bigo-lot-car-max [] : I32 4)
+(defn bigo-lot-car-kind [(plan : I32) (roll : I32)] : I32
+  (if (= plan 1) (cond (< roll 40) 1 (< roll 72) 3 (< roll 86) 5 :else 4)
+    (cond (< roll 30) 1 (< roll 48) 2 (< roll 68) 3 (< roll 90) 4 :else 5)))
+;; what is left on the shelves: percent of the places for it, 0 scrap, 1 a shield pack
+(defn bigo-shop-loot-pct [(what : I32)] : I32 (if (= what 0) 75 30))
+
+;; ---- petrol --------------------------------------------------------------------------------------------------------
+;; A pump that is shot, rammed or caught in a blast goes up like a car, and takes the next one with it a moment later. Units, damage at
+;; the middle of it, thousandths of a second, km/h.
+(defn bigo-pump-blast-u [] : I32 26)
+(defn bigo-pump-damage [] : I32 170)
+;; pump to pump it goes further: they drink from one tank
+(defn bigo-pump-chain-u [] : I32 38)
+(defn bigo-pump-fuse-ms [(roll : I32)] : I32 (+ 140 (* roll 3)))
+(defn bigo-pump-ram-kmh [] : I32 24)
+
+;; ==== KINDS OF CITY ===================================================================================================
+;; Founder 2026-12-24: "I want each time we spawn in a city I want it to feel unique". A seed is not only another shuffle of one city:
+;; it says what KIND of city this is, and the kind decides how wide its streets are and how they lie, how high its hills, what is built
+;; there and how much of it, what grows, what colour everything is, and what it is called.
+;;   0 the city as it was until then: STORY's, and that of every run recorded before
+;;   1 OLD PORT: brick, terraces, lanes and alleys     2 SUNBELT: wide roads, ranch houses, strip malls
+;;   3 HILL TOWN: steep streets of painted houses      4 TOWERS: glass, broad avenues, squares
+;;   5 MILL TOWN: works, lofts, trailers               6 GARDEN CITY: greens and footpaths between the houses
+;;   7 NEON DESERT: motels and arcades on a long flat road   8 LONG BLOCKS: avenues one way, narrow streets the other
+(defn bigo-kinds [] : I32 9)
+;; which one a seed is. (No 0: that one is asked for by name.) roll: 0..7
+(defn bigo-kind-pick [(roll : I32)] : I32 (+ 1 (mod roll 8)))
+
+;; ---- its streets ----
+;; Every street is one of five: 0 an alley (a green way between gardens, a passage between walls; nobody drives there), 1 a lane,
+;; 2 a street, 3 an avenue, 4 a boulevard. Half its width, kerb to middle, and the pavement beside it, units. Half a width is
+;; always 2 short of a whole number of the ground's cells (4): the ground is level across the road and that much of the pavement. No
+;; pavement is under 5, or a building's levelled ground would reach into the street's.
+(defn bigo-tier-half [(tier : I32)] : I32 (- (* 4 (+ tier 2)) 2))
+(defn bigo-tier-walk [(tier : I32)] : I32 (case tier 0 5 1 6 2 8 3 9 10))
+;; which one a line of the grid is. axis: 0 the streets along x, 1 those along z. at: its place in a patch, 0 the patch's edge, 1 and 2
+;; inside. other: 0 or 1, every other edge. roll: 0..99, the line's own
+(defn bigo-kind-tier [(kind : I32) (axis : I32) (at : I32) (other : I32) (roll : I32)] : I32
+  (case kind
+    1 (if (= at 0) (if (= other 0) 2 1) (if (< roll 38) 0 1))
+    2 (if (= at 0) (if (= other 0) 4 3) (if (< roll 34) 0 2))
+    3 (if (= at 0) (if (= other 0) 2 1) (if (< roll 18) 0 1))
+    4 (if (= at 0) (if (= other 0) 4 3) (if (< roll 30) 0 (if (< roll 75) 2 3)))
+    5 (if (= at 0) (if (= other 0) 3 2) (if (< roll 22) 0 (if (< roll 55) 1 2)))
+    6 (if (= at 0) (if (= other 0) 3 2) (if (< roll 58) 0 1))
+    7 (if (= at 0) (if (= other 0) 4 3) (if (< roll 25) 0 2))
+    8 (if (= axis 1) (if (= at 0) (if (= other 0) 4 3) 3) (if (= at 0) 2 (if (= at 1) 0 1)))
+    2))
+;; how many in a hundred have a highway, and how much of a bend their streets of houses have, thousandths
+(defn bigo-kind-highway-pct [(kind : I32)] : I32 (case kind 0 100 1 25 2 85 3 20 4 80 5 65 6 25 7 60 8 55 100))
+(defn bigo-kind-bend-pm [(kind : I32)] : I32 (case kind 0 1000 1 700 2 1000 3 1000 4 0 5 500 6 1000 7 300 8 0 1000))
+
+;; ---- its ground ----
+;; how rough the hills are, thousandths of what they were, and the most a street climbs between two crossings
+(defn bigo-kind-hill-pm [(kind : I32)] : I32 (case kind 0 1000 1 620 2 260 3 1900 4 380 5 900 6 1150 7 300 8 330 1000))
+;; what a district leaves of its hill, as bigo-hill-keep-pm. In a town this steep whatever is big is built down on the flat
+(defn bigo-kind-keep-pm [(kind : I32) (district : I32)] : I32
+  (if (= kind 3) (case district 0 260 1 340 2 260 3 300 4 0 5 260 10 420 11 200 8 800 1000) (bigo-hill-keep-pm district)))
+(defn bigo-kind-step [(kind : I32)] : I32 (case kind 3 34 20))
+
+;; ---- what is built ----
+;; how built up it is at its thinnest (end 0) and at its thickest (1): 0..99 counts, the rest is more of the same
+(defn bigo-kind-thick [(kind : I32) (end : I32)] : I32
+  (case kind
+    0 (if (= end 0) -12 112) 1 (if (= end 0) 0 105) 2 (if (= end 0) -45 88) 3 (if (= end 0) -40 92) 4 (if (= end 0) 5 150)
+    5 (if (= end 0) -20 105) 6 (if (= end 0) -40 86) 7 (if (= end 0) -45 95) 8 (if (= end 0) 20 145) (if (= end 0) -12 112)))
+;; Which district a patch is, as bigo-city-zoned. 7 RANCHES (wide low houses), 8 ROWHOUSES (stoops), 9 TRAILERS, 10 APARTMENTS (round a
+;; court), 11 STRIP (plazas, motels), 12 GREEN (lawns and trees). Every kind has car parks (4): BIG RIG has to live somewhere.
+(defn bigo-zone-old [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 22) 0 (< roll 52) 1 (< roll 74) 10 (< roll 86) 3 :else 2)
+        (>= thick 42) (cond (< roll 46) 8 (< roll 64) 1 (< roll 78) 10 (< roll 90) 2 :else 3)
+        :else (cond (< roll 34) 8 (< roll 50) 6 (< roll 64) 4 (< roll 76) 12 (< roll 90) 5 :else 2)))
+(defn bigo-zone-sun [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 46) 0 (< roll 60) 3 (< roll 84) 11 :else 10)
+        (>= thick 42) (cond (< roll 40) 11 (< roll 62) 7 (< roll 74) 2 (< roll 84) 3 :else 4)
+        :else (cond (< roll 52) 7 (< roll 70) 11 (< roll 85) 4 (< roll 93) 6 :else 12)))
+(defn bigo-zone-hill [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 30) 0 (< roll 54) 10 (< roll 74) 1 (< roll 86) 3 :else 2)
+        (>= thick 42) (cond (< roll 34) 6 (< roll 62) 8 (< roll 78) 2 (< roll 89) 10 :else 4)
+        :else (cond (< roll 60) 6 (< roll 73) 4 (< roll 87) 12 :else 8)))
+(defn bigo-zone-tower [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 64) 0 (< roll 78) 3 (< roll 90) 10 :else 4)
+        (>= thick 42) (cond (< roll 34) 10 (< roll 50) 1 (< roll 66) 3 (< roll 83) 2 :else 4)
+        :else (cond (< roll 26) 10 (< roll 52) 12 (< roll 70) 6 (< roll 85) 2 :else 4)))
+(defn bigo-zone-mill [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 34) 1 (< roll 62) 5 (< roll 80) 0 (< roll 90) 3 :else 10)
+        (>= thick 42) (cond (< roll 30) 5 (< roll 56) 8 (< roll 74) 1 (< roll 85) 2 :else 4)
+        :else (cond (< roll 26) 9 (< roll 48) 5 (< roll 64) 6 (< roll 79) 4 (< roll 91) 8 :else 7)))
+(defn bigo-zone-garden [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 30) 3 (< roll 56) 0 (< roll 80) 10 :else 2)
+        (>= thick 42) (cond (< roll 24) 12 (< roll 50) 6 (< roll 70) 8 (< roll 85) 2 :else 4)
+        :else (cond (< roll 44) 6 (< roll 70) 12 (< roll 84) 7 :else 4)))
+(defn bigo-zone-neon [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 42) 11 (< roll 76) 0 (< roll 90) 2 :else 3)
+        (>= thick 42) (cond (< roll 38) 11 (< roll 58) 9 (< roll 70) 2 (< roll 86) 7 :else 4)
+        :else (cond (< roll 32) 7 (< roll 58) 9 (< roll 76) 11 (< roll 91) 4 :else 5)))
+(defn bigo-zone-long [(thick : I32) (roll : I32)] : I32
+  (cond (>= thick 60) (cond (< roll 44) 0 (< roll 68) 10 (< roll 86) 1 :else 3)
+        (>= thick 42) (cond (< roll 36) 10 (< roll 66) 8 (< roll 82) 1 :else 2)
+        :else (cond (< roll 36) 8 (< roll 58) 10 (< roll 74) 4 (< roll 88) 12 :else 2)))
+;; The first thing you see of a city is what makes it that one. The four patches that meet where you arrive: 0 what the kind is known for,
+;; 1 its second thing, 2 the founder's own lofts or civic buildings, more often than not, 3 whatever it turns out to be (-1)
+(defn bigo-kind-start [(kind : I32) (which : I32) (roll : I32)] : I32
+  (case which
+    0 (case kind 1 8 2 11 3 6 4 0 5 1 6 12 7 11 8 10 -1)
+    1 (case kind 1 (if (< roll 50) 1 8) 2 7 3 8 4 (if (< roll 50) 0 10) 5 (if (< roll 50) 9 5) 6 6 7 (if (< roll 50) 9 0) 8 (if (< roll 60) 0 8) -1)
+    2 (if (= kind 0) -1 (cond (< roll 52) 1 (< roll 86) 3 :else -1))
+    -1))
+(defn bigo-kind-zoned [(kind : I32) (thick : I32) (roll : I32)] : I32
+  (case kind 1 (bigo-zone-old thick roll) 2 (bigo-zone-sun thick roll) 3 (bigo-zone-hill thick roll) 4 (bigo-zone-tower thick roll) 5 (bigo-zone-mill thick roll)
+             6 (bigo-zone-garden thick roll) 7 (bigo-zone-neon thick roll) 8 (bigo-zone-long thick roll) (bigo-city-zoned thick roll)))
+;; What a whole block is given over to, as bigo-block-plan: 5 trailers, 6 flats round a court, 7 a plaza of shops behind its car park,
+;; 8 a green, 9 storage, 10 a motel, 11 rowhouses. edge: 1 when it lies on an avenue or a boulevard, which is where shops want to be
+(defn bigo-kind-plan [(district : I32) (place : I32) (edge : I32) (roll : I32)] : I32
+  (case district
+    0 (cond (<= place 1) 4 (= place 2) 13 :else 0)
+    2 (cond (= place 0) 2 (= place 1) 3 (<= place 4) 7 :else 4)
+    6 (cond (and (= edge 1) (= place 0)) (if (< roll 50) 2 7) (and (= edge 1) (= place 1)) (if (< roll 35) 3 1) :else 1)
+    7 (cond (and (= edge 1) (<= place 2)) 7 (and (= edge 1) (= place 3)) 2 (and (= edge 1) (= place 4)) 3 :else 1)
+    8 (cond (= place 0) 4 (and (= place 1) (< roll 40)) 8 :else 11)
+    9 (cond (= place 0) 2 (= place 1) 9 (= place 2) 7 :else 5)
+    10 (cond (<= place 1) 4 (and (= place 2) (< roll 45)) 8 :else 6)
+    11 (cond (= place 0) 2 (= place 1) 3 (<= place 4) 7 (= place 5) 13 (<= place 7) 10 :else 9)
+    12 8
+    0))
+;; ---- an office park (plan 13) ----
+;; Founder 2026-12-25: "can we work towards a real office park with workers coming in and out of the buildings? start with a small office
+;; building". Downtown has one to a patch, the strip too. STORY's city has the plan it always had, but for one block, over the crossing
+;; from the one your house is on: 1 when this is that one
+(defn bigo-office-story [(seed : I32) (bx : I32) (bz : I32)] : I32 (if (and (= seed 18520) (= bx 0) (= bz (- 0 2))) 1 0))
+;; the storeys of the one you can go in at, the ground floor counted
+(defn bigo-office-storeys [(roll : I32)] : I32 (if (< roll 40) 2 3))
+;; a block has to be this wide, between its pavements, to have one
+(defn bigo-office-need-u [] : I32 136)
+;; a window you look in at, shops' and offices': thousandths of red, green, blue, and how much of it there is
+(defn bigo-pane-tint [(ch : I32)] : I32 (case ch 0 560 1 720 2 760 60))
+(defn bigo-office-names [] : I32 8)
+(defn bigo-office-name [(i : I32)] : String
+  (case i 0 "SALT TIDE MUTUAL" 1 "KEELHAUL & CO" 2 "NINE ANCHORS" 3 "BRINE & BARROW" 4 "YARDARM SYSTEMS" 5 "DOUBLOON PARTNERS" 6 "CROW NEST DATA" "PLANK LEGAL"))
+;; its houses: 0 as they were, 1 ranch houses, 2 tall, narrow and close together
+(defn bigo-kind-house [(kind : I32) (district : I32)] : I32 (cond (= district 7) 1 (= kind 3) 2 (= kind 7) 1 :else 0))
+;; their paint and their roofs. roll: 0..99
+(defn bigo-kind-siding [(kind : I32) (roll : I32)] : I32
+  (case kind
+    1 (case (mod roll 6) 0 4 1 6 2 7 3 20 4 5 23)
+    2 (+ 14 (mod roll 5))
+    3 (cond (< roll 70) (+ 9 (mod roll 5)) (< roll 85) 18 :else 3)
+    5 (if (< roll 75) (+ 19 (mod roll 5)) 6)
+    6 (case (mod roll 6) 0 0 1 4 2 1 3 2 4 7 18)
+    7 (case (mod roll 5) 0 15 1 16 2 17 3 10 12)
+    (mod roll 9)))
+(defn bigo-kind-roof [(kind : I32) (roll : I32)] : I32
+  (case kind 1 (if (< roll 70) 1 3) 2 (if (< roll 75) 0 4) 3 (if (< roll 50) 1 (mod roll 5)) 5 (if (< roll 50) 2 1) 7 (if (< roll 60) 0 2) (mod roll 5)))
+
+;; ---- its shops ----
+;; Every shop has a name over the door, and what it is inside follows from that. The first twenty are the ones under the flats
+(defn bigo-shops [] : I32 32)
+(defn bigo-shop-name [(what : I32)] : String
+  (case what 0 "LAUNDRY" 1 "VIDEO" 2 "TACOS" 3 "NAILS" 4 "PAWN" 5 "PIZZA" 6 "RECORDS" 7 "DONUTS" 8 "BOOKS" 9 "BARBER" 10 "DELI" 11 "NOODLES"
+             12 "BAKERY" 13 "GUITARS" 14 "TATTOO" 15 "FLOWERS" 16 "ARCADE" 17 "LIQUOR" 18 "SHOES" 19 "HARDWARE"
+             20 "DINER" 21 "BURGERS" 22 "TIRES" 23 "AUTO REPAIR" 24 "PHARMACY" 25 "BOWLING" 26 "SURPLUS" 27 "CLINIC" 28 "DISCOUNT" 29 "KARATE" 30 "PET SHOP" "WASH AND DRY"))
+;; inside: 0 aisles of shelves, 1 washing machines, 2 a counter and booths, 3 a workshop with its doors rolled up, 4 rows of machines to
+;; play, 5 glass counters round the walls, 6 white shelves and a counter at the back, 7 lanes, 8 chairs along a wall
+(defn bigo-shop-style [(what : I32)] : I32
+  (case what 0 1 31 1 2 2 5 2 7 2 10 2 11 2 12 2 20 2 21 2 22 3 23 3 16 4 4 5 13 5 15 5 19 5 26 5 24 6 27 6 25 7 3 8 9 8 14 8 29 8 0))
+;; which one a place in a plaza is. roll: 0..99
+(defn bigo-shop-pick [(kind : I32) (roll : I32)] : I32
+  (case kind
+    2 (case (mod roll 12) 0 31 1 23 2 24 3 5 4 29 5 3 6 28 7 1 8 27 9 30 10 11 22)
+    7 (case (mod roll 12) 0 16 1 4 2 25 3 17 4 14 5 23 6 2 7 31 8 26 9 28 10 7 16)
+    5 (case (mod roll 12) 0 31 1 23 2 26 3 4 4 19 5 17 6 28 7 9 8 22 9 2 10 27 25)
+    3 (case (mod roll 12) 0 8 1 31 2 13 3 24 4 11 5 15 6 12 7 6 8 29 9 23 10 30 1)
+    (case (mod roll 14) 0 31 1 23 2 24 3 1 4 5 5 19 6 16 7 28 8 29 9 27 10 25 11 11 12 4 30)))
+;; how many of a plaza's shops are open, and how many plazas in a hundred have a diner or a burger bar of their own out by the road
+(defn bigo-plaza-open [] : I32 2)
+(defn bigo-plaza-diner-pct [] : I32 64)
+;; what is lying about in one: 0 nothing, 1 scrap, 2 a shield pack, 3 the launcher. roll: 0..99
+(defn bigo-shop-loot [(style : I32) (roll : I32)] : I32
+  (case style
+    5 (cond (< roll 14) 3 (< roll 40) 2 (< roll 85) 1 :else 0)
+    6 (if (< roll 62) 2 (if (< roll 85) 1 0))
+    3 (cond (< roll 6) 3 (< roll 75) 1 (< roll 90) 2 :else 0)
+    (if (< roll 62) 1 (if (< roll 80) 2 0))))
+;; the walls of a plaza, by kind of city and which of three
+(defn bigo-shop-wall-pm [(kind : I32) (i : I32) (ch : I32)] : I32
+  (case kind
+    2 (case i 0 (case ch 0 940 1 860 720) 1 (case ch 0 860 1 700 560) (case ch 0 960 1 930 860))
+    7 (case i 0 (case ch 0 860 1 640 500) 1 (case ch 0 760 1 560 600) (case ch 0 930 1 820 680))
+    5 (case i 0 (case ch 0 640 1 620 580) 1 (case ch 0 700 1 600 500) (case ch 0 560 1 580 590))
+    3 (case i 0 (case ch 0 780 1 820 800) 1 (case ch 0 900 1 860 780) (case ch 0 660 1 740 780))
+    (case i 0 (case ch 0 900 1 860 770) 1 (case ch 0 760 1 780 760) (case ch 0 820 1 740 640))))
+
+;; ---- what it looks like ----
+;; what grows there: 0 leafy, 1 the same in October, 2 pines, 3 palms, 4 poplars, 5 bare. roll: 0..99, the tree's own
+(defn bigo-kind-tree [(kind : I32) (roll : I32)] : I32
+  (case kind 1 (if (< roll 78) 1 5) 2 (if (< roll 80) 3 0) 3 (if (< roll 72) 2 0) 4 (if (< roll 70) 4 0) 5 (if (< roll 58) 5 1) 6 (cond (< roll 60) 0 (< roll 82) 4 :else 2) 7 (if (< roll 86) 3 5) 8 (if (< roll 65) 0 1) 0))
+;; and along its pavements: percent of the places for one that have a tree, by how wide the street is (bigo-kind-tier's), and how far
+;; from one place to the next, units
+(defn bigo-kind-street-trees [(kind : I32) (tier : I32)] : I32
+  (case kind 1 (if (>= tier 2) 45 12) 2 (if (>= tier 3) 85 30) 3 (if (>= tier 2) 35 10) 4 (if (>= tier 3) 90 45) 5 10 6 (if (>= tier 1) 80 0) 7 (if (>= tier 3) 80 18) 8 (if (>= tier 3) 60 35) 0))
+(defn bigo-prop-tree-gap [] : I32 34)
+;; Thousandths of red, green and blue on top of what a thing was. what: 0 lawns, 1 the road, 2 pavements, 3 brick, 4 stone and plaster,
+;; 5 glass, 6 the haze's own colour (not on top of anything), 7 the lamps' light (the same)
+(defn bigo-kind-tint-pm [(kind : I32) (what : I32) (ch : I32)] : I32
+  (case kind
+    1 (case what 0 (case ch 0 980 1 900 700) 1 (case ch 0 820 1 820 860) 2 (case ch 0 960 1 860 800) 3 (case ch 0 1000 1 820 780) 4 (case ch 0 900 1 900 920) 5 (case ch 0 900 1 950 1000) 6 (case ch 0 740 1 780 820) (case ch 0 1000 1 760 420))
+    2 (case what 0 (case ch 0 1000 1 960 640) 1 (case ch 0 1000 1 980 940) 2 (case ch 0 1000 1 970 880) 3 (case ch 0 1000 1 900 800) 4 (case ch 0 1000 1 960 860) 5 (case ch 0 1000 1 960 880) 6 (case ch 0 960 1 860 640) (case ch 0 1000 1 860 600))
+    3 (case what 0 (case ch 0 760 1 1000 700) 1 (case ch 0 900 1 900 920) 2 (case ch 0 940 1 950 960) 3 (case ch 0 980 1 900 880) 4 (case ch 0 980 1 980 960) 5 (case ch 0 880 1 960 1000) 6 (case ch 0 780 1 850 880) (case ch 0 1000 1 900 720))
+    4 (case what 0 (case ch 0 800 1 1000 740) 1 (case ch 0 740 1 760 800) 2 (case ch 0 960 1 980 1000) 3 (case ch 0 860 1 880 940) 4 (case ch 0 940 1 970 1000) 5 (case ch 0 780 1 940 1000) 6 (case ch 0 700 1 800 900) (case ch 0 880 1 950 1000))
+    5 (case what 0 (case ch 0 900 1 780 520) 1 (case ch 0 860 1 830 800) 2 (case ch 0 820 1 790 740) 3 (case ch 0 900 1 760 700) 4 (case ch 0 820 1 780 720) 5 (case ch 0 800 1 800 760) 6 (case ch 0 760 1 700 600) (case ch 0 1000 1 700 330))
+    6 (case what 0 (case ch 0 820 1 1000 620) 1 (case ch 0 960 1 940 920) 2 (case ch 0 1000 1 950 840) 3 (case ch 0 1000 1 920 860) 4 (case ch 0 1000 1 980 900) 5 (case ch 0 900 1 1000 960) 6 (case ch 0 860 1 880 760) (case ch 0 1000 1 920 760))
+    7 (case what 0 (case ch 0 830 1 660 460) 1 (case ch 0 960 1 900 840) 2 (case ch 0 1000 1 900 760) 3 (case ch 0 1000 1 800 680) 4 (case ch 0 1000 1 880 740) 5 (case ch 0 1000 1 860 720) 6 (case ch 0 960 1 700 540) (case ch 0 1000 1 480 780))
+    8 (case what 0 (case ch 0 860 1 960 700) 1 (case ch 0 780 1 780 800) 2 (case ch 0 920 1 920 920) 3 (case ch 0 1000 1 860 800) 4 (case ch 0 980 1 940 880) 5 (case ch 0 900 1 940 960) 6 (case ch 0 860 1 820 780) (case ch 0 1000 1 840 560))
+    (case what 6 (case ch 0 930 1 850 690) 7 (case ch 0 1000 1 800 450) 1000)))
+;; do its yards have grass (0), or sand (1)?
+(defn bigo-kind-lawn [(kind : I32)] : I32 (if (= kind 7) 1 0))
+;; the hour you arrive: always by day, with some of it left, at the hour that suits it. roll: 0..99
+(defn bigo-kind-hour [(kind : I32) (roll : I32)] : I32
+  (case kind 1 (if (< roll 50) 7 10) 2 (if (< roll 60) 11 12) 3 (if (< roll 50) 8 10) 4 (if (< roll 60) 9 11) 5 (if (< roll 50) 8 10) 6 (if (< roll 50) 8 9) 7 (if (< roll 70) 13 7) 8 (if (< roll 50) 8 11) 8))
+
+;; ---- what you see of it from everywhere ----
+;; Every city has one thing that no other near it has, two or three streets from where you arrive: 1 a clock tower, 2 a water tower with the
+;; city's name on it, 3 a radio mast, 4 a ring standing on its edge, 5 a power station with three chimneys, 6 a glass house,
+;; 7 a big wheel, 8 a spire. roll: 0..99
+(defn bigo-kind-icon [(kind : I32) (roll : I32)] : I32
+  (case kind 1 (if (< roll 65) 1 2) 2 (if (< roll 60) 2 3) 3 (if (< roll 60) 3 6) 4 (if (< roll 65) 4 8) 5 (if (< roll 65) 5 2) 6 (if (< roll 65) 6 1) 7 (if (< roll 70) 7 4) 8 (if (< roll 65) 8 1) 0))
+;; ---- what it is called ----
+(defn bigo-kind-label [(kind : I32)] : String
+  (case kind 1 "OLD PORT" 2 "SUNBELT" 3 "HILL TOWN" 4 "CITY OF TOWERS" 5 "MILL TOWN" 6 "GARDEN CITY" 7 "NEON DESERT" 8 "LONG BLOCKS" "BIG O"))
+(defn bigo-name-firsts [] : I32 8)
+(defn bigo-name-lasts [] : I32 6)
+(defn bigo-name-first [(kind : I32) (i : I32)] : String
+  (case kind
+    1 (case i 0 "SALT" 1 "GRAY" 2 "TALLOW" 3 "WIDOW'S" 4 "COLD" 5 "ANCHOR" 6 "HERRING" "LANTERN")
+    2 (case i 0 "PALM" 1 "CORAL" 2 "SUNDOWN" 3 "ORANGE" 4 "MESQUITE" 5 "GOLDEN" 6 "PLEASANT" "BUENA")
+    3 (case i 0 "FOG" 1 "CEDAR" 2 "AMBER" 3 "RAVEN" 4 "SEVEN" 5 "STEEP" 6 "GULL" "PAINTED")
+    4 (case i 0 "NORTH" 1 "MERIDIAN" 2 "CENTRAL" 3 "SILVER" 4 "NEW" 5 "CROWN" 6 "MIRROR" "GRAND")
+    5 (case i 0 "IRON" 1 "SLAG" 2 "HAMMER" 3 "COKE" 4 "RUST" 5 "UNION" 6 "FURNACE" "BLACK")
+    6 (case i 0 "ELM" 1 "WILLOW" 2 "CLOVER" 3 "LINDEN" 4 "FAIR" 5 "ROSE" 6 "MEADOW" "ORCHARD")
+    7 (case i 0 "LUCKY" 1 "SILVER" 2 "LAST" 3 "MIRAGE" 4 "DRY" 5 "JACKPOT" 6 "COYOTE" "ATOMIC")
+    8 (case i 0 "EAST" 1 "WEST" 2 "UPPER" 3 "LOWER" 4 "GREAT" 5 "HUNDRED" 6 "BROKER" "FIFTH")
+    "BIG O"))
+(defn bigo-name-last [(kind : I32) (i : I32)] : String
+  (case kind
+    1 (case i 0 "HARBOR" 1 "QUAY" 2 "HAVEN" 3 "WHARF" 4 "SOUND" "MOUTH")
+    2 (case i 0 "VISTA" 1 "SPRINGS" 2 "MESA" 3 "GROVE" 4 "PARK" "FLATS")
+    3 (case i 0 "HILL" 1 "HEIGHTS" 2 "POINT" 3 "RIDGE" 4 "STEPS" "BLUFF")
+    4 (case i 0 "CITY" 1 "PLAZA" 2 "EXCHANGE" 3 "TOWERS" 4 "SQUARE" "GATE")
+    5 (case i 0 "FORGE" 1 "FALLS" 2 "JUNCTION" 3 "WORKS" 4 "CREEK" "TOWN")
+    6 (case i 0 "GREEN" 1 "GARDENS" 2 "COMMON" 3 "DALE" 4 "WALK" "LAWNS")
+    7 (case i 0 "WELLS" 1 "STRIKE" 2 "CHANCE" 3 "STRIP" 4 "GULCH" "LIGHTS")
+    8 (case i 0 "AVENUE" 1 "HUNDREDS" 2 "ISLAND" 3 "BLOCKS" 4 "ROW" "END")
+    ""))

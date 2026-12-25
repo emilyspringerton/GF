@@ -1,0 +1,509 @@
+;; gf/arcade/ar_rogue.prn -- the run: SHANKPIT's BIG_O loop (packages/simulation/bigo_run.c), on the rules it plays by (rules/bigo_run_rules.prn).
+;;
+;;   choose an ultimate -> the city, and everything in it that wants you -> kills are XP and Flow -> a level offers three parts for the pack, every
+;;   fifth one two powers -> strains leave DNA, enough of it is spliced into you -> bodies leave biomatter, and biomatter is a horde of your own
+;;   -> you die -> another city.
+
+;; ---- what is said on the screen: the page has the words (shankphone/host/), this has the numbers ------------------------------------------------------
+;; 1 LEVEL n  2 +60 FLOW  3 AMBUSH READY  4 BORROWED TIME: KILL FOUR  5 IT LETS GO  6 NOT ENOUGH BLOOD  7 SCRAP  8 SHRINE  9 SHIELD FULL  10 THE LAUNCHER
+;; 11 THE MEN HAVE COME  12 MORE OF THEM  13 GIANT BUG DOWN  14 a scientist is here  15 his notes  16 n RISE FOR YOU  17 YOUR HORDE IS FULL  18 n MORE BIOMATTER
+;; 19 biomatter: raise your horde  20..24 spliced FROST..CLIMBER  25 BIG RIG is home  26 BIG RIG is down  27 something heard your horde  28 THE DUCK  29 he bows
+;; 30 RAPTORS  31 robot dogs  32 a fare n  33 thank you n  34 too late  35 the car burns  36 a pump  37 it molted  38 the legendary blade  40.. an ultimate, 60.. a part, 80.. a power
+
+;; ---- you ---------------------------------------------------------------------------------------------------------------------------------------------------
+(defn hero-up? [] : Bool (alive? 0))
+(defn hero-die! [] : Unit
+  (do (set-p-health! 0 0) (set-p-state! 0 (state-dead)) (set-p-respawn-ticks! 0 1000000) (set-p-deaths! 0 1)
+      (set-p-vx! 0 0.0) (set-p-vz! 0 0.0)))
+(defn hero-heal! [(n : I32)] : Unit
+  (when (and (hero-up?) (= (ri (rw-borrow-until)) 0)) (set-p-health! 0 (min-i (ri (rw-max-hp)) (+ (p-health 0) n)))))
+;; everything that hurts you comes through here. through: 1 = the shield does not stop it (rot). by: a kind, for the last screen
+(defn hero-hurt! [(dmg0 : I32) (fx1 : F32) (fz1 : F32) (by : I32) (through : I32)] : Unit
+  (when (and (hero-up?) (and (= (ri (rw-phase)) 1) (= (ri (rw-god)) 0)))
+    (if (< (now) (ri (rw-will-until)))
+        (when (>= (ri (rw-will-tier)) 3)
+          (dotimes [i (be-n)] (when (and (foe? i) (< (be-hero i) 10.0)) (be-hurt! i 9999 0))))
+        (let [soak (pct dmg0 (bigo-bulwark-soak-pct (part 6))) left (- dmg0 soak)]
+          (when (driving?)
+            (let [c (ri (rw-car)) s (/ (* left (bigo-car-soak-pct)) 100)] (car-hurt! c s 0) (set! left (- left s))))
+          (when (and (= through 0) (> (p-shield 0) 0))
+            (let [s (min-i left (p-shield 0))] (set-p-shield! 0 (- (p-shield 0) s)) (set! left (- left s))))
+          (set-p-shield-regen-timer! 0 (c-shield-regen-delay))
+          (when (= through 0)
+            (ri! (rw-hurt-ms) (now)) (ri! (rw-hit-by) by)
+            (rf! (rw-hurt-yaw) (norm-yaw (yaw-to (- fx1 (p-x 0)) (- fz1 (p-z 0)))))
+            (gi! (g-dmg-flash) 12) (gi! (g-shake) (min-i 14 (+ 3 (/ dmg0 4)))) (snd-at! 4 (p-x 0) (p-y 0) (p-z 0)))
+          (when (> left 0)
+            (if (!= (ri (rw-borrow-until)) 0) (set-p-health! 0 1) (set-p-health! 0 (- (p-health 0) left))))
+          (when (<= (p-health 0) 0)
+            (if (and (has? 4) (and (= (ri (rw-borrow-until)) 0) (> (ri (rw-max-hp)) (bigo-borrowed-cost))))
+                (do (ri! (rw-borrow-until) (+ (now) (bigo-borrowed-ms))) (ri! (rw-borrow-from) (ri (rw-kills))) (set-p-health! 0 1) (toast! 4 0))
+                (hero-die!)))))))
+(defn borrowed-tick! [] : Unit
+  (when (!= (ri (rw-borrow-until)) 0)
+    (cond (>= (- (ri (rw-kills)) (ri (rw-borrow-from))) (bigo-borrowed-kills))
+            (do (ri! (rw-borrow-until) 0) (ri+! (rw-max-hp) (- 0 (bigo-borrowed-cost))) (set-p-health! 0 (ri (rw-max-hp))) (toast! 5 0))
+          (>= (now) (ri (rw-borrow-until))) (do (ri! (rw-borrow-until) 0) (hero-die!))
+          :else unit)))
+
+;; ---- paid ------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn pay! [(xp : I32) (flow : I32)] : Unit
+  (let [x (+ (ri (rw-xp-c)) (* xp (bigo-aether-xp-pct (part 9)))) f (+ (ri (rw-flow-c)) (* flow (bigo-battery-flow-pct (part 8))))]
+    (ri+! (rw-xp) (/ x 100)) (ri! (rw-xp-c) (mod x 100))
+    (ri! (rw-flow) (min-i (bigo-flow-max) (+ (ri (rw-flow)) (/ f 100)))) (ri! (rw-flow-c) (mod f 100))))
+
+;; ---- what lies in the street: 1 biomatter (how much), 2 a strand of DNA (its strain), 3 a shield pack, 4 the launcher ---------------------------------------------
+(defn lp-n [] : I32 96)
+(defn lpi [(i : I32) (k : I32)] : I32 (load32 (+ 3321856 (+ (* i 32) (shl k 2)))))
+(defn lpi! [(i : I32) (k : I32) (v : I32)] : Unit (store32! (+ 3321856 (+ (* i 32) (shl k 2))) v))
+(defn lpf [(i : I32) (k : I32)] : F32 (loadf32 (+ 3321856 (+ (* i 32) (shl k 2)))))
+(defn lpf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (+ 3321856 (+ (* i 32) (shl k 2))) v))
+(defn rw-lp [] : I32 191)
+(defn drop! [(kind : I32) (n : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (let [at -1 (f : F32) (if (be-near-town? x z) (arw-under x z (+ y 1.0) 0.5) 0.0)]
+    (when (= kind 1)
+      (dotimes [i (lp-n)] (when (and (= (lpi i 0) 1) (< (len2 (- (lpf i 2) x) (- (lpf i 4) z)) (f32 (bigo-lump-merge-m)))) (set! at i))))
+    (if (>= at 0) (do (lpi! at 1 (+ (lpi at 1) n)) (lpi! at 5 (+ (now) (bigo-lump-life-ms))))
+        (do (dotimes [i (lp-n)] (when (= (lpi i 0) 0) (set! at i)))
+            (when (< at 0) (set! at (mod (ri (rw-lp)) (lp-n))) (ri+! (rw-lp) 1))
+            (lpi! at 0 kind) (lpi! at 1 n) (lpf! at 2 x) (lpf! at 3 f) (lpf! at 4 z)
+            (lpi! at 5 (+ (now) (case kind 1 (bigo-lump-life-ms) 2 (bigo-dna-life-ms) 60000)))))))
+(defn shield-full! [] : Unit (do (set-p-shield! 0 100) (ri! (rw-breaker-kills) 0) (toast! 9 0) (snd-ui! 21)))
+(defn take-launcher! [] : Unit (do (ri! (rw-launcher) 1) (ri! (rw-jet) (bigo-jet-fuel)) (toast! 10 0) (snd-ui! 21)))
+(defn splice! [(s : I32)] : Unit
+  (do
+    (ri+! (+ (rw-harvest) s) 1)
+    (pay! 1 4)
+    (when (< (spliced s) (bigo-dna-max))
+      (ri+! (+ (rw-dna) s) 1)
+      (when (>= (ri (+ (rw-dna) s)) (bigo-dna-need (spliced s)))
+        (ri! (+ (rw-dna) s) 0) (ri+! (+ (rw-splice) s) 1) (toast! (+ 19 s) (spliced s)) (snd-ui! 21)
+        (when (= s 4) (ri+! (rw-max-hp) (bigo-splice-health)) (hero-heal! (bigo-splice-health)))))))
+(defn lumps-tick! [] : Unit
+  (let [car (b2i (driving?)) had (ri (rw-bio))]
+    (dotimes [i (lp-n)]
+      (let [k (lpi i 0)]
+        (when (!= k 0)
+          (if (>= (now) (lpi i 5)) (lpi! i 0 0)
+              (let [(d : F32) (len2 (- (lpf i 2) (p-x 0)) (- (lpf i 4) (p-z 0)))
+                    (reach : F32) (* 0.1 (f32 (case k 1 (bigo-lump-reach-dm car) 2 (bigo-dna-reach-dm car) 3 (+ 14 (bigo-shield-reach-dm car)) 90)))]
+                (when (and (hero-up?) (and (< d reach) (< (fabs (- (lpf i 3) (p-y 0))) 8.0)))
+                  (case k
+                    1 (do (ri+! (rw-bio) (lpi i 1)) (ri! (rw-bio-plus) (lpi i 1)) (ri! (rw-bio-ms) (now)) (lpi! i 0 0) (snd-ui! 23))
+                    2 (do (flash! 7 (lpf i 2) (lpf i 3) (lpf i 4) 0.0 0.0 0.0 2.0 500) (lpi! i 0 0) (splice! (lpi i 1)) (snd-ui! 23))
+                    3 (when (< (p-shield 0) 100) (lpi! i 0 0) (shield-full!))
+                    (do (lpi! i 0 0) (when (= (ri (rw-launcher)) 0) (take-launcher!))))))))))
+    (when (and (= (ri (rw-raised)) 0) (and (< had (bigo-brood-price)) (>= (ri (rw-bio)) (bigo-brood-price)))) (toast! 19 0))))
+
+;; what the city left out for you
+(defn pickups-tick! [] : Unit
+  (dotimes [i (ri (tw-tk-n))]
+    (let [k (tki i 4)]
+      (when (and (>= k 0) (and (< (len2 (- (tkf i 1) (p-x 0)) (- (tkf i 3) (p-z 0))) (f32 (bigo-pickup-radius))) (< (fabs (- (tkf i 2) (p-y 0))) 8.0)))
+        (when (and (hero-up?) (not (or (and (= k 2) (>= (p-shield 0) 100)) (and (= k 3) (!= (ri (rw-launcher)) 0)))))
+          (tw-take! (tki i 0)) (tki! i 4 -1)
+          (flash! 7 (tkf i 1) (tkf i 2) (tkf i 3) 0.0 0.0 0.0 3.0 700)
+          (case k
+            0 (do (ri+! (rw-crates) 1) (pay! (bigo-xp-per-crate) 0) (toast! 7 0) (snd-ui! 23))
+            1 (do (ri+! (rw-shrines) 1) (ri! (rw-flow) (min-i (bigo-flow-max) (+ (ri (rw-flow)) (bigo-flow-per-shrine)))) (toast! 8 0) (snd-ui! 21) (offer! 1))
+            2 (shield-full!)
+            (take-launcher!)))))))
+
+;; ---- somebody is hurt, somebody dies ----------------------------------------------------------------------------------------------------------------------------------------
+;; by: 0 you, 1 yours, 2 the city itself (nobody is paid)
+(defn be-hurt! [(i : I32) (n0 : I32) (by : I32)] : Unit
+  (when (live? i)
+    (let [k (be i (b-kind)) n (cond (= k 6) (rig-takes i n0) (= k 7) (min-i n0 (duck-hit-cap)) :else n0)]
+      (be! i (b-flash) (now)) (be! i (b-by) by) (be! i (b-last) (now))
+      (when (and (= by 0) (= k 1)) (be! i (b-tgt) -1))
+      (when (and (= k 7) (duck-shrugs? i)) (set! n 0))
+      (be! i (b-hp) (- (be i (b-hp)) n))
+      (when (<= (be i (b-hp)) 0) (be-die! i by)))))
+(defn be-die! [(i : I32) (by : I32)] : Unit
+  (let [k (be i (b-kind)) st (be i (b-strain)) side (be i (b-side)) (x : F32) (bf i (b-x)) (y : F32) (bf i (b-y)) (z : F32) (bf i (b-z)) yours (< by 2)]
+    (be! i (b-dead) (max-i 1 (now))) (be! i (b-hp) 0) (be! i (b-until) (+ (now) (case k 6 60000 7 3500 5 (rival-corpse-ms) 8 6000 9 9000 2 4000 11 300 1600)))
+    (snd-at! 6 x y z)
+    (when (and (< by 2) (and (!= side 1) (!= k 3))) (ri+! (rw-kills) 1) (ri+! (rw-breaker-kills) 1))
+    (when (!= side 1)
+      (case k
+        1 (do
+            (when yours (pay! (+ (bigo-xp-per-kill (be i (b-cls))) (bigo-strain-xp st)) (bigo-flow-per-kill (be i (b-cls)))))
+            (drop! 1 (bigo-biomatter 1 st) x y z)
+            (when (> st 0) (drop! 2 st x y z))
+            (when yours
+              (maybe-drops! 1 (if (= st 4) 5 1) x y z)
+              (when (= by 0) (kill-perks! i x y z))))
+        2 (do (when yours (pay! (bigo-bug-xp (be i (b-cls))) (bigo-bug-flow (be i (b-cls)))) (toast! 13 0) (maybe-drops! 2 2 x y z)) (drop! 1 (bigo-biomatter 2 0) x y z))
+        4 (do (when yours (ri+! (rw-men-kills) 1) (pay! (bigo-men-xp (ri (rw-men-level))) (bigo-men-flow)) (maybe-drops! 4 4 x y z)) (drop! 1 (bigo-biomatter 4 0) x y z))
+        5 (do (when yours (pay! (rival-xp) (rival-flow)) (toast! 15 0) (ri+! (rw-pend-notes) 1) (maybe-drops! 4 4 x y z)) (rival-fell! i) (drop! 1 (bigo-biomatter 5 0) x y z))
+        6 (rig-fell! i yours)
+        7 (duck-fell! i yours)
+        8 (when yours (pay! (hound-xp (be i (b-cls))) (hound-flow)) (maybe-drops! 4 0 x y z))
+        9 (when yours (pay! (raptor-xp (ri (rw-raptor-n))) (raptor-flow)) (drop! 1 6 x y z))
+        unit))))
+(defn maybe-drops! [(shield-kind : I32) (launcher-kind : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (do (when (< (rr 100) (bigo-shield-drop-pct shield-kind)) (drop! 3 1 (+ x 1.5) y z))
+      (when (and (= (ri (rw-launcher)) 0) (< (rr 1000) (bigo-launcher-drop-permille launcher-kind))) (drop! 4 1 (- x 1.5) y z))))
+(defn fight-card [] : I32 (cond (driving?) -1 (has? 0) 0 (has? 1) 1 (has? 2) 2 (has? 3) 3 :else -1))
+(defn kill-perks! [(i : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (do
+    (when (and (= (fight-card) 3) (< (be-hero i) (f32 (bigo-butcher-touch))))
+      (hero-heal! (bigo-butcher-heal))
+      (let [w (p-weapon 0)] (when (> (wpn-ammo-max w) 0) (set-ammo! 0 w (wpn-ammo-max w)) (set-p-reload-timer! 0 0))))
+    (if (and (has? 8) (do (ri+! (rw-grave) 1) (and (>= (ri (rw-grave)) (bigo-grave-every)) (< (allies 2) (bigo-grave-cap)))))
+        (do (ri! (rw-grave) 0) (ally! 2 0 x y z) unit)
+        (when (and (> (part 12) 0) (and (< (allies 1) (bigo-crypt-cap (part 12))) (and (< (be-hero i) (f32 (bigo-crypt-reach-m))) (< (rr 100) (bigo-crypt-rise-pct (part 12))))))
+          (ally! 1 0 x y z) unit))))
+
+;; ---- the zombies that are yours ----------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn allies [(kind : I32)] : I32
+  (let [n 0] (dotimes [i (be-n)] (when (and (live? i) (and (= (be i (b-side)) 1) (or (< kind 0) (= (be i (b-ally)) kind)))) (set! n (+ n 1)))) n))
+(defn ally! [(kind : I32) (strain : I32) (x : F32) (y : F32) (z : F32)] : I32
+  (let [lv (ri (rw-level)) (sz : F32) (* 0.01 (f32 (bigo-strain-size-pct strain))) power (if (= kind 3) (bigo-brood-power-pct (ri (+ (rw-harvest) strain))) 100)
+        hp (case kind 0 (bigo-clone-hp) 1 (bigo-crypt-hp) 2 (bigo-ally-hp) (/ (* (/ (* (bigo-brood-hp) (bigo-strain-hp-pct strain)) 100) (if (= strain 0) 100 power)) 100))
+        bite (case kind 0 (bigo-clone-bite (part 11)) 1 (bigo-crypt-bite (part 12)) 2 (bigo-ally-bite lv) (/ (* (/ (* (bigo-brood-bite lv) (bigo-strain-bite-pct strain)) 100) (if (= strain 0) 100 power)) 100))
+        i (be-new! 1 1 x y z hp (* 1.0 sz) (* 6.2 sz) (* 0.016 (* (f32 (bigo-ally-speed)) (* 0.01 (f32 (bigo-strain-speed-pct strain))))))]
+    (when (>= i 0)
+      (be! i (b-ally) kind) (be! i (b-strain) strain) (be! i (b-dmg) bite) (be! i (b-power) power) (be! i (b-tgt) -2)
+      (be! i (b-throw) (+ (now) 2500))
+      (when (= kind 1) (be! i (b-until) (+ (now) (bigo-crypt-life-ms))))
+      (flash! 8 x y z x (+ y 12.0) z 2.6 700))
+    i))
+;; which strain rises next: as your harvest is
+(defn brood-next [] : I32
+  (let [best 0 top 0]
+    (loop [s 1]
+      (when (< s 6)
+        (let [w 0] (dotimes [i (be-n)] (when (and (live? i) (and (= (be i (b-side)) 1) (and (= (be i (b-ally)) 3) (= (be i (b-strain)) s)))) (set! w (+ w 1))))
+          (let [v (bigo-brood-score (ri (+ (rw-harvest) s)) w)] (when (> v top) (set! top v) (set! best s))))
+        (recur (+ s 1))))
+    best))
+(defn raise-horde! [] : I32
+  (let [room (- (bigo-brood-max) (allies 3)) pays (/ (ri (rw-bio)) (bigo-brood-price)) n (min-i room pays) rose 0]
+    (cond
+      (or (not (hero-up?)) (or (driving?) (!= (ri (rw-phase)) 1))) 0
+      (<= room 0) (do (toast! 17 0) 0)
+      (<= pays 0) (do (toast! 18 (- (bigo-brood-price) (ri (rw-bio)))) 0)
+      :else
+        (do
+          (dotimes [k n]
+            (let [(a : F32) (+ (p-yaw 0) (+ 70.0 (/ (* 220.0 (+ (f32 k) 0.5)) (f32 n)))) (d : F32) (if (= (be-box (+ (p-x 0) (* 7.0 (fwd-x a))) (p-y 0) (+ (p-z 0) (* 7.0 (fwd-z a))) 1.2 6.0) 0) 7.0 1.5)]
+              (when (>= (ally! 3 (brood-next) (+ (p-x 0) (* d (fwd-x a))) (p-y 0) (+ (p-z 0) (* d (fwd-z a)))) 0) (set! rose (+ rose 1)))))
+          (ri+! (rw-bio) (- 0 (* rose (bigo-brood-price)))) (ri+! (rw-raised) rose) (toast! 16 rose) (snd-ui! 22)
+          rose))))
+(defn vat-tick! [] : Unit
+  (when (and (> (part 11) 0) (< (allies 0) (bigo-clone-count (part 11))))
+    (when (= (ri (rw-vat)) 0) (ri! (rw-vat) (+ (now) (if (= (allies 0) 0) 600 (bigo-clone-regrow-ms)))))
+    (when (>= (now) (ri (rw-vat))) (ri! (rw-vat) 0) (ally! 0 0 (- (p-x 0) (* 5.0 (fwd-x (p-yaw 0)))) (p-y 0) (- (p-z 0) (* 5.0 (fwd-z (p-yaw 0))))))))
+
+;; ---- the backpack ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn powered [(v : I32)] : I32 (pct v (bigo-generator-damage-pct (part 3))))
+(defn w-dmg [(w : I32)] : I32 (powered (bigo-weapon-damage w (max-i 1 (part w)))))
+(defn w-cool [(w : I32)] : I32 (pct (bigo-weapon-cooldown-ms w (max-i 1 (part w))) (bigo-amplifier-cooldown-pct (part 4))))
+(defn w-range [(w : I32)] : F32 (f32 (pct (bigo-weapon-range w) (bigo-titanium-range-pct (part 5)))))
+(defn pack-x [] : F32 (p-x 0)) (defn pack-y [] : F32 (+ (p-y 0) 5.6)) (defn pack-z [] : F32 (p-z 0))
+;; what the pack does to whom it hits, besides hurting it: the Cryo-Vent, and FROST and ROT if they are in you
+(defn pack-touch! [(i : I32)] : Unit
+  (do
+    (when (> (part 10) 0) (be! i (b-chill) (+ (now) (bigo-cryo-ms))))
+    (when (> (spliced 1) 0) (be! i (b-frost) (+ (now) (bigo-splice-frost-ms))))
+    (when (> (spliced 2) 0) (be! i (b-rot) (+ (now) (* 1000 (bigo-splice-rot-s)))) (be! i (b-rot-n) (bigo-splice-rot (spliced 2) (ri (rw-level)))))))
+(defn fire-laser! [(beams : I32) (range : F32) (dmg : I32)] : Unit
+  (let [shot 0 (last : F32) -1.0]
+    (dotimes [b beams]
+      (let [at -1 (best : F32) range]
+        (dotimes [i (be-n)]
+          (when (foe? i)
+            (let [(d : F32) (- (be-hero i) (bf i (b-r)))]
+              (when (and (< d best) (> d last)) (when (line-clear? (pack-x) (pack-y) (pack-z) (bf i (b-x)) (be-chest i) (bf i (b-z))) (set! best d) (set! at i))))))
+        (when (>= at 0)
+          (set! last best) (set! shot (+ shot 1))
+          (flash! 1 (pack-x) (pack-y) (pack-z) (bf at (b-x)) (be-chest at) (bf at (b-z)) 0.3 130)
+          (pack-touch! at) (be-hurt! at dmg 0))))
+    (when (> shot 0) (snd-ui! 24))))
+;; everybody near (x, z), push: away from it
+(defn blast! [(x : F32) (y : F32) (z : F32) (r : F32) (dmg : I32) (push : F32) (by : I32)] : Unit
+  (do
+    (dotimes [i (be-n)]
+      (when (and (live? i) (!= (be i (b-side)) 1))
+        (let [(d : F32) (- (be-dist i x z) (bf i (b-r)))]
+          (when (and (< d r) (< (fabs (- (be-chest i) y)) (+ r 26.0)))
+            (when (> push 0.0) (be-knock! i (- (bf i (b-x)) x) (- (bf i (b-z)) z) push 0))
+            (when (= by 0) (pack-touch! i))
+            (be-hurt! i (if (< d (* 0.5 r)) dmg (pct dmg (bigo-shell-splash-pct))) by)))))
+    (flash! 3 x y z x y z r 420)
+    (snd-at! 20 x y z)))
+;; the way to the thickest of them within range: who has the most company
+(defn thickest [(range : F32) (not-near : I32)] : I32
+  (let [at -1 best 0]
+    (dotimes [i (be-n)]
+      (when (and (foe? i) (and (< (be-hero i) range) (or (< not-near 0) (> (be-dist i (bf not-near (b-x)) (bf not-near (b-z))) 22.0))))
+        (let [n 1] (dotimes [j (be-n)] (when (and (foe? j) (and (!= i j) (< (be-dist j (bf i (b-x)) (bf i (b-z))) 18.0))) (set! n (+ n 1))))
+          (when (and (> n best) (sees? i (pack-x) (pack-y) (pack-z))) (set! best n) (set! at i)))))
+    at))
+(defn slug! [(dx : F32) (dz : F32) (range : F32) (wide : F32) (dmg0 : I32) (carry : I32)] : Unit
+  (let [(x : F32) (pack-x) (z : F32) (pack-z) dmg dmg0 (last : F32) -1.0 (end : F32) (ray-world x (pack-y) z dx 0.0 dz range)]
+    (loop [g 0]
+      (let [at -1 (best : F32) end]
+        (dotimes [i (be-n)]
+          (when (foe? i)
+            (let [(ax : F32) (- (bf i (b-x)) x) (az : F32) (- (bf i (b-z)) z) (a : F32) (+ (* ax dx) (* az dz))]
+              (when (and (and (> a last) (and (> a 0.0) (< a best))) (< (fabs (- (* ax dz) (* az dx))) (+ wide (bf i (b-r))))) (set! best a) (set! at i)))))
+        (when (and (>= at 0) (< g 24))
+          (set! last best) (pack-touch! at) (be-hurt! at dmg 0) (set! dmg (pct dmg carry))
+          (recur (+ g 1)))))
+    (flash! 2 x (pack-y) z (+ x (* dx end)) (pack-y) (+ z (* dz end)) 0.5 260)
+    (snd-ui! 25)))
+(defn fire-rail! [] : Unit
+  (let [at -1 best 0 (range : F32) (w-range 1)]      ; the line with the most of them on it
+    (dotimes [i (be-n)]
+      (when (and (foe? i) (< (be-hero i) range))
+        (let [(d : F32) (fmax2 0.1 (be-hero i)) (dx : F32) (/ (- (bf i (b-x)) (p-x 0)) d) (dz : F32) (/ (- (bf i (b-z)) (p-z 0)) d) n 0]
+          (dotimes [j (be-n)]
+            (when (foe? j)
+              (let [(ax : F32) (- (bf j (b-x)) (p-x 0)) (az : F32) (- (bf j (b-z)) (p-z 0)) (a : F32) (+ (* ax dx) (* az dz))]
+                (when (and (and (> a 0.0) (< a range)) (< (fabs (- (* ax dz) (* az dx))) 4.0)) (set! n (+ n 1))))))
+          (when (and (> n best) (sees? i (pack-x) (pack-y) (pack-z))) (set! best n) (set! at i)))))
+    (when (>= at 0)
+      (let [(d : F32) (fmax2 0.1 (be-hero at))] (slug! (/ (- (bf at (b-x)) (p-x 0)) d) (/ (- (bf at (b-z)) (p-z 0)) d) range (f32 (bigo-rail-width)) (w-dmg 1) (bigo-rail-carry-pct))))))
+(defn shell-at! [(i : I32) (r : F32) (dmg : I32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (y : F32) (be-chest i) (z : F32) (bf i (b-z))]
+    (flash! 13 (pack-x) (pack-y) (pack-z) x y z 1.0 160) (blast! x y z r dmg 0.7 0)))
+(defn fire-cannon! [(range : F32)] : Unit
+  (let [a (thickest range -1) lv (part 2)]
+    (when (>= a 0)
+      (let [b (if (> (bigo-cannon-shells lv) 1) (thickest range a) -1)]
+        (shell-at! a (f32 (bigo-cannon-radius lv)) (w-dmg 2))
+        (when (>= b 0) (shell-at! b (f32 (bigo-cannon-radius lv)) (w-dmg 2)))))))
+(defn hero-speed [] : F32 (len2 (p-vx 0) (p-vz 0)))
+(defn pack-tick! [] : Unit
+  (let [drv (driving?) w (p-weapon 0) am (if (> (wpn-ammo-max w) 0) (ammo 0 w) 1) trig (or drv (and (hero-up?) (!= (gi (g-cmd-fire)) 0)))
+        shot (and (not drv) (and (> (p-is-shooting 0) 0) (= (ri (rw-was-shot)) 0))) last (and shot (and (= (ri (rw-last-ammo)) 1) (= am 0))) fight (fight-card) (range : F32) (w-range 0)]
+    (ri! (rw-was-shot) (p-is-shooting 0)) (ri! (rw-last-ammo) am)
+    (if (has? 7)
+        (if trig
+            (do (when (and (!= (ri (rw-ambush)) 0) (not drv)) (fire-laser! (bigo-ambush-beams) range (pct (w-dmg 0) (bigo-ambush-damage-pct))))
+                (ri! (rw-ambush) 0) (ri! (rw-held) (now)))
+            (when (and (= (ri (rw-ambush)) 0) (>= (- (now) (ri (rw-held))) (bigo-cold-ms))) (ri! (rw-ambush) 1) (toast! 3 0)))
+        (ri! (rw-ambush) 0))
+    (ri! (rw-still) (if (and (< (hero-speed) 0.08) (not drv)) (+ (ri (rw-still)) 16) 0))
+    (when (not (and (has? 12) (and (!= (ri (rw-air)) 0) (not drv))))
+      (when (and (= fight 0) last)
+        (let [i (aimed-at (f32 (bigo-shell-range)))] (when (>= i 0) (shell-at! i (f32 (bigo-shell-radius)) (bigo-shell-damage (ri (rw-level)))))))
+      (when (and (= fight 1) (and shot (>= (ri (rw-still)) (bigo-still-ms))))
+        (slug! (fwd-x (p-yaw 0)) (fwd-z (p-yaw 0)) (f32 (bigo-slug-range)) (f32 (bigo-slug-width)) (bigo-slug-damage (ri (rw-level))) (bigo-slug-carry-pct)) (ri! (rw-still) 0))
+      (when trig
+        (when (and (has? 9) (and (> (ri (rw-men-on)) 0) (>= (now) (ri (rw-next-public)))))
+          (fire-laser! (bigo-public-beams (ri (rw-men-on))) range (w-dmg 0)) (ri! (rw-next-public) (+ (now) (w-cool 0))))
+        (when (not (or (and (= fight 2) (< (* (hero-speed) 112.5) (f32 (bigo-shark-kmh)))) (and (= fight 1) (>= (hero-speed) 0.08))))
+          (dotimes [wp 3]
+            (when (and (> (part wp) 0) (and (>= (now) (ri (+ (rw-next-fire) wp))) (not (and (= wp 0) (or (= fight 0) (= fight 1))))))
+              (let [cd (cond (= fight 2) (pct (w-cool wp) (bigo-shark-cooldown-pct)) (= fight 3) (pct (w-cool wp) (bigo-butcher-cooldown-pct)) :else (w-cool wp))
+                    (rg : F32) (if (= fight 3) (f32 (bigo-butcher-range)) (w-range wp))]
+                (case wp 0 (fire-laser! (bigo-laser-beams (part 0)) rg (w-dmg 0)) 1 (fire-rail!) (fire-cannon! rg))
+                (ri! (+ (rw-next-fire) wp) (+ (now) cd))))))))))
+
+;; ---- what you carry in your body, and what it does ----------------------------------------------------------------------------------------------------------------------------------------------------
+(defn body-tick! [] : Unit
+  (do
+    ;; BREAKER: the shield breaking, and coming back
+    (when (has? 5)
+      (when (and (> (ri (rw-shield-was)) 0) (<= (p-shield 0) 0))
+        (blast! (p-x 0) (+ (p-y 0) 3.0) (p-z 0) (f32 (bigo-breaker-radius)) (bigo-breaker-damage (ri (rw-level))) 1.6 0) (ri! (rw-breaker-kills) 0))
+      (if (and (<= (p-shield 0) 0) (< (ri (rw-breaker-kills)) (bigo-breaker-kills))) (set-p-shield-regen-timer! 0 (c-shield-regen-delay))
+          (when (<= (p-shield 0) 0) (set-p-shield! 0 100) (ri! (rw-breaker-kills) 0))))
+    (ri! (rw-shield-was) (p-shield 0))
+    ;; GETAWAY: on foot you bleed
+    (when (and (has? 10) (and (not (driving?)) (>= (- (now) (ri (rw-bleed))) (bigo-getaway-bleed-ms))))
+      (ri! (rw-bleed) (now)) (when (> (p-health 0) (bigo-getaway-bleed-floor)) (set-p-health! 0 (- (p-health 0) 1))))
+    ;; rot in you
+    (when (and (< (now) (ri (rw-rot-until))) (>= (- (now) (ri (rw-rot-ms))) (bigo-rot-tick-ms))) (ri! (rw-rot-ms) (now)) (hero-hurt! 1 (p-x 0) (p-z 0) 1 1))
+    ;; METEOR
+    (if (= (p-on-ground 0) 0)
+        (do (when (= (ri (rw-air)) 0) (ri! (rw-air) 1) (rf! (rw-peak) (p-y 0))) (rf! (rw-peak) (fmax2 (rf (rw-peak)) (p-y 0))))
+        (when (!= (ri (rw-air)) 0)
+          (ri! (rw-air) 0)
+          (let [fall (i32 (- (rf (rw-peak)) (p-y 0)))]
+            (when (and (has? 12) (and (>= fall (bigo-meteor-min-fall)) (not (driving?))))
+              (blast! (p-x 0) (+ (p-y 0) 1.0) (p-z 0) (f32 (bigo-meteor-radius fall)) (bigo-meteor-damage fall (ri (rw-level))) 1.2 0)))))))
+;; how fast you are let to go: frost, teeth, fear; JITTER in you
+(defn stride [] : F32
+  (let [(k : F32) (+ 1.0 (* 0.01 (f32 (bigo-splice-speed-pct (spliced 3)))))]
+    (when (< (now) (ri (rw-frost-until))) (set! k (* k (- 1.0 (* 0.01 (f32 (bigo-frost-slow-pct)))))))
+    (when (< (now) (ri (rw-grip-until))) (set! k (* k (* 0.01 (f32 (ri (rw-grip-pct)))))))
+    (when (< (now) (ri (rw-fear-until))) (set! k (* k 0.62)))
+    k))
+(defn grip! [(ms : I32) (p : I32)] : Unit (do (ri! (rw-grip-until) (+ (now) ms)) (ri! (rw-grip-pct) p)))
+
+;; ---- the launcher, and its jets --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn rocket! [] : I32
+  (if (and (!= (ri (rw-launcher)) 0) (and (hero-up?) (>= (now) (ri (rw-rocket-ms)))))
+      (let [(dx : F32) (aim-x (p-yaw 0) (p-pitch 0)) (dy : F32) (aim-y (p-pitch 0)) (dz : F32) (aim-z (p-yaw 0) (p-pitch 0)) (x : F32) (p-x 0) (y : F32) (+ (p-y 0) 4.0) (z : F32) (p-z 0)
+            (t : F32) (ray-world x y z dx dy dz 190.0) i (be-ray x y z dx dy dz t 0.8 false) (tt : F32) (- (gf (g-ray-t)) 0.5)]
+        (ri! (rw-rocket-ms) (+ (now) 1300))
+        (flash! 13 x y z (+ x (* dx tt)) (+ y (* dy tt)) (+ z (* dz tt)) 1.2 200)
+        (blast! (+ x (* dx tt)) (+ y (* dy tt)) (+ z (* dz tt)) 20.0 (pct 260 (bigo-growth-pct (ri (rw-level)))) 1.1 0)
+        (cars-blast! (+ x (* dx tt)) (+ y (* dy tt)) (+ z (* dz tt)) 20.0 200 1)
+        (gi! (g-shake) 8) 1)
+      0))
+(defn jets-tick! [] : Unit
+  (when (and (!= (ri (rw-launcher)) 0) (hero-up?))
+    (if (and (!= (p-in-jump 0) 0) (and (= (p-on-ground 0) 0) (and (> (abi 0 (ab-air)) 16) (= (abi 0 (ab-st)) 0))))
+        (if (> (ri (rw-jet)) 0)
+            (do (ri! (rw-jet) (max-i 0 (- (ri (rw-jet)) (* 16 (bigo-jet-burn))))) (set-p-vy! 0 (fmin2 (mu (bigo-jet-climb)) (+ (p-vy 0) (mu (bigo-jet-push))))))
+            (set-p-vy! 0 (fmax2 (p-vy 0) (- 0.0 (mu (bigo-jet-fall))))))
+        (when (!= (p-on-ground 0) 0) (ri! (rw-jet) (min-i (bigo-jet-fuel) (+ (ri (rw-jet)) (* 16 (bigo-jet-fill)))))))))
+;; CLIMBER in you: hold jump against a wall
+(defn wallclimb-tick! [] : Unit
+  (if (!= (p-on-ground 0) 0) (ri! (rw-climbed) 0)
+      (when (and (> (spliced 5) 0) (and (!= (p-in-jump 0) 0) (and (= (abi 0 (ab-st)) 0) (< (ri (rw-climbed)) (bigo-splice-climb-ms (spliced 5))))))
+        (let [(x : F32) (ar-way-x 0) (z : F32) (ar-way-z 0) (l : F32) (len2 x z)]
+          (when (and (> l 0.3) (> (arw-face! (p-x 0) (+ (p-y 0) 2.0) (p-z 0) (/ x l) (/ z l) 2.6) 0)) (ri+! (rw-climbed) 16) (set-p-vy! 0 (fmax2 (p-vy 0) 0.5)))))))
+
+;; ---- offers ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn choice [(k : I32)] : I32 (ri (+ (rw-choice) k)))
+(defn choice-has? [(c : I32)] : Bool (or (= (choice 0) c) (or (= (choice 1) c) (= (choice 2) c))))
+(defn choice! [(c : I32)] : Unit (do (ri! (+ (rw-choice) (ri (rw-choice-n))) c) (ri+! (rw-choice-n) 1)))
+(defn offer-part! [] : Bool
+  (let [total 0 lv (ri (rw-level))]
+    (dotimes [p 13] (when (not (choice-has? (+ 13 p))) (set! total (+ total (bigo-part-weight p lv (part p))))))
+    (if (or (<= total 0) (>= (ri (rw-choice-n)) 3)) false
+        (let [pick (rr total) got -1]
+          (dotimes [p 13]
+            (when (and (< got 0) (not (choice-has? (+ 13 p))))
+              (set! pick (- pick (bigo-part-weight p lv (part p)))) (when (< pick 0) (set! got p))))
+          (choice! (+ 13 got)) true))))
+(defn offer-cards! [(most : I32)] : Unit
+  (let [kinds 0]
+    (dotimes [n most]
+      (let [m 0 got -1]
+        (dotimes [c 13] (when (and (not (has? c)) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (set! m (+ m 1))))
+        (when (> m 0)
+          (let [pick (rr m)]
+            (dotimes [c 13] (when (and (not (has? c)) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (when (= pick 0) (set! got c)) (set! pick (- pick 1))))
+            (when (>= got 0) (set! kinds (bit-or kinds (shl 1 (bigo-card-kind got)))) (choice! got))))))))
+(defn offer! [(from : I32)] : Unit
+  (do
+    (ri! (rw-choice-n) 0) (dotimes [k 3] (ri! (+ (rw-choice) k) -1))
+    (let [powers (bigo-offer-powers (+ (ri (rw-level)) 1) (if (= from 3) 2 from))]
+      (when (> powers 0) (offer-cards! 2) (when (= (ri (rw-choice-n)) 0) (set! powers 0)))
+      (loop [g 0] (when (and (and (< g 3) (offer-part!)) (= powers 0)) (recur (+ g 1))))
+      (if (= (ri (rw-choice-n)) 0) (do (ri! (rw-flow) (min-i (bigo-flow-max) (+ (ri (rw-flow)) 60))) (toast! 2 0))
+          (do (ri! (rw-from) from) (ri! (rw-phase) 2) (pause-set!) (snd-ui! 21))))))
+(defn offers-tick! [] : Unit
+  (when (= (ri (rw-phase)) 1)
+    (cond (> (ri (rw-pend-scrap)) 0) (do (ri+! (rw-pend-scrap) -1) (offer! 3))
+          (> (ri (rw-pend-notes)) 0) (do (ri+! (rw-pend-notes) -1) (offer! 2))
+          (> (ri (rw-pend-level)) 0) (do (ri+! (rw-pend-level) -1) (toast! 1 (+ (ri (rw-level)) 1)) (offer! 0))
+          :else unit)))
+(defn give-card! [(c : I32)] : Unit
+  (do (when (= (bigo-card-kind c) 0) (dotimes [k 4] (ri! (+ (rw-card) k) 0)))
+      (ri! (+ (rw-card) c) 1) (ri! (rw-held) (now)) (ri! (rw-bleed) (now)) (ri! (rw-breaker-kills) 0)))
+(defn choose! [(k : I32)] : I32
+  (let [c (if (and (>= k 0) (< k 3)) (choice k) -1) ph (ri (rw-phase))]
+    (cond
+      (or (< c 0) (and (!= ph 0) (!= ph 2))) 0
+      (= ph 0) (do (ri! (rw-ult) (- c 100)) (ri! (rw-phase) 1) (ri! (rw-beat) 1000) (dotimes [w 3] (ri! (+ (rw-next-fire) w) 1000)) (pause-set!) (snd-ui! 18) 1)
+      :else
+        (do (if (>= c 13) (do (ri! (+ (rw-part) (- c 13)) (min-i (bigo-part-max-level (- c 13)) (+ 1 (part (- c 13))))) (toast! (+ 60 (- c 13)) (part (- c 13))))
+                (do (give-card! c) (toast! (+ 80 c) 0)))
+            (ri! (rw-phase) 1) (pause-set!) (snd-ui! 18) (offers-tick!) 1))))
+
+;; ---- the ultimate ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn ultimate! [] : I32
+  (let [u (ri (rw-ult)) tier0 (min-i 3 (/ (ri (rw-flow)) 100))
+        tier (if (> tier0 0) tier0
+                 (if (or (not (has? 6)) (or (!= (ri (rw-borrow-until)) 0) (< (- (now) (ri (rw-blood-ms))) (bigo-blood-gap-ms)))) 0
+                     (if (<= (p-health 0) (bigo-blood-price)) (do (toast! 6 0) 0) (do (set-p-health! 0 (- (p-health 0) (bigo-blood-price))) (ri! (rw-blood-ms) (now)) 1))))
+        (r : F32) (f32 (bigo-ult-radius u tier)) dmg (bigo-ult-damage u tier) ms (bigo-ult-ms u tier) (x : F32) (p-x 0) (y : F32) (p-y 0) (z : F32) (p-z 0)]
+    (if (or (= tier 0) (or (not (hero-up?)) (!= (ri (rw-phase)) 1))) 0
+        (do
+          (ri! (rw-flow) 0)
+          (case u
+            0 (let [(dx : F32) (fwd-x (aim-yaw-now)) (dz : F32) (fwd-z (aim-yaw-now)) (len : F32) (+ 150.0 (* 4.0 r))]
+                (dotimes [i (be-n)]
+                  (when (foe? i)
+                    (let [(ax : F32) (- (bf i (b-x)) x) (az : F32) (- (bf i (b-z)) z) (a : F32) (+ (* ax dx) (* az dz))]
+                      (when (and (and (> a 0.0) (< a len)) (< (fabs (- (* ax dz) (* az dx))) (+ r (bf i (b-r))))) (be-hurt! i dmg 0)))))
+                (flash! 4 x (+ y 4.0) z (+ x (* dx len)) (+ y 4.0) (+ z (* dz len)) (+ r 2.0) 700))
+            1 (do (ri! (rw-freeze-until) (+ (now) ms)) (ri! (rw-shatter) (b2i (>= tier 3)))
+                  (dotimes [i (be-n)] (when (foe? i) (when (< (be-hero i) r) (be! i (b-frozen) (+ (now) ms)))))
+                  (flash! 6 x y z x y z r ms) (ring! x y z r 900))
+            2 (do (ri! (rw-will-until) (+ (now) ms)) (ri! (rw-will-tier) tier) (when (>= tier 2) (hero-heal! 40)) (ring! x y z 8.0 900))
+            3 (do (dotimes [i (be-n)] (when (and (foe? i) (< (be-hero i) r)) (be-hurt! i dmg 0))) (ring! x y z r 900))
+            4 (do (hero-heal! (/ (* dmg (ri (rw-max-hp))) 100)) (ring! x y z 14.0 900))
+            (do (dotimes [i (be-n)]
+                  (when (and (foe? i) (< (be-hero i) r))
+                    (be-knock! i (- (bf i (b-x)) x) (- (bf i (b-z)) z) (+ 1.4 (* 0.09 (- r (be-hero i)))) 900) (be-hurt! i dmg 0)))
+                (ring! x y z r 600)))
+          (toast! (+ 40 u) (* tier 100)) (snd-ui! 22) (gi! (g-shake) 10)
+          tier))))
+(defn freeze-tick! [] : Unit
+  (when (and (!= (ri (rw-freeze-until)) 0) (>= (now) (ri (rw-freeze-until))))
+    (ri! (rw-freeze-until) 0)
+    (when (!= (ri (rw-shatter)) 0)
+      (dotimes [i (be-n)] (when (and (foe? i) (> (be i (b-frozen)) 0)) (flash! 3 (bf i (b-x)) (be-chest i) (bf i (b-z)) 0.0 0.0 0.0 6.0 300) (be-hurt! i 9999 0))))))
+
+;; ---- a run --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn pause-set! [] : Unit (gi! (g-paused) (b2i (or (!= (ri (rw-want-pause)) 0) (and (rw-on?) (or (= (ri (rw-phase)) 0) (= (ri (rw-phase)) 2)))))))
+(defn run-begin! [(seed : I32) (kind : I32) (best : I32)] : Unit
+  (do
+    (ar-start! 0)
+    (zero-words! (be-at 0 0) (* 96 64)) (zero-words! (fxa 0 0) (* 96 12)) (zero-words! 3317760 512) (zero-words! 3321856 768)
+    (zero-words! (rw-base) 1024)
+    (ri! (rw-rng) (bit-xor seed 1540483477))
+    (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-touch) 1)
+    (ri! (rw-part) 1)
+    (town-begin! seed kind)
+    (respawn-at! 0 0.0 0.0 0.0) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-shield! 0 100) (set-p-yaw! 0 0.0) (gf! (g-cam-yaw) 0.0) (gf! (g-arv-hyaw) 0.0)
+    (arv-third!)
+    (dotimes [w 6] (set-ammo! 0 w (wpn-ammo-max w)))
+    (set-p-weapon! 0 (w-magnum)) (gi! (want-weapon) (w-magnum))
+    (ri! (rw-z-next) 400) (ri! (rw-cit-next) 0) (ri! (rw-hound-next) 60000) (ri! (rw-raptor-next) 0)
+    (foes-begin!) (cars-begin!)
+    ;; three ultimates of the six
+    (ri! (rw-choice-n) 0) (dotimes [k 3] (ri! (+ (rw-choice) k) -1))
+    (loop [g 0] (when (and (< (ri (rw-choice-n)) 3) (< g 200)) (let [u (+ 100 (rr 6))] (when (not (choice-has? u)) (choice! u))) (recur (+ g 1))))
+    (ri! (rw-phase) 0) (pause-set!)))
+(defn bigo-hero-hp [] : I32 100)
+(defn run-end! [] : Unit
+  (do (ri! (rw-phase) 3) (ri! (rw-end-ms) (now))
+      (ri! (rw-score) (+ (bigo-score (secs) (ri (rw-kills)) (ri (rw-level))) (ri (rw-bosses))))
+      (when (> (ri (rw-score)) (ri (rw-best))) (ri! (rw-best) (ri (rw-score))))
+      (snd-ui! 10)))
+(defn beat-tick! [] : Unit
+  (when (>= (now) (ri (rw-beat)))
+    (ri! (rw-beat) (+ (now) 1000))
+    (when (> (part 7) 0) (hero-heal! (bigo-mender-hp-per-s (part 7))))))
+;; before the engine's step: the way you aim, and how fast you may go
+(defn run-before! [] : Unit
+  (when (= (ri (rw-phase)) 1)
+    (cars-drive!)
+    (when (hero-up?)
+      (aim-tick!) (jets-tick!) (wallclimb-tick!)
+      ;; empty: it loads itself
+      (when (and (> (wpn-ammo-max (p-weapon 0)) 0) (and (<= (ammo 0 (p-weapon 0)) 0) (= (p-reload-timer 0) 0))) (set-p-in-reload! 0 1)))))
+(defn run-after! [] : Unit
+  (do
+    (when (!= (ri (rw-phase)) 0) (ri+! (rw-ms) 16))
+    (when (= (ri (rw-phase)) 1)
+      (stride-tick!)
+      (town-follow! (p-x 0) (p-z 0))
+      (beat-tick!) (claws-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
+    (cars-tick!) (foes-tick!)
+    (when (= (ri (rw-phase)) 1)
+      (freeze-tick!) (body-tick!)
+      (loop [g 0]
+        (when (and (>= (ri (rw-xp)) (bigo-xp-to-next (ri (rw-level)))) (< g 20))
+          (ri+! (rw-xp) (- 0 (bigo-xp-to-next (ri (rw-level))))) (ri+! (rw-level) 1) (ri+! (rw-pend-level) 1) (hero-heal! (bigo-level-heal))
+          (recur (+ g 1))))
+      (borrowed-tick!)
+      (if (hero-up?) (offers-tick!) (run-end!)))))
+;; frost, teeth, JITTER: what is taken off (or put on) the step he has just made. It is asked of the walls again
+(defn stride-tick! [] : Unit
+  (let [(k : F32) (stride)]
+    (when (and (!= k 1.0) (and (= (abi 0 (ab-st)) 0) (not (driving?))))
+      (let [(x : F32) (+ (p-px 0) (* k (- (p-x 0) (p-px 0)))) (z : F32) (+ (p-pz 0) (* k (- (p-z 0) (p-pz 0))))]
+        (when (or (< k 1.0) (arw-free? x (p-y 0) z (arw-tall 0))) (set-p-x! 0 x) (set-p-z! 0 z))))
+    (when (> (p-x 0) (- (rf (tw-shore)) 1.0)) (sea-edge!))))
+(defn sea-edge! [] : Unit (when (not (driving?)) (set-p-y! 0 (p-y 0))))

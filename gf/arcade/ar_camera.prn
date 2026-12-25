@@ -133,15 +133,23 @@
       (gf! (g-fov) (gf (g-arv-fov)))
       (set-camera! (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
       true))
+;; with a gun out the view hangs over his right shoulder, so that he does not stand in front of what he shoots at; not into a wall
+(defn g-arv-side [] : I32 862)        ; F32
+(defn arv-shoulder! [] : F32
+  (let [(want : F32) (if (and (rw-on?) (and (not (arv-top?)) (not (driving?)))) 3.4 0.0) (yaw : F32) (gf (g-cam-yaw)) (now-at : F32) (gf (g-arv-side))]
+    (when (> want 0.0) (when (> (arw-face! (gf (g-aro-x)) (+ (p-y 0) 5.0) (gf (g-aro-z)) (right-x yaw) (right-z yaw) 5.0) 0) (set! want (fmax2 0.0 (- (gf (g-arw-t)) 1.4)))))
+    (gf! (g-arv-side) (if (< want now-at) want (+ now-at (* 0.10 (- want now-at)))))
+    (gf (g-arv-side))))
 (defn arv-behind! [(alpha : F32)] : Bool
   (let [out (arv-stand! alpha)
-        (hx : F32) (gf (g-aro-x))
+        (side : F32) (arv-shoulder!)
+        (hx : F32) (+ (gf (g-aro-x)) (* side (right-x (gf (g-cam-yaw)))))
         (feet : F32) (lerp-pos 0 1 alpha)
-        (hz : F32) (gf (g-aro-z))
+        (hz : F32) (+ (gf (g-aro-z)) (* side (right-z (gf (g-cam-yaw)))))
         (pitch : F32) (clamp-f (gf (g-cam-pitch)) (arv-pitch-min) (arv-pitch-max))
         (yaw : F32) (gf (g-cam-yaw))
-        (arm0 : F32) (/ (f32 (gi (g-arv-arm))) 1000.0)
-        (want-eye : F32) (if (!= (p-crouching 0) 0) 3.0 (arv-focus))
+        (arm0 : F32) (* (if (driving?) 1.45 1.0) (/ (f32 (gi (g-arv-arm))) 1000.0))
+        (want-eye : F32) (cond (driving?) 6.4 (!= (p-crouching 0) 0) 3.0 (and (rw-on?) (not (arv-top?))) 5.6 :else (arv-focus))
         (hy : F32) (fmin2 (+ feet (gf (g-arv-eye))) (- (arw-ceiling hx hz (+ feet 1.0)) 0.6))        ; not up in the landing he is under
         (r : F32) (* (- 0.0 yaw) 0.0174533)
         (p : F32) (* pitch 0.0174533)
@@ -268,7 +276,11 @@
     (arv-run-key!)
     ;; Shift runs here, it does not kneel; and there is nothing to shoot with yet (movement first)
     (gi! (g-cmd-crouch) (b2i (or (key-down? (kc-ctrl)) (or (key-down? (kc-c)) (any-pad-btn? (pb-b))))))
-    (gi! (g-cmd-fire) 0) (gi! (g-cmd-ability) 0) (gi! (g-cmd-reload) 0) (gi! (g-zoom) 0)
+    ;; (the square: no guns; in a run the page's button, the pad's trigger or the F key fires, and R and the shoulder buttons are the engine's)
+    (if (rw-on?) (gi! (g-cmd-fire) (b2i (or (!= (ri (rw-fire)) 0) (or (key-down? (kc-f)) (> (any-trigger 8) 0.25)))))
+        (do (gi! (g-cmd-fire) 0) (gi! (g-cmd-ability) 0) (gi! (g-cmd-reload) 0)))
+    (when (!= (p-weapon 0) (w-katana)) (gi! (g-cmd-ability) 0))
+    (gi! (g-zoom) 0)
     (arv-top-cmd!)
     (arv-run-cmd!)
     (arv-steer-cmd!)
