@@ -75,9 +75,10 @@
 
 ;; the way it looks: where it is going; standing, where it was going, until you turn it
 (defn ra-heading! [(p : I32) (speed : F32)] : Unit
-  (let [busy (!= (abi p (ab-st)) (st-foot))
+  (let [hid (and (= p 0) (covered?)) busy (!= (abi p (ab-st)) (st-foot))
         turned (> (fabs (arv-dyaw (apf p (ra-aim)) (p-yaw p))) 0.4)
-        (want : F32) (cond busy (yaw-to (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz))))
+        (want : F32) (cond (and hid (> (ri (cv-shot)) 0)) (p-yaw p)
+                           busy (yaw-to (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz))))
                            (> speed 0.05) (yaw-to (p-vx p) (p-vz p))
                            turned (p-yaw p)
                            :else (apf p (ra-yaw)))
@@ -102,8 +103,8 @@
         busy (!= st (st-foot))
         out (if busy (do (gf! (g-aro-x) (lerp-pos p 0 alpha)) (gf! (g-aro-z) (lerp-pos p 2 alpha)) 0)
                 (arw-outside! (lerp-pos p 0 alpha) y (lerp-pos p 2 alpha) (arw-tall p)))
-        (x : F32) (gf (g-aro-x)) (z : F32) (gf (g-aro-z))
-        (speed : F32) (len2 (p-vx p) (p-vz p))
+        (x : F32) (+ (gf (g-aro-x)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rx))) 0.0)) (z : F32) (+ (gf (g-aro-z)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rz))) 0.0))
+        (speed : F32) (if (= st (st-cover)) (rf (cv-go)) (len2 (p-vx p) (p-vz p)))
         (t : F32) (/ (+ (f32 (max-i 0 (- (abi p (ab-k)) 1))) alpha) (f32 (max-i 1 (abi p (ab-n)))))]
     (when (= (apf p 30) 0.0)
       (do (apf! p 30 1.0) (apf! p (ra-yaw) (p-yaw p)) (apf! p (ra-aim) (p-yaw p)) (apf! p (ra-mix) 1.0)))

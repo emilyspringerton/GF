@@ -76,7 +76,7 @@ for (const h of [6.2, 7.0, 7.4, 8.0, 8.2]) { const g = game(); g.box(F[0], 0, F[
   ok(high > 21 && far < -236 && laps >= 2, `the title's runner does the whole course and starts again (up to ${high.toFixed(0)}, ${laps} laps in ${(2600 * 16 / 1000).toFixed(0)} s)`); }
 
 // ---- random keys, everywhere in the square ----
-{ let s = 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; let inside = 0, long = 0, under = 0, stuck = 0, moves = 0, cam = 0, ticks = 0, nan = 0; const g = game(); const B = g.boxes();
+{ let s = 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; let inside = 0, long = 0, under = 0, stuck = 0, moves = 0, cam = 0, hid = 0, ticks = 0, nan = 0; const g = game(); const B = g.boxes();
   const hit = (px, y0, pz, y1, r) => B.some((b) => px + r > b[0] && px - r < b[1] && y1 > b[2] && y0 < b[3] && pz + r > b[4] && pz - r < b[5]);
   for (let r = 0; r < RUNS; r++) {
     let px, pz, yaw; do { const b = B[43 + Math.floor(rnd() * (B.length - 43))]; px = (b[0] + b[1]) / 2 + (rnd() - 0.5) * (b[1] - b[0] + 24); pz = (b[4] + b[5]) / 2 + (rnd() - 0.5) * (b[5] - b[4] + 24); yaw = Math.atan2(px - (b[0] + b[1]) / 2, pz - (b[4] + b[5]) / 2) * 57.3 + (rnd() - 0.5) * 80; } while (hit(px, 0.05, pz, TALL, WIDE)); g.x.sp_view_set(r % 3); g.put(px, 0, pz, (yaw + 360) % 360); let busy = 0;
@@ -84,14 +84,14 @@ for (const h of [6.2, 7.0, 7.4, 8.0, 8.2]) { const g = game(); g.box(F[0], 0, F[
       if (t % 12 === 0) { g.key(W, rnd() < 0.8); g.key(S, rnd() < 0.08); g.key(A, rnd() < 0.2); g.key(D, rnd() < 0.2); g.key(SHIFT, rnd() < 0.5); g.key(KNEEL, rnd() < 0.08); }
       if (t % 5 === 0) g.key(JUMP, rnd() < 0.5); if (t % 4 === 0) g.x.sp_mouse((rnd() - 0.5) * 70, (rnd() - 0.5) * 20);
       g.tick(); ticks++; const p = g.p; if (p.some(Number.isNaN)) nan++; if (p[1] < -1.2) under++;
-      if (g.busy) { if (!busy) moves++; busy++; if (busy > 60) long++; const y0 = p[1] + (g.busy === 1 ? TUCK : 0); if (hit(p[0], y0 + 0.04, p[2], p[1] + TALL - 0.04, WIDE - 0.04)) inside++; } else busy = 0;
+      if (g.busy) { if (!busy) moves++; busy = g.busy === 3 ? 0 : busy + 1; if (busy > 60) long++; if (g.busy === 3) hid++; const y0 = p[1] + (g.busy === 1 ? TUCK : 0); if (hit(p[0], y0 + 0.04, p[2], p[1] + (g.i(18) ? TALL / 2 : TALL) - 0.04, WIDE - 0.04)) inside++; } else busy = 0;
       if (hit(g.gf(54), g.gf(55), g.gf(56), g.gf(55), 0)) { cam++; if (process.env.V && cam < 14) console.log('camera', r % 3, 'busy', g.busy, 'hero', g.p.map((v) => v.toFixed(2)), 'cam', [54, 55, 56].map((k) => g.gf(k).toFixed(2)), 'free', g.gf(828).toFixed(2), 'kneel', g.i(18), B.filter((b) => g.gf(54) > b[0] && g.gf(54) < b[1] && g.gf(55) > b[2] && g.gf(55) < b[3] && g.gf(56) > b[4] && g.gf(56) < b[5]).map((b) => b.map((v) => v.toFixed(1)).join(' '))); }
     }
     // let go of everything: he has to be somewhere he can stand, and able to walk away
-    g.none(); g.tick(120); const q = g.p; if (hit(q[0], q[1] + 0.1, q[2], q[1] + TALL - 0.1, WIDE - 0.05) || !g.ground) stuck++;
+    g.none(); g.tick(20); if (g.busy === 3) { g.key(KNEEL); g.tick(2); g.key(KNEEL, false); } g.tick(100); const q = g.p; if (hit(q[0], q[1] + 0.1, q[2], q[1] + TALL - 0.1, WIDE - 0.05) || !g.ground) stuck++;
     else { let far = 0; for (const k of [W, S, A, D]) { g.key(k); g.tick(12); far = Math.max(far, Math.hypot(g.p[0] - q[0], g.p[2] - q[2])); g.key(k, false); } if (far < 1.5) stuck++; }
   }
-  ok(moves > RUNS * 0.2, `random keys: ${moves} moves in ${RUNS} runs, ${ticks} ticks`); ok(inside === 0, `never inside anything while climbing (${inside})`); ok(long === 0, 'no move goes on for ever'); ok(under === 0 && nan === 0, 'never under the street'); ok(stuck === 0, `never stuck (${stuck})`); ok(cam === 0, `the camera is never in a house (${cam})`); }
+  ok(moves > RUNS * 0.2, `random keys: ${moves} moves in ${RUNS} runs, ${ticks} ticks`); ok(inside === 0, `never inside anything while climbing (${inside})`); ok(hid > 100, `behind something for ${hid} of them`); ok(long === 0, 'no move goes on for ever'); ok(under === 0 && nan === 0, 'never under the street'); ok(stuck === 0, `never stuck (${stuck})`); ok(cam === 0, `the camera is never in a house (${cam})`); }
 { const run = () => { const g = game(); g.put(0, 0, 0); let s = 5; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; for (let t = 0; t < 900; t++) { if (t % 7 === 0) { g.key(W, rnd() < 0.8); g.key(SHIFT, rnd() < 0.6); g.key(JUMP, rnd() < 0.5); } g.tick(); } return g.p.join(); }; ok(run() === run(), 'the same keys give the same run'); }
 { const g = game(); const seen = []; for (let i = 0; i < 3; i++) { g.x.sp_view_next(); g.tick(80); seen.push(g.x.sp_view_get()); } ok(seen.join() === '1,2,0', `the view button goes round: top-down, first person, third (${seen})`); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -39,6 +39,7 @@ gf/arcade/ar_city.prn
 gf/arcade/ar_town.prn
 gf/arcade/ar_run.prn
 gf/arcade/ar_climb.prn
+gf/arcade/ar_cover.prn
 gf/arcade/ar_move.prn
 gf/arcade/ar_camera.prn
 gf/arcade/ar_body.prn

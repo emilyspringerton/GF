@@ -29,7 +29,7 @@
     (gf! (g-cam-yaw) 0.0) (gf! (g-cam-pitch) 0.0)
     (gi! (g-ar-on) 1)
     (gi! (g-ar-demo) demo)
-    (arv-reset!)
+    (arv-reset!) (dotimes [k 40] (ri! (+ (cv-on) k) 0))
     (gi! (g-phase) 1) (gi! (g-ui-t) 0) (gi! (g-paused) 0) (gi! (g-q-state) 0) (gi! (g-want-queue) 0)))
 
 ;; ---- the title's picture: he runs the square by himself, as a machine in an arcade does while nobody plays it ----------------------------------------

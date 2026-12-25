@@ -89,9 +89,9 @@
       <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg>
       <span>Run</span>
     </button>
-    <button id="btn-slide" class="act" type="button" data-key="slide">
+    <button id="btn-slide" class="act" type="button" data-key="slide" data-hide="0">
       <svg class="sign" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M4 17h13M13 12.5l4.5 4.5L13 21.5"/></svg>
-      <span>Slide</span>
+      <span id="slide-word">Slide</span>
     </button>
     <button id="btn-jump" class="act big" type="button" data-key="jump" data-near="0">
       <svg class="sign s0" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/></svg>
@@ -150,6 +150,12 @@
       <span id="lab-sound">Sound</span>
       <div class="pick" role="group" aria-labelledby="lab-sound">
         <button type="button" data-sound="1">On</button><button type="button" data-sound="0">Off</button>
+      </div>
+    </div>
+    <div class="set">
+      <span id="lab-music">Music</span>
+      <div class="pick" role="group" aria-labelledby="lab-music">
+        <button type="button" data-music="1">On</button><button type="button" data-music="0">Off</button>
       </div>
     </div>
     <button id="btn-done" class="slab" type="button">Done</button>

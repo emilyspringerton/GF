@@ -34,7 +34,7 @@
 (def chord false)
 (def held null)                 ; pointer id -> the button it is on
 
-(def shown-near -1) (def shown-breath -1) (def shown-run -1) (def was-moving 0) (def tip-until 0.0)
+(def shown-hide -1) (def shown-near -1) (def shown-breath -1) (def shown-run -1) (def was-moving 0) (def tip-until 0.0)
 
 ;; ---- the page ----------------------------------------------------------------------------------------------------------------------------------
 (defn doc [] : Any (js/global "document"))
@@ -131,7 +131,7 @@
       (data! (body) "stick" side)
       (press-one! "[data-stick-side]" "stickSide" side)
       (press-one! "[data-buzz]" "buzz" (if buzz "1" "0"))
-      (press-one! "[data-sound]" "sound" (if sound "1" "0"))))
+      (press-one! "[data-sound]" "sound" (if sound "1" "0")) (press-one! "[data-music]" "music" (if music "1" "0"))))
 (defn on-look-speed [(e : Any)] : Unit
   (do (set! look-speed (num (js/get (el "set-look") "value"))) (keep! "look" look-speed)))
 (defn on-pick [(e : Any)] : Unit
@@ -141,6 +141,7 @@
         (when (not (js/null? (js/get d "stickSide"))) (do (set! side (js/get d "stickSide")) (keep! "side" side)))
         (when (not (js/null? (js/get d "buzz"))) (do (set! buzz (= (js/get d "buzz") "1")) (keep! "buzz" (if buzz "1" "0")) (shell! "tap" 1)))
         (when (not (js/null? (js/get d "sound"))) (do (set! sound (= (js/get d "sound") "1")) (keep! "sound" (if sound "1" "0")) (ensure-audio!)))
+        (when (not (js/null? (js/get d "music"))) (do (set! music (= (js/get d "music") "1")) (keep! "music" (if music "1" "0")) (ensure-audio!)))
         (paint-settings!)))))
 
 ;; ---- hands: what they are ---------------------------------------------------------------------------------------------------------------------------
@@ -293,6 +294,7 @@
         (do (set! shown-near near)
             (data! (el "btn-jump") "near" near)
             (set-text! "jump-word" (cond (= near 1) "Over" (= near 2) "Climb" :else "Jump"))))
+      (let [c (js/call x "sp_cover")] (when (!= c shown-hide) (do (set! shown-hide c) (data! (el "btn-slide") "hide" c) (set-text! "slide-word" (cond (= c 2) "Leave" (= c 1) "Cover" :else "Slide")) (when (= c 2) (shell! "tap" 1)))))
       (when (!= breath shown-breath)
         (do (set! shown-breath breath)
             (js/set! (js/get (el "breath") "style") "strokeDashoffset" (str (- 100 breath)))
@@ -309,7 +311,7 @@
             (js/call x "sp_pad" 0 lx ly 0.0 0.0 0.0 0.0 0)))
       (js/call x "sp_frame" t)
       (when (and running (= view "play")) (fight-frame! t))
-      (sounds!)
+      (sounds!) (music-frame!)
       (js/call small-pen "putImageData" image 0 0)
       (js/call pen "drawImage" small 0 0 1280 720)
       (when (playing?) (words! t))))
@@ -385,6 +387,9 @@
     (js/call (js/call (js/call (js/call (js/call-fn (js/global "fetch") "arcade.wasm") "then" (callback on-response))
                                "then" (callback on-bytes))
                       "then" (callback on-game))
-             "catch" (callback trouble!))))
+             "catch" (callback trouble!))
+    ;; the music comes after, and without it the game is the same
+    (js/call (js/call (js/call (js/call-fn (js/global "fetch") "music.wasm") "then" (callback on-response)) "then" (callback on-bytes)) "then" (callback on-music) (callback no-music!))))
+(defn no-music! [(e : Any)] : Unit unit)
 
 (start (boot))

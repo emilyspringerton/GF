@@ -1,0 +1,33 @@
+;; shankphone/host/sh_beat.prn -- the music. music.wasm (gf/music.modules: SHANKPIT's soundtrack, every sample computed) renders it, this queues it.
+;; Which track, and whether the drums are in, is the run's to say (sp_hud 89, gf/arcade/ar_rogue.prn music-tick!): Meadow while you choose and set
+;; off, Zombie Night when it gets going. A pause fades it out; a new run starts it over.
+
+(def mus null)                  ; music.wasm's exports
+(def mus-gain null) (def mus-next 0.0) (def mus-track 0) (def mus-chase -1) (def mus-heard false)
+(def music true)
+
+(defn mus-wants? [] : Bool (and music (and running (and (= view "play") (= sheet "")))))
+(defn music-again! [] : Unit (set! mus-track 0))
+(defn on-music [(result : Any)] : Unit (do (set! mus (js/get (js/get result "instance") "exports")) (js/call mus "sp_music_volume" 50) (js/call mus "sp_music_soon" 1)))
+(defn mus-block! [] : Unit
+  (let [n (js/call mus "sp_music_render" 2048) rate (js/call mus "sp_music_rate") f (js/new "Float32Array" (js/get (js/get mus "memory") "buffer") (js/call mus "sp_music_addr") (* n 2))
+        buf (js/call actx "createBuffer" 2 n rate) l (js/call buf "getChannelData" 0) r (js/call buf "getChannelData" 1) s (js/call actx "createBufferSource")]
+    (do (dotimes [i n] (do (js/aset! l i (js/aget f (* i 2))) (js/aset! r i (js/aget f (+ (* i 2) 1)))))
+        (js/set! s "buffer" buf) (js/call s "connect" mus-gain) (js/call s "start" mus-next)
+        (set! mus-next (+ mus-next (/ n rate))))))
+;; every picture: what it should be, and a third of a second of it ahead
+(defn music-frame! [] : Unit
+  (when (and (not (js/null? mus)) (and (not (js/null? actx)) (= (js/get actx "state") "running")))
+    (let [t (js/get actx "currentTime") on (mus-wants?)]
+      (do
+        (when (js/null? mus-gain) (do (set! mus-gain (js/call actx "createGain")) (js/set! (js/get mus-gain "gain") "value" 0.0) (js/call mus-gain "connect" (js/get actx "destination"))))
+        (when (!= on mus-heard) (do (set! mus-heard on) (js/call (js/get mus-gain "gain") "setTargetAtTime" (if on 0.55 0.0) t 0.12)))
+        (when on
+          (let [w (h 89) track (mod w 100) chase (math/floor (/ w 100.0))]
+            (do
+              (cond (= mus-track 0) (do (set! mus-track track) (js/call mus "sp_music_restart" track))
+                    (!= track mus-track) (do (set! mus-track track) (js/call mus "sp_music_track" track))
+                    :else unit)
+              (when (!= chase mus-chase) (do (set! mus-chase chase) (js/call mus "sp_music_near" chase)))
+              (when (< mus-next (+ t 0.02)) (set! mus-next (+ t 0.05)))
+              (dotimes [k 4] (when (< mus-next (+ t 0.35)) (mus-block!))))))))))

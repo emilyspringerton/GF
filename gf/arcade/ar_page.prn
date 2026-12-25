@@ -15,7 +15,7 @@
     (dotimes [k 13] (do (hw! (+ 45 k) (part k)) (hw! (+ 58 k) (b2i (has? k))))) (dotimes [k 5] (do (hw! (+ 71 k) (ri (+ (rw-dna) (+ k 1)))) (hw! (+ 76 k) (spliced (+ k 1)))))
     (hw! 81 here) (hw! 82 (ri (tw-kind))) (hw! 83 (ri (tw-seed))) (hw! 84 (ri (rw-ambush))) (hw! 85 (if (!= (ri (rw-borrow-until)) 0) (+ 1 (/ (- (ri (rw-borrow-until)) (now)) 1000)) 0)) (hw! 86 (ri (rw-legend)))
     (hw! 87 (b2i (< (now) (ri (rw-will-until))))) (hw! 88 (b2i (< (now) (ri (rw-fear-until))))) (hw! 90 (b2i (and (!= (ri (rw-launcher)) 0) (>= (now) (ri (rw-rocket-ms)))))) (hw! 91 (ri (rw-crates))) (hw! 92 (ri (rw-shrines))) (hw! 93 (ri (tx 10))) (hw! 94 (ri (rw-men-kills))) (hw! 95 (bigo-dna-need 0))
-    (hw! 96 (ri (tx 2))) (hw! 97 (allies 3)) (hw! 98 (bigo-brood-max))
+    (hw! 96 (ri (tx 2))) (hw! 97 (allies 3)) (hw! 98 (bigo-brood-max)) (hw! 89 (+ (if (!= (ri (rw-mus)) 0) 6 2) (* 100 (ri (rw-mus-chase))))) (hw! 99 (sp-cover))
     (hud-at)))
 (defn district-here [] : I32 (if (town-wet? (p-x 0)) 13 (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0)))))
 

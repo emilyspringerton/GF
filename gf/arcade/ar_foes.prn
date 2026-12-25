@@ -219,7 +219,7 @@
               (when (>= (now) (be i (b-bite)))
                 (be! i (b-bite) (+ (now) (if blade 1150 (bigo-men-cooldown-ms lv))))
                 (if blade (do (be! i (b-c) (now)) (when (< d 9.5) (hero-hurt! (+ 14 (* 3 lv)) (bf i (b-x)) (bf i (b-z)) 4 0)))
-                    (let [miss (>= (rr 100) (if (> (hero-speed) 0.7) (- (bigo-men-hit-pct) 22) (bigo-men-hit-pct))) (o : F32) (if miss (* 5.0 (- (rrf) 0.5)) 0.0)]
+                    (let [miss (>= (rr 100) (cond (> (hero-speed) 0.7) (- (bigo-men-hit-pct) 22) (covered?) (pct (bigo-men-hit-pct) (cover-hit-pct)) :else (bigo-men-hit-pct))) (o : F32) (if miss (* 5.0 (- (rrf) 0.5)) 0.0)]
                       (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (hero-mid) (+ (p-z 0) o))
                       (when (not miss) (hero-hurt! (bigo-men-damage lv) (bf i (b-x)) (bf i (b-z)) 4 0))))))
         :else

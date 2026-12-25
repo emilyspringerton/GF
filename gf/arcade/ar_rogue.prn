@@ -488,6 +488,7 @@
       (when (and (> (wpn-ammo-max (p-weapon 0)) 0) (and (<= (ammo 0 (p-weapon 0)) 0) (= (p-reload-timer 0) 0))) (set-p-in-reload! 0 1)))))
 (defn run-after! [] : Unit
   (do
+    (arcv-out!)
     (when (!= (ri (rw-phase)) 0) (ri+! (rw-ms) 16))
     (when (= (ri (rw-phase)) 1)
       (stride-tick!)
@@ -501,7 +502,20 @@
           (ri+! (rw-xp) (- 0 (bigo-xp-to-next (ri (rw-level))))) (ri+! (rw-level) 1) (ri+! (rw-pend-level) 1) (hero-heal! (bigo-level-heal))
           (recur (+ g 1))))
       (borrowed-tick!)
-      (if (hero-up?) (offers-tick!) (run-end!)))))
+      (if (hero-up?) (offers-tick!) (run-end!)))
+    (music-tick!) (arcv-in!)))
+;; what plays (rules bigo-music-*, as in SHANKPIT's bigo_run.c): Meadow till it gets going, then Zombie Night; the drums while it is a fight
+(defn rw-mus [] : I32 440) (defn rw-mus-chase [] : I32 441) (defn rw-mus-kills [] : I32 442) (defn rw-mus-t [] : I32 443)
+(defn music-tick! [] : Unit
+  (when (>= (now) (ri (rw-mus-t)))
+    (let [near 0 big 0]
+      (ri! (rw-mus-t) (+ (now) 1000))
+      (dotimes [i (be-n)] (when (foe? i) (when (< (be-hero i) (f32 (bigo-music-near-m))) (set! near (+ near 1))) (when (or (= (be i (b-kind)) 7) (= (be i (b-kind)) 9)) (set! big 1))))
+      (when (> (bigo-music-going (secs) near (ri (rw-kills)) (ri (rw-men-on))) 0) (ri! (rw-mus) 1))
+      (ri! (rw-mus-chase) (bigo-music-chase near (ri (rw-men-on)) (- (ri (rw-kills)) (ri (rw-mus-kills)))))
+      (when (= big 1) (ri! (rw-mus) 1) (ri! (rw-mus-chase) 1))
+      (when (!= (ri (rw-phase)) 1) (ri! (rw-mus-chase) 0))
+      (ri! (rw-mus-kills) (ri (rw-kills))))))
 ;; frost, teeth, JITTER: what is taken off (or put on) the step he has just made. It is asked of the walls again
 (defn stride-tick! [] : Unit
   (let [(k : F32) (stride)]

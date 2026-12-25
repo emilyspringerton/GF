@@ -76,23 +76,24 @@
 
 ;; before the step
 (defn ar-before! [(p : I32)] : Unit
-  (let [jump (p-in-jump p)]
+  (let [jump (p-in-jump p) key (!= (p-crouching p) 0)]
     (when (and (!= (abi p (ab-st)) (st-foot)) (ar-moved-off? p)) (ar-let-go! p))
     (abf! p (ab-land) (if (and (!= (p-on-ground p) 0) (> (abi p (ab-air)) 10)) (clamp-f (* (f32 (abi p (ab-air))) 0.03) 0.3 1.0) (* (abf p (ab-land)) 0.88)))
     (abi! p (ab-air) (if (!= (p-on-ground p) 0) 0 (min-i 1000 (+ (abi p (ab-air)) 1))))
     (abi! p (ab-rest) (min-i 1000 (+ (abi p (ab-rest)) 1)))
     (if (= (abi p (ab-st)) (st-foot)) (ar-stay-low! p) (abi! p (ab-low) 0))
+    (when (= p 0) (arcv-before! key (!= jump 0)))
     (when (= (abi p (ab-st)) (st-foot))
       (do (ar-prompt! p)
           (ar-try-climb! p)))
-    (if (= (abi p (ab-st)) (st-foot))
-        (do (ar-run! p) (ar-head! p))
-        (do (ar-run-breath! p) (ar-hands-full! p)))
+    (cond (= (abi p (ab-st)) (st-foot)) (do (ar-run! p) (ar-head! p))
+          (= (abi p (ab-st)) (st-cover)) (ar-run-breath! p)                       ; his hands are his own: he shoots from there
+          :else (do (ar-run-breath! p) (ar-hands-full! p)))
     (abi! p (ab-jump-was) jump)))
 
 ;; after it
 (defn ar-after! [(p : I32)] : Unit
-  (when (!= (abi p (ab-st)) (st-foot)) (arcl-step! p)))
+  (cond (= (abi p (ab-st)) (st-foot)) unit (= (abi p (ab-st)) (st-cover)) (arcv-after!) :else (arcl-step! p)))
 
 (defn ar-move-all! [] : Unit
   (dotimes [p (max-players)]

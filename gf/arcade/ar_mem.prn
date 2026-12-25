@@ -23,7 +23,7 @@
 (defn st-foot [] : I32 0)
 (defn st-over [] : I32 1)             ; over something with a hand on top
 (defn st-up [] : I32 2)               ; up onto something
-(defn st-cover [] : I32 3)            ; (next)
+(defn st-cover [] : I32 3)            ; behind something (ar_cover.prn)
 (defn st-swim [] : I32 4)             ; (later)
 (defn st-ride [] : I32 5)             ; (later)
 

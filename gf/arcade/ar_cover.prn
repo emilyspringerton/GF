@@ -1,0 +1,208 @@
+;; gf/arcade/ar_cover.prn -- behind something: SHANKPIT's cover (packages/simulation/cover.c), asked of GF's world.
+;;
+;; The crouch key with something to hide behind in reach takes you to it; held down while you run or slide, it takes the first that comes. Low (a
+;; crate, a car): you kneel, and shoot over it or round its end. High (a wall): you stand, and shoot round its end only. A tap of the trigger is a
+;; blind shot, arm over and the rest of you behind; held, you come out. The stick moves you along it, away from it lets go; the jump key goes over
+;; it or up it. Every number and choice is shared/cover_rules.prn's.
+;;
+;; How it is done here: he stays where he hides. The gun is somewhere else, so for the engine's step (which fires it) the body is put where the gun
+;; is and brought back after; and while he is out, for as long as the others look for him, he is out there too (arcv-out!, arcv-in!).
+
+(defn cv-on [] : I32 400)             ; 0 no, 1 on the way to it, 2 behind it
+(defn cv-kind [] : I32 401)           ; 1 low, 2 high
+(defn cv-nx [] : I32 402) (defn cv-nz [] : I32 403) (defn cv-top [] : I32 404)
+(defn cv-left [] : I32 405) (defn cv-right [] : I32 406)      ; how far it goes on, 99 = on and on
+(defn cv-tox [] : I32 407) (defn cv-toz [] : I32 408)
+(defn cv-out [] : I32 409)            ; F32 0..1
+(defn cv-shot [] : I32 410) (defn cv-way [] : I32 411) (defn cv-outward [] : I32 412)
+(defn cv-held [] : I32 413)           ; ticks the trigger has been down
+(defn cv-rx [] : I32 414) (defn cv-ry [] : I32 415) (defn cv-rz [] : I32 416)     ; the gun, all the way out
+(defn cv-gx [] : I32 417) (defn cv-gy [] : I32 418) (defn cv-gz [] : I32 419)     ; the gun, now
+(defn cv-away [] : I32 420) (defn cv-lost [] : I32 421) (defn cv-feel [] : I32 422) (defn cv-t [] : I32 423)
+(defn cv-key-was [] : I32 424) (defn cv-want [] : I32 425) (defn cv-near [] : I32 426) (defn cv-look-in [] : I32 427)
+(defn cv-x [] : I32 428) (defn cv-y [] : I32 429) (defn cv-z [] : I32 430) (defn cv-go [] : I32 431)     ; where he hides; how fast he goes along it
+(defn cv-moved [] : I32 432)          ; 1 = the body is where the gun is
+(defn cs-kind [] : I32 433) (defn cs-x [] : I32 434) (defn cs-z [] : I32 435) (defn cs-nx [] : I32 436) (defn cs-nz [] : I32 437) (defn cs-top [] : I32 438)    ; what arcv-look! found
+(defn cv-took [] : I32 439)
+
+(defn cv-knee [] : F32 1.35)
+(defn cv-gap [] : F32 (+ (c-player-width) (cu (cover-gap-cu))))
+(defn covered? [] : Bool (= (abi 0 (ab-st)) (st-cover)))
+(defn peeking? [] : Bool (and (covered?) (and (= (ri (cv-outward)) 0) (>= (* 100.0 (rf (cv-out))) (f32 (cover-seen-pct))))))
+;; where he shoots from, for whoever wants to know what he could hit
+(defn hero-ex [] : F32 (if (covered?) (+ (rf (cv-x)) (rf (cv-rx))) (p-x 0)))
+(defn hero-ez [] : F32 (if (covered?) (+ (rf (cv-z)) (rf (cv-rz))) (p-z 0)))
+(defn hero-lift [] : F32 (if (covered?) (rf (cv-ry)) 0.0))
+
+;; is there something that way, at that height? (t and its face as arw-face! leaves them)
+(defn arcv-wall? [(x : F32) (y : F32) (z : F32) (dx : F32) (dz : F32) (far : F32)] : Bool (> (arw-face! x y z dx dz far) 0))
+;; how high what stands in front is, over y
+(defn arcv-height [(x : F32) (y : F32) (z : F32) (dx : F32) (dz : F32) (face : F32)] : F32
+  (let [(h : F32) (cv-knee) (in : F32) (+ face 0.4)]
+    (loop [k 0] (when (and (< h 5.9) (arcv-wall? x (+ y h) z dx dz (+ face 0.5))) (do (set! h (+ h 0.55)) (recur (+ k 1)))))
+    (if (>= h 5.9) 6.6 (- (arw-top (+ x (* dx in)) (+ z (* dz in)) (+ y h)) y))))
+;; how far it goes on from (x, z) along (tx, tz)
+(defn arcv-end [(x : F32) (y : F32) (z : F32) (tx : F32) (tz : F32) (nx : F32) (nz : F32)] : F32
+  (let [(far : F32) (+ (cv-gap) 1.3) (ix : F32) (- 0.0 nx) (iz : F32) (- 0.0 nz) (yy : F32) (+ y (cv-knee))
+        (stop : F32) (if (arcv-wall? x yy z tx tz 8.0) (gf (g-arw-t)) 99.0) (s : F32) 0.0]
+    (loop [k 0]
+      (when (and (and (<= s 6.0) (<= s stop)) (arcv-wall? (+ x (* tx s)) yy (+ z (* tz s)) ix iz far)) (do (set! s (+ s 0.75)) (recur (+ k 1)))))
+    (if (or (> s 6.0) (> s stop)) 99.0
+        (let [(lo : F32) (- s 0.75) (hi : F32) s]
+          (dotimes [k 4] (let [(m : F32) (* 0.5 (+ lo hi))] (if (and (> m 0.0) (arcv-wall? (+ x (* tx m)) yy (+ z (* tz m)) ix iz far)) (set! lo m) (set! hi m))))
+          (if (< stop (+ hi 1.6)) 99.0 (fmax2 0.0 hi))))))
+(defn arcv-ends! [(x : F32) (y : F32) (z : F32) (nx : F32) (nz : F32)] : Unit
+  (do (rf! (cv-right) (arcv-end x y z nz (- 0.0 nx) nx nz)) (rf! (cv-left) (arcv-end x y z (- 0.0 nz) nx nx nz))))
+
+;; something to hide behind, that way: its kind, and the place, in cs-*
+(defn arcv-look! [(dx0 : F32) (dz0 : F32) (reach : F32)] : I32
+  (let [(l : F32) (fmax2 0.0001 (len2 dx0 dz0)) (dx : F32) (/ dx0 l) (dz : F32) (/ dz0 l) out (arw-outside! (p-x 0) (p-y 0) (p-z 0) (* 0.5 (c-player-height))) (px : F32) (gf (g-aro-x)) (py : F32) (p-y 0) (pz : F32) (gf (g-aro-z)) (best : F32) 1000000.0]
+    (ri! (cs-kind) 0)
+    (dotimes [k (if (arw-free? px (+ py 0.3) pz (* 0.4 (c-player-height))) 7 0)]
+      (let [(a : F32) (case k 0 0.0 1 0.42 2 -0.42 3 0.85 4 -0.85 5 1.25 -1.25) (c : F32) (cosf a) (s : F32) (sinf a) (x : F32) (- (* dx c) (* dz s)) (z : F32) (+ (* dx s) (* dz c))]
+        (when (arcv-wall? px (+ py (cv-knee)) pz x z (+ reach (c-player-width)))
+          (let [(at : F32) (gf (g-arw-t)) (nx : F32) (gf (g-arw-nx)) (nz : F32) (gf (g-arw-nz)) (cost : F32) (* at (+ 1.0 (* 0.9 (fabs a))))]
+            (when (and (< cost best) (< (+ (* nx x) (* nz z)) -0.2))
+              (let [(sx : F32) (+ (+ px (* x at)) (* nx (cv-gap))) (sz : F32) (+ (+ pz (* z at)) (* nz (cv-gap))) (h : F32) (arcv-height sx py sz (- 0.0 nx) (- 0.0 nz) (cv-gap)) kind (cover-kind (to-cu h))
+                    (gx : F32) (- sx px) (gz : F32) (- sz pz) (gl : F32) (len2 gx gz)]
+                (when (and (and (> kind 0) (arw-free? sx py sz (if (= kind 1) (* 0.5 (c-player-height)) (c-player-height)))) (not (and (> gl 0.3) (arcv-wall? px (+ py (cv-knee)) pz (/ gx gl) (/ gz gl) gl))))
+                  (set! best cost) (ri! (cs-kind) kind) (rf! (cs-x) sx) (rf! (cs-z) sz) (rf! (cs-nx) nx) (rf! (cs-nz) nz) (rf! (cs-top) (+ py h)))))))))
+    (ri (cs-kind))))
+;; the nearest that way, else the nearest at all
+(defn arcv-find! [(wx : F32) (wz : F32) (all : Bool)] : I32
+  (let [got (arcv-look! wx wz (cu (cover-reach-cu)))]
+    (when (and all (= got 0))
+      (dotimes [k 3] (when (= got 0) (set! got (case k 0 (arcv-look! (- 0.0 wz) wx (* 0.7 (cu (cover-reach-cu)))) 1 (arcv-look! wz (- 0.0 wx) (* 0.7 (cu (cover-reach-cu)))) (arcv-look! (- 0.0 wx) (- 0.0 wz) (* 0.7 (cu (cover-reach-cu)))))))))
+    got))
+
+(defn arcv-gun! [(k : F32)] : Unit (do (rf! (cv-gx) (* k (rf (cv-rx)))) (rf! (cv-gy) (* k (rf (cv-ry)))) (rf! (cv-gz) (* k (rf (cv-rz))))))
+(defn arcv-let-go! [] : Unit
+  (do (ri! (cv-on) 0) (ri! (cv-shot) 0) (ri! (cv-way) 0) (rf! (cv-out) 0.0) (ri! (cv-moved) 0) (ri! (cv-want) 0) (rf! (cv-go) 0.0)
+      (rf! (cv-rx) 0.0) (rf! (cv-ry) 0.0) (rf! (cv-rz) 0.0) (arcv-gun! 0.0)
+      (when (covered?) (ar-let-go! 0))))
+(defn arcv-take! [] : Unit
+  (do (arcv-let-go!)
+      (ri! (cv-on) 1) (ri! (cv-kind) (ri (cs-kind))) (rf! (cv-nx) (rf (cs-nx))) (rf! (cv-nz) (rf (cs-nz))) (rf! (cv-top) (rf (cs-top))) (rf! (cv-tox) (rf (cs-x))) (rf! (cv-toz) (rf (cs-z)))
+      (arcv-ends! (rf (cs-x)) (p-y 0) (rf (cs-z)) (rf (cs-nx)) (rf (cs-nz)))
+      (set-p-x! 0 (gf (g-aro-x))) (set-p-z! 0 (gf (g-aro-z)))                 ; the engine may have left him half in the wall
+      (rf! (cv-x) (p-x 0)) (rf! (cv-y) (p-y 0)) (rf! (cv-z) (p-z 0))
+      (ri! (cv-t) 0) (ri! (cv-lost) 0) (ri! (cv-away) 0) (ri! (cv-held) 0) (ri! (cv-feel) 0)
+      (abi! 0 (ab-st) (st-cover)) (abi! 0 (ab-run) 0) (abf! 0 (ab-nx) (rf (cs-nx))) (abf! 0 (ab-nz) (rf (cs-nz)))
+      (abf! 0 (ab-lx) (p-x 0)) (abf! 0 (ab-ly) (p-y 0)) (abf! 0 (ab-lz) (p-z 0))
+      (ri! (cv-took) (+ 1 (ri (cv-took)))) (snd-ui! 15)))
+
+;; a shot from there, the way you look?
+(defn arcv-sees? [(x : F32) (y : F32) (z : F32)] : Bool
+  (let [(yaw : F32) (p-yaw 0) (pitch : F32) (p-pitch 0)] (>= (ray-world x (- (+ y (c-eye-height)) 0.3) z (aim-x yaw pitch) (aim-y pitch) (aim-z yaw pitch) 8.0) 7.9)))
+;; the gun when you come out that way, into cv-r*: 0 no room there, 1 room but no shot, 2 a shot
+(defn arcv-hold! [(way : I32)] : I32
+  (let [(x : F32) (rf (cv-x)) (y : F32) (rf (cv-y)) (z : F32) (rf (cv-z)) ok 0]
+    (rf! (cv-rx) 0.0) (rf! (cv-ry) 0.0) (rf! (cv-rz) 0.0)
+    (cond
+      (= way 2)
+        (let [(h : F32) (cu (cover-stand-cu (to-cu (- (rf (cv-top)) y)))) (most : F32) (cu (cover-stand-cu 9999)) (r : F32) (- h (c-eye-height)) (up : F32) (- most (c-eye-height))]
+          (when (arw-free? x y z (c-player-height))
+          (loop [k 0] (if (arcv-sees? x (+ y r) z) (set! ok 2) (when (< r (- up 0.01)) (do (set! r (fmin2 up (+ r 0.5))) (recur (+ k 1))))))
+          (when (= ok 0) (set! r (- h (c-eye-height))) (set! ok 1))
+          (rf! (cv-ry) r)))
+      (!= way 0)
+        (let [(w : F32) (f32 way) (far : F32) (+ (rf (if (< way 0) (cv-left) (cv-right))) (cu (cover-lean-cu))) (rx : F32) (* w (rf (cv-nz))) (rz : F32) (* w (- 0.0 (rf (cv-nx)))) (up : F32) (- (cu (cover-lean-up-cu (ri (cv-kind)))) (c-eye-height))]
+          (when (and (<= far (cu (cover-most-out-cu))) (not (arcv-wall? x (+ y (+ (c-eye-height) up)) z rx rz (+ far 0.4))))
+            (rf! (cv-rx) (* rx far)) (rf! (cv-ry) up) (rf! (cv-rz) (* rz far))
+            (set! ok (if (arcv-sees? (+ x (* rx far)) (+ y up) (+ z (* rz far))) 2 1))))
+      :else unit)
+    ok))
+;; the rules' way out; and when something low is no use that way, another
+(defn arcv-way! [(way : I32)] : I32
+  (let [ok (arcv-hold! way) got (if (> ok 0) way 0) first (if (< (rf (cv-left)) (rf (cv-right))) -1 1)]
+    (when (and (!= ok 2) (= (ri (cv-kind)) 1))
+      (dotimes [k 3] (let [o (case k 0 2 1 first (- 0 first))] (when (and (!= ok 2) (!= o way)) (set! ok (arcv-hold! o)) (when (= ok 2) (set! got o)))))
+      (when (!= ok 2) (arcv-hold! got) unit))
+    got))
+
+;; one tick behind it. wx, wz: the way you push, push: how hard
+(defn arcv-behind! [(wx : F32) (wz : F32) (push : F32)] : Unit
+  (let [(nx : F32) (rf (cv-nx)) (nz : F32) (rf (cv-nz)) (rx : F32) nz (rz : F32) (- 0.0 nx) (lx : F32) (fwd-x (gf (g-cam-yaw))) (lz : F32) (fwd-z (gf (g-cam-yaw)))
+        (along : F32) (* push (+ (* wx rx) (* wz rz))) (away : F32) (* push (+ (* wx nx) (* wz nz))) (x : F32) (rf (cv-x)) (y : F32) (rf (cv-y)) (z : F32) (rf (cv-z)) was (ri (cv-way)) fire (!= (p-in-shoot 0) 0)]
+    (ri! (cv-away) (if (and (> (* 1000.0 away) (f32 (cover-away-pm))) (!= (ri (cv-shot)) 2)) (+ 1 (ri (cv-away))) 0))
+    (if (>= (* 16 (ri (cv-away))) (cover-away-ms)) (arcv-let-go!)
+        (let [(facing : F32) (+ (* lx nx) (* lz nz)) out (> facing (if (!= (ri (cv-outward)) 0) 0.05 0.2)) look (i32 (* 1000.0 (+ (* lx rx) (* lz rz))))]
+          (ri! (cv-outward) (b2i out))
+          (if out (do (ri! (cv-way) 0) (arcv-hold! 0) unit)
+              (if (and (= (ri (cv-shot)) 2) (!= was 0)) (do (arcv-hold! was) unit)
+                  (ri! (cv-way) (arcv-way! (cover-side (ri (cv-kind)) (to-cu (rf (cv-left))) (to-cu (rf (cv-right))) look was)))))
+          (ri! (cv-held) (if fire (+ 1 (ri (cv-held))) 0))
+          (if out (ri! (cv-shot) 0)
+              (do (ri! (cv-shot) (cover-shot (ri (cv-way)) 0 (b2i fire) (* 16 (ri (cv-held))) 1))
+                  (when (or (= (ri (cv-shot)) 0) (and (= (ri (cv-shot)) 2) (< (rf (cv-out)) 0.8))) (set-p-in-shoot! 0 0))
+                  (when (and (= (ri (cv-shot)) 1) fire) (set-p-yaw! 0 (norm-yaw (+ (p-yaw 0) (* (* 57.2958 (mu (cover-blind-pm))) (- (* 2.0 (rrf)) 1.0))))))))
+          (let [out2 (= (ri (cv-shot)) 2) (st : F32) (/ 16.0 (f32 (if out2 (cover-out-ms) (cover-in-ms))))] (rf! (cv-out) (clamp-f (+ (rf (cv-out)) (if out2 st (- 0.0 st))) 0.0 1.0)))
+          (arcv-gun! (if (= (ri (cv-shot)) 1) 1.0 (arcl-smooth (rf (cv-out)))))
+          ;; along it, no further than its ends, not off a roof, not into a corner
+          (let [(v : F32) (if (> (fabs along) 0.25) (* along (mu (cover-walk-mu (ri (cv-kind)) (b2i (or (= (ri (cv-shot)) 2) (> (rf (cv-out)) 0.4)))))) 0.0) (keep : F32) (cu (cover-keep-cu))]
+            (when (and (> v 0.0) (> v (- (rf (cv-right)) keep))) (set! v (fmax2 0.0 (- (rf (cv-right)) keep))))
+            (when (and (< v 0.0) (> (- 0.0 v) (- (rf (cv-left)) keep))) (set! v (- 0.0 (fmax2 0.0 (- (rf (cv-left)) keep)))))
+            (when (!= v 0.0)
+              (let [(d : F32) (if (> v 0.0) 1.0 -1.0)]
+                (when (or (or (not (arw-free? (+ x (* rx v)) y (+ z (* rz v)) (arw-tall 0))) (< (arw-top (+ x (* rx d)) (+ z (* rz d)) (+ y 0.8)) (- y 2.6))) (arcv-wall? x (+ y (cv-knee)) z (* rx d) (* rz d) (+ (c-player-width) (+ (fabs v) 0.05)))) (set! v 0.0))))
+            (rf! (cv-go) (fabs v))
+            (let [(x1 : F32) (+ x (* rx v)) (z1 : F32) (+ z (* rz v)) there (arcv-wall? x1 (+ y (cv-knee)) z1 (- 0.0 nx) (- 0.0 nz) (+ (cv-gap) 1.6))]
+              (if (not there) (do (ri! (cv-lost) (+ 1 (ri (cv-lost)))) (when (> (ri (cv-lost)) (cover-lost-ticks)) (arcv-let-go!)))
+                  (let [(at : F32) (- (gf (g-arw-t)) (cv-gap))]
+                    (ri! (cv-lost) 0)
+                    (rf! (cv-x) (- x1 (* nx at))) (rf! (cv-z) (- z1 (* nz at)))
+                    (when (< (rf (cv-left)) 98.0) (rf! (cv-left) (+ (rf (cv-left)) v))) (when (< (rf (cv-right)) 98.0) (rf! (cv-right) (- (rf (cv-right)) v)))
+                    (ri! (cv-feel) (- (ri (cv-feel)) 1))
+                    (when (or (<= (ri (cv-feel)) 0) (and (!= v 0.0) (> (ri (cv-feel)) 6)))
+                      (ri! (cv-feel) 24) (arcv-ends! (rf (cv-x)) y (rf (cv-z)) nx nz)
+                      (let [(hh : F32) (arcv-height (rf (cv-x)) y (rf (cv-z)) (- 0.0 nx) (- 0.0 nz) (cv-gap)) kind (cover-kind (to-cu hh))]
+                        (if (= kind 0) (arcv-let-go!) (do (when (!= (ri (cv-shot)) 2) (ri! (cv-kind) kind)) (rf! (cv-top) (+ y hh)))))))))
+            (set-p-crouching! 0 (b2i (and (= (ri (cv-kind)) 1) (not (and (= (ri (cv-shot)) 2) (= (ri (cv-way)) 2)))))))))))
+
+(defn arcv-still! [] : Unit (do (set-p-in-fwd! 0 0.0) (set-p-in-strafe! 0 0.0) (set-p-in-jump! 0 0) (set-p-in-ability! 0 0) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0)))
+;; before the engine's step: the hero's key, and the hero behind something. key: the crouch key is down
+(defn arcv-before! [(key : Bool) (jump : Bool)] : Unit
+  (let [key-now (and key (= (ri (cv-key-was)) 0)) jump-now (and jump (= (abi 0 (ab-jump-was)) 0)) (x : F32) (ar-way-x 0) (z : F32) (ar-way-z 0) (l : F32) (len2 x z) (push : F32) (if (> l 0.05) (fmin2 l 1.0) 0.0)
+        (wx : F32) (if (> push 0.0) (/ x l) (fwd-x (gf (g-cam-yaw)))) (wz : F32) (if (> push 0.0) (/ z l) (fwd-z (gf (g-cam-yaw))))]
+    (ri! (cv-key-was) (b2i key))
+    ;; somebody threw him
+    (when (covered?)
+      (when (or (> (+ (* (p-vx 0) (p-vx 0)) (* (p-vz 0) (p-vz 0))) 0.5) (or (> (p-vy 0) 0.3) (driving?))) (arcv-let-go!)))
+    (if (covered?)
+        (cond
+          (= (ri (cv-on)) 1)
+            (let [(dx : F32) (- (rf (cv-tox)) (rf (cv-x))) (dz1 : F32) (- (rf (cv-toz)) (rf (cv-z))) (d : F32) (len2 dx dz1) (v : F32) (mu (cover-snap-mu))]
+              (ri! (cv-t) (+ 1 (ri (cv-t))))
+              (if (<= d (+ v 0.02)) (do (rf! (cv-x) (rf (cv-tox))) (rf! (cv-z) (rf (cv-toz))) (ri! (cv-on) 2))
+                  (do (rf! (cv-x) (+ (rf (cv-x)) (* v (/ dx d)))) (rf! (cv-z) (+ (rf (cv-z)) (* v (/ dz1 d))))))
+              (rf! (cv-go) v) (set-p-in-shoot! 0 0) (set-p-crouching! 0 (b2i (= (ri (cv-kind)) 1)))
+              (when (> (ri (cv-t)) 44) (arcv-let-go!)))
+          key-now (do (arcv-let-go!) (set-p-crouching! 0 0))
+          jump-now
+            (let [(into : F32) (- 0.0 (+ (* wx (rf (cv-nx))) (* wz (rf (cv-nz))))) kind (if (or (< push 0.2) (> into -0.3)) (arcl-look! 0 (- 0.0 (rf (cv-nx))) (- 0.0 (rf (cv-nz))) 1) 0)]
+              (arcv-let-go!) (when (> kind 0) (arcl-begin! 0 kind)))
+          :else (arcv-behind! wx wz push))
+        (when (= (abi 0 (ab-st)) (st-foot))
+          (when key-now (ri! (cv-want) 1))
+          (when (not key) (ri! (cv-want) 0))
+          (when (and (= (ri (cv-want)) 1) (and (!= (p-on-ground 0) 0) (not (town-wet? (p-x 0)))))
+            (when (> (arcv-find! wx wz key-now) 0) (arcv-take!)))
+          (ri! (cv-look-in) (- (ri (cv-look-in)) 1))
+          (when (<= (ri (cv-look-in)) 0) (ri! (cv-look-in) 9) (ri! (cv-near) (if (!= (p-on-ground 0) 0) (arcv-look! wx wz (* 0.7 (cu (cover-reach-cu)))) 0)))))
+    ;; the engine's step fires from where the gun is
+    (when (covered?)
+      (arcv-still!)
+      (ri! (cv-look-in) (- (ri (cv-look-in)) 1))
+      (when (<= (ri (cv-look-in)) 0) (ri! (cv-look-in) 9) (abi! 0 (ab-near) (arcl-look! 0 (- 0.0 (rf (cv-nx))) (- 0.0 (rf (cv-nz))) 1)))
+      (set-p-x! 0 (+ (rf (cv-x)) (rf (cv-gx)))) (set-p-y! 0 (+ (rf (cv-y)) (rf (cv-gy)))) (set-p-z! 0 (+ (rf (cv-z)) (rf (cv-gz)))))))
+;; ... and he is back where he hides
+(defn arcv-after! [] : Unit
+  (do (set-p-x! 0 (rf (cv-x))) (set-p-y! 0 (rf (cv-y))) (set-p-z! 0 (rf (cv-z))) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0) (set-p-on-ground! 0 1)
+      (abf! 0 (ab-lx) (p-x 0)) (abf! 0 (ab-ly) (p-y 0)) (abf! 0 (ab-lz) (p-z 0))))
+;; while the others look for him: out there if he is out
+(defn arcv-out! [] : Unit
+  (when (peeking?) (ri! (cv-moved) 1) (set-p-x! 0 (+ (p-x 0) (rf (cv-gx)))) (set-p-z! 0 (+ (p-z 0) (rf (cv-gz)))) (when (> (rf (cv-gy)) 0.0) (set-p-y! 0 (+ (p-y 0) (rf (cv-gy)))))))
+(defn arcv-in! [] : Unit
+  (when (= (ri (cv-moved)) 1)
+    (ri! (cv-moved) 0) (set-p-x! 0 (- (p-x 0) (rf (cv-gx)))) (set-p-z! 0 (- (p-z 0) (rf (cv-gz)))) (when (> (rf (cv-gy)) 0.0) (set-p-y! 0 (- (p-y 0) (rf (cv-gy)))))))
+(defn sp-cover [] : I32 (cond (covered?) 2 (> (ri (cv-near)) 0) 1 :else 0))

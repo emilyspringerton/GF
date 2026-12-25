@@ -14,7 +14,7 @@ const ids = new Set([...html.matchAll(/id="([\w-]+)"/g)].map((m) => m[1])), used
 ok(!used.filter((u) => !ids.has(u)).length, `every element it asks for is on the page ${used.filter((u) => !ids.has(u))}`);
 const buttons = [...html.matchAll(/<button id="([\w-]+)"/g)].map((m) => m[1]); ok(!buttons.filter((b) => !js.includes(`"${b}"`)).length, `all ${buttons.length} named buttons do something`);
 ok(!/https?:\/\/(?!www\.w3\.org)/.test(html + css + js), 'nothing points outside the app');
-const files = [...css.matchAll(/url\(([^)]+)\)/g), ...html.matchAll(/(?:href|src)="([^"#]+)"/g)].map((m) => m[1]).concat('arcade.wasm'); const miss = files.filter((f) => !fs.existsSync(path.join(dir, f))); ok(!miss.length, `the ${files.length} files it names are here ${miss}`);
+const files = [...css.matchAll(/url\(([^)]+)\)/g), ...html.matchAll(/(?:href|src)="([^"#]+)"/g)].map((m) => m[1]).concat('arcade.wasm', 'music.wasm'); const miss = files.filter((f) => !fs.existsSync(path.join(dir, f))); ok(!miss.length, `the ${files.length} files it names are here ${miss}`);
 const x = new WebAssembly.Instance(mod, {}).exports; let t = 1000; const colours = () => { const a = new Uint32Array(x.memory.buffer, x.sp_fb_addr(), 640 * 360), s = new Set(); for (let i = 0; i < a.length; i += 7) s.add(a[i]); return s.size; };
 let grew = true; try { x.memory.grow(1); } catch { grew = false; } ok(!grew, 'its memory cannot grow');
 x.sp_init(); x.sp_attract(); const p = () => new DataView(x.memory.buffer).getFloat32(x.sp_player_addr(0) + 24, true); const a = p(); for (let i = 0; i < 90; i++) { t += 16; x.sp_frame(t); } ok(colours() > 200 && p() < a - 20, `the title draws and the raptor runs (${colours()} colours, ${(a - p()).toFixed(0)} units)`);

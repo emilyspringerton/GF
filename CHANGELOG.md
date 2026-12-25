@@ -1,5 +1,12 @@
 ## 2026-12-25
 
+- **feat(gf): ARCADE, taking cover; and the soundtrack** (`gf/arcade/ar_cover.prn`, `gf/music.modules`, `shankphone/host/sh_beat.prn`).
+  - **Cover** is SHANKPIT's `cover.c` with every number from the shared rules: snap to it, kneel or stand, walk along it, blind shots, coming out over it or
+    round its end, jumping over it. The slide button says Cover when there is some. While you are out, whoever looks for you sees you out there.
+  - **Music**: the PARENA soundtrack SHANKPIT plays (Meadow, then Zombie Night), built alone to a 62 KB wasm. It takes under 1% of the time it plays. On or off in Settings.
+  - The dead no longer get pushed from one house into the next where two touch. A key pressed and let go inside one tick is heard.
+  - Tests: cover in `arcade_run_test` and in `arcade_test`'s random keys; `arcade_music_test`. Heard by nobody yet: the queue was measured (no gaps), not listened to.
+
 - **feat(gf): R4..R9, the whole run of ARCADE on the SHANKPHONE** (founder: "we need literally all of the arcade mode ported to shankphone via GF repo").
   What is in, what is not and where each thing lives: the table in `docs/ARCADE_NORTHSTAR.md`.
   - **The city** (`ar_town.prn`): endless, nine kinds. `arcade_town_test` holds it against SHANKPIT's own `bigo_city.c` for 48 cities: kind, coast, every

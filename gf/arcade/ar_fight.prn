@@ -7,7 +7,7 @@
 
 (defn rw-aim-yaw [] : I32 180) (defn rw-aim-pitch [] : I32 181)      ; F32
 (defn cam-dx [] : F32 (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (defn cam-dy [] : F32 (gf (g-cam-sp))) (defn cam-dz [] : F32 (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))))
-(defn hero-eye [] : F32 (+ (p-y 0) (c-eye-height)))
+(defn hero-eye [] : F32 (+ (p-y 0) (+ (hero-lift) (c-eye-height))))
 (defn gun-reach [(w : I32)] : F32 (case w 0 13.0 1 170.0 2 130.0 3 62.0 4 260.0 5 14.0 100.0))
 (defn aim-yaw-now [] : F32 (if (arv-tp?) (rf (rw-aim-yaw)) (p-yaw 0)))
 
@@ -25,7 +25,7 @@
                   (w : F32) (+ (if top (* 3.0 cone) cone) (/ 220.0 (+ 8.0 d)))
                   (score : F32) (+ (/ off w) (* 0.008 d))]
               (when (and (< off w) (< score best))
-                (when (line-clear? (p-x 0) (hero-eye) (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z))) (set! best score) (set! at i))))))))
+                (when (line-clear? (hero-ex) (hero-eye) (hero-ez) (bf i (b-x)) (be-chest i) (bf i (b-z))) (set! best score) (set! at i))))))))
     at))
 (defn aimed-at [(far : F32)] : I32 (let [i (ri (rw-aim))] (if (and (>= i 0) (and (foe? i) (< (be-hero i) far))) i -1)))
 
@@ -39,7 +39,7 @@
         i (aim-pick far (if (and first (= (ri (rw-touch)) 0)) 0.0 (f32 (ri (rw-assist)))))]
     (ri! (rw-aim) i)
     (if (and first (= (ri (rw-touch)) 0)) (do (rf! (rw-aim-yaw) (p-yaw 0)) (rf! (rw-aim-pitch) (p-pitch 0)))
-        (let [(ox : F32) (p-x 0) (oy : F32) (hero-eye) (oz : F32) (p-z 0) (tx : F32) 0.0 (ty : F32) 0.0 (tz : F32) 0.0]
+        (let [(ox : F32) (hero-ex) (oy : F32) (hero-eye) (oz : F32) (hero-ez) (tx : F32) 0.0 (ty : F32) 0.0 (tz : F32) 0.0]
           (cond
             (>= i 0) (do (set! tx (bf i (b-x))) (set! ty (if (be-flat? i) (+ (bf i (b-y)) 0.8) (be-chest i))) (set! tz (bf i (b-z))))
             (arv-top?) (do (set! tx (+ ox (* 100.0 (fwd-x (gf (g-arv-hyaw)))))) (set! ty oy) (set! tz (+ oz (* 100.0 (fwd-z (gf (g-arv-hyaw)))))))

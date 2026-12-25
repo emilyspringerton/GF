@@ -36,6 +36,7 @@
 | File (`gf/arcade/`) | What |
 |---|---|
 | `ar_mem.prn` | where everything is kept: G words 800..899, a row for every body |
+| `ar_cover.prn` | hiding behind things and shooting from there |
 | `ar_rules.prn`, `shared/cover_rules.prn` | the numbers: ARCADE's own, and those SHANKPIT and GF share |
 | `ar_world.prn` | the four questions a move may ask: what is in front, what is under, what would he stand on, is there room |
 | `ar_move.prn` | the machine: before the engine's step, after it. Also: heads bump on what is over them; nobody stands up without room |
@@ -78,13 +79,14 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ✅ | cars, wrecks, Car Bomb, TITANs that throw them, fares, petrol | `ar_cars.prn`; one fare waits at a time, not six |
 | ✅ | six guns, the katana and the three legendary ones, the rocket launcher and its jets | the engine's, `ar_fight.prn`; and claws |
 | ⬜ | the hammer, the spray can, grenades, the bow (SHANKPIT `bow-weapon-7`), duels blade against blade | |
-| 🟡 | cover | kneel behind something low and their shots stop on it; snapping to it and leaning out (`shared/cover_rules.prn`) is not in |
+| ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it. The Men do not take cover themselves yet |
+| ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
 | 🟡 | the sea | you swim, they do not; no diving, piers, boats, islands or treasure |
-| ⬜ | offices and the people in them, day and night, weather, music, thirteen languages, runs recorded and played back | |
+| ⬜ | offices and the people in them, day and night, weather, thirteen languages, runs recorded and played back | |
 | ✅ | the phone: bars, map, cards, aim that helps a thumb, sound, the last screen | `ar_page.prn`, `shankphone/host/sh_fight.prn` |
 | ⬜ | other players | waits for servers |
 
-Next, in the order a player would miss them: hills; the cover move; music; boats and islands; rooms to walk into.
+Next, in the order a player would miss them: hills; boats and islands; rooms to walk into.
 
 ## What it is tested on
 

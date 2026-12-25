@@ -1,0 +1,7 @@
+# The soundtrack: SHANKPIT's (packages/kikoryu_music), Kikoryu's zone music out of PARENA with no game around it. A wasm of its own beside
+# ARCADE's, because it wants the memory ARCADE uses. The page mixes it: shankphone/host/sh_music.prn. Nothing here is GF's; ../PARENA is the pinned one.
+../PARENA/stdlib/mixforge/mixer.prn
+../PARENA/stdlib/mixforge/sampler.prn
+../PARENA/stdlib/media/synth.prn
+../PARENA/stdlib/shankpit_survival/sv_music.prn
+../PARENA/stdlib/shankpit_survival/sv_music_alone.prn
