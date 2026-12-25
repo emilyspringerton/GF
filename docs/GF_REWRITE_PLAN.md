@@ -77,8 +77,8 @@ clean-room rebuild in PARENA (72 commits). It was pushed with its full history t
    and `survival_test.mjs`.
 5. **Do not edit generated files.** The game's JS host is generated from `sp_host.prn`; regenerate it instead.
 6. **Do not push to WOTAN or SHANKPIT `master` from GF work**, and do not touch the live servers, DNS, Vultr or Cloudflare. If a task needs
-   (Founder 2026-12-25: "YOU MUST PUBLISH TO ONLY GF REPO". That is SHANKPIT, PARENA, WOTAN and every other repo. The SHANKPHONE is GF's own.)
    one of those, write it in `docs/QUESTIONS.md` and move on.
+   (Founder 2026-12-25: "YOU MUST PUBLISH TO ONLY GF REPO". That is SHANKPIT, PARENA, WOTAN and every other repo. The SHANKPHONE is GF's own.)
 7. **No secrets** in the repo, in logs or in commit messages. Tickets and tokens for tests come from environment variables.
 8. **Stuck for more than an hour, or need a decision?** Write the question in `docs/QUESTIONS.md` with the task ID, then take the next task.
 9. **Log as you go:** a dated bullet in `CHANGELOG.md` per task, and tick the task in §8 (`[x]`, with the commit hash).
