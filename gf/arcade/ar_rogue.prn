@@ -458,7 +458,7 @@
     (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-touch) 1)
     (ri! (rw-part) 1) (ri! (rw-arrows) (quiver))
     (town-begin! seed kind)
-    (respawn-at! 0 0.0 0.0 0.0) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-shield! 0 100) (set-p-yaw! 0 0.0) (gf! (g-cam-yaw) 0.0) (gf! (g-arv-hyaw) 0.0)
+    (respawn-at! 0 0.0 (gnd-y 0.0 0.0) 0.0) (set-p-y! 0 (gnd-y 0.0 0.0)) (set-p-py! 0 (gnd-y 0.0 0.0)) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-shield! 0 100) (set-p-yaw! 0 0.0) (gf! (g-cam-yaw) 0.0) (gf! (g-arv-hyaw) 0.0)
     (arv-third!)
     (dotimes [w 6] (set-ammo! 0 w (wpn-ammo-max w)))
     (set-p-weapon! 0 (w-magnum)) (gi! (want-weapon) (w-magnum))
