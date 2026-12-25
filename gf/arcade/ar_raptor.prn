@@ -1,0 +1,127 @@
+;; gf/arcade/ar_raptor.prn -- the player is a raptor. (Founder 2026-12-25, with the model: "can we make the player character a raptor?")
+;;
+;; Which of its animations is which of ARCADE's moves:
+;;     standing      idle_stand, and every so often idle_check_behind       walking, running   walk, run, as fast as the ground goes by
+;;     kneeling      sneak1; sliding is the same, tipped back               in the air         jump, by how fast it rises or falls
+;;     over          hop                                                    up                 climb, then the landing of jump
+;; (sneak2, attack1..3 and death are in the wasm too, waiting for somebody to hunt.)
+;; Drawing only: the body the engine moves is the same body as before, and the same tests hold.
+;;
+;; Two things a raptor needs that a man does not. It looks where it goes: walk sideways and the animal turns that way, while the steering
+;; underneath stays exactly what it was. And it is long: with a wall in front of its nose it is drawn a step back, so the nose stays outside.
+
+(defn ra-scale [] : F32 5.6)          ; model units to ours: 5.4 high, 11 from nose to tail
+(defn ra-nose [] : F32 5.0)           ; from the middle of it to the nose
+(defn g-ra-last [] : I32 834)         ; the clock at the last picture, ms
+(defn g-ra-dt [] : I32 848)           ; F32: ms since then
+
+;; what is remembered between pictures (the free end of the body's drawing row, ar_mem.prn)
+(defn ra-clip [] : I32 18) (defn ra-t [] : I32 19) (defn ra-was [] : I32 20) (defn ra-was-t [] : I32 21) (defn ra-mix [] : I32 22)
+(defn ra-yaw [] : I32 23) (defn ra-back [] : I32 24) (defn ra-still [] : I32 25) (defn ra-tip [] : I32 26) (defn ra-roll [] : I32 27) (defn ra-aim [] : I32 28)
+
+(defn ra-tick! [] : Unit
+  (let [now (gi (g-ticker)) d (- now (gi (g-ra-last)))]
+    (gi! (g-ra-last) now)
+    (gf! (g-ra-dt) (if (!= (gi (g-paused)) 0) 0.0 (f32 (clamp-i d 0 50))))))
+
+;; clip c from now on, easing over from whatever it was doing
+(defn ra-play! [(p : I32) (c : I32)] : Unit
+  (when (!= (i32 (apf p (ra-clip))) c)
+    (do (apf! p (ra-was) (apf p (ra-clip))) (apf! p (ra-was-t) (apf p (ra-t)))
+        ;; from one gait into the next in step, not from the start
+        (when (not (and (and (>= c 1) (<= c 2)) (and (>= (apf p (ra-clip)) 0.5) (<= (apf p (ra-clip)) 2.5)))) (apf! p (ra-t) 0.0))
+        (apf! p (ra-clip) (f32 c)) (apf! p (ra-mix) 0.0))))
+(defn ra-run! [(p : I32) (c : I32) (rate : F32)] : Unit
+  (do (ra-play! p c) (apf! p (ra-t) (+ (apf p (ra-t)) (* rate (gf (g-ra-dt)))))))
+(defn ra-hold! [(p : I32) (c : I32) (t : F32)] : Unit (do (ra-play! p c) (apf! p (ra-t) t)))
+
+(defn ra-ease [(ms : F32)] : F32 (clamp-f (/ (gf (g-ra-dt)) ms) 0.0 1.0))
+(defn ra-to! [(p : I32) (k : I32) (v : F32) (ms : F32)] : Unit (apf! p k (+ (apf p k) (* (ra-ease ms) (- v (apf p k))))))
+
+;; the clip, its time, and how the whole animal is tipped; returns how much higher than his feet it is drawn
+(defn ra-pose! [(p : I32) (t : F32) (y : F32) (speed : F32)] : F32
+  (let [st (abi p (ab-st))
+        (lift : F32) 0.0 (tip : F32) 0.0]
+    (cond
+      (= st (st-over))
+        (let [(up : F32) (sinf (* 3.14159 (clamp-f (* t 1.04) 0.0 1.0)))]
+          (ra-hold! p (rc-hop) (* 700.0 (+ 0.24 (* 0.56 t))))
+          (set! lift (* up (fmax2 0.0 (+ (- (abf p (ab-top)) y) 0.1))))
+          (set! tip (* 0.35 (- 0.5 t))))
+      (= st (st-up))
+        (if (< t (* (ar-up-rise) 0.86))
+            (ra-hold! p (rc-climb) (* t 1500.0))
+            (ra-hold! p (rc-jump) (+ 1050.0 (* 450.0 (clamp-f (/ (- t 0.6) 0.4) 0.0 1.0)))))
+      (> (abi p (ab-air)) 2)
+        (let [(v : F32) (p-vy p)]
+          (ra-hold! p (rc-jump) (if (> v 0.0) (- 760.0 (* 260.0 (clamp-f (/ v 0.95) 0.0 1.0))) (+ 760.0 (* 230.0 (clamp-f (/ v -1.4) 0.0 1.0)))))
+          (set! tip (clamp-f (* v 0.22) -0.28 0.24)))
+      (!= (p-crouching p) 0)
+        (if (> speed 0.72)
+            (do (ra-hold! p (rc-sneak1) 1290.0) (set! tip 0.30) (set! lift -1.0))
+            (ra-run! p (rc-sneak1) (* speed 5.5)))
+      (and (> (abf p (ab-land)) 0.12) (< speed 0.35))
+        (ra-hold! p (rc-jump) (- 1500.0 (* 300.0 (abf p (ab-land)))))
+      (> speed 0.36) (ra-run! p (rc-run) (if (!= (abi p (ab-run)) 0) 1.75 1.36))
+      (> speed 0.03) (ra-run! p (rc-walk) (+ 0.35 (* speed 3.4)))
+      :else
+        (do (apf! p (ra-still) (+ (apf p (ra-still)) (gf (g-ra-dt))))
+            (if (> (apf p (ra-still)) 7000.0)
+                (do (ra-run! p (rc-idle-check-behind) 1.0) (when (> (apf p (ra-still)) 11900.0) (apf! p (ra-still) 0.0)))
+                (ra-run! p (rc-idle-stand) 1.0))))
+    (when (> speed 0.03) (apf! p (ra-still) 0.0))
+    (ra-to! p (ra-tip) tip 90.0)
+    lift))
+
+;; the way it looks: where it is going; standing, where it was going, until you turn it
+(defn ra-heading! [(p : I32) (speed : F32)] : Unit
+  (let [busy (!= (abi p (ab-st)) (st-foot))
+        turned (> (fabs (arv-dyaw (apf p (ra-aim)) (p-yaw p))) 0.4)
+        (want : F32) (cond busy (yaw-to (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz))))
+                           (> speed 0.05) (yaw-to (p-vx p) (p-vz p))
+                           turned (p-yaw p)
+                           :else (apf p (ra-yaw)))
+        (d : F32) (arv-dyaw (apf p (ra-yaw)) want)
+        (turn : F32) (* d (ra-ease (if busy 45.0 85.0)))]
+    (when (or (> speed 0.05) turned) (apf! p (ra-aim) (p-yaw p)))
+    (apf! p (ra-yaw) (norm-yaw (+ (apf p (ra-yaw)) turn)))
+    ;; it leans into a turn
+    (ra-to! p (ra-roll) (* (clamp-f (/ speed 0.8) 0.0 1.0) (clamp-f (* d 0.012) -0.30 0.30)) 110.0)))
+
+;; how far its nose would be in a wall
+(defn ra-crowded [(p : I32) (x : F32) (y : F32) (z : F32)] : F32
+  (let [(dx : F32) (fwd-x (apf p (ra-yaw))) (dz : F32) (fwd-z (apf p (ra-yaw)))
+        (near : F32) (ra-nose)]
+    (dotimes [k 3]
+      (when (> (arw-face! x (+ y (case k 0 1.6 1 3.2 4.6)) z dx dz near) 0) (set! near (gf (g-arw-t)))))
+    (- (ra-nose) near)))
+
+(defn ra-draw! [(p : I32) (alpha : F32)] : Unit
+  (let [(y : F32) (lerp-pos p 1 alpha)
+        st (abi p (ab-st))
+        busy (!= st (st-foot))
+        out (if busy (do (gf! (g-aro-x) (lerp-pos p 0 alpha)) (gf! (g-aro-z) (lerp-pos p 2 alpha)) 0)
+                (arw-outside! (lerp-pos p 0 alpha) y (lerp-pos p 2 alpha) (arw-tall p)))
+        (x : F32) (gf (g-aro-x)) (z : F32) (gf (g-aro-z))
+        (speed : F32) (len2 (p-vx p) (p-vz p))
+        (t : F32) (/ (+ (f32 (max-i 0 (- (abi p (ab-k)) 1))) alpha) (f32 (max-i 1 (abi p (ab-n)))))]
+    (when (= (apf p 30) 0.0)
+      (do (apf! p 30 1.0) (apf! p (ra-yaw) (p-yaw p)) (apf! p (ra-aim) (p-yaw p)) (apf! p (ra-mix) 1.0)))
+    (ra-heading! p speed)
+    (let [(lift : F32) (ra-pose! p t y speed)
+          c (i32 (apf p (ra-clip)))
+          climbing (and (= st (st-up)) (= c (rc-climb)))
+          (back : F32) (cond climbing 1.15 (= st (st-over)) 0.0 (= st (st-up)) 0.6 :else (ra-crowded p x y z))]
+      (ra-to! p (ra-back) back (if busy 60.0 70.0))
+      (apf! p (ra-mix) (fmin2 1.0 (+ (apf p (ra-mix)) (/ (gf (g-ra-dt)) (if busy 90.0 130.0)))))
+      (md-sample! 0 c (apf p (ra-t)))
+      (when (< (apf p (ra-mix)) 1.0)
+        (do (md-sample! 1 (i32 (apf p (ra-was))) (apf p (ra-was-t))) (md-blend! (arcl-smooth (apf p (ra-mix))))))
+      ;; jump and hop lift the hips themselves; here the body is really up there, so they only bend
+      (md-kf! (md-slot 0) 1 (fmin2 0.60 (md-kf (md-slot 0) 1)))
+      (md-build!)
+      (let [(yaw : F32) (apf p (ra-yaw))
+            (bx1 : F32) (- x (* (fwd-x yaw) (apf p (ra-back)))) (bz1 : F32) (- z (* (fwd-z yaw) (apf p (ra-back))))]
+        (ap-shadow! x y z)
+        (md-place! bx1 (+ y lift) bz1 yaw (ra-scale) (apf p (ra-tip)) (apf p (ra-roll)) 0.45)
+        (md-draw!)))))

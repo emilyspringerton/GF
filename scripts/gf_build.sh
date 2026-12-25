@@ -20,8 +20,10 @@ cat "${SRC[@]}" > "$W/all.prn"
 if "$BIN/llvm-nm" "$W/all.o" | grep -Eqw '(malloc|calloc|realloc|free|sbrk|brk)'; then echo "FAIL: an allocator symbol is present" >&2; exit 1; fi
 if "$BIN/llvm-objdump" -d "$W/all.o" | grep -Eq 'memory\.grow'; then echo "FAIL: memory.grow present" >&2; exit 1; fi
 mkdir -p "$(dirname "$OUT")"
+# a manifest may say where the wasm's own data goes (`# global-base: N`): the engine's memory starts at 0x20000, so there are 64 KB below it
+BASE="$(sed -n 's/^# global-base: *\([0-9]*\).*/\1/p' "$MAN" | head -1)"
 "$BIN/wasm-ld" --no-entry --export-all --allow-undefined --export-memory \
-  --initial-memory=8388608 --max-memory=8388608 -z stack-size=65536 -o "$OUT" "$W/all.o"
+  --initial-memory=8388608 --max-memory=8388608 -z stack-size=65536 ${BASE:+--global-base=$BASE} -o "$OUT" "$W/all.o"
 node --input-type=module -e "
 import fs from 'node:fs';
 const imp = WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(process.argv[1])));

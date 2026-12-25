@@ -37,7 +37,7 @@
 (defn g-arv-eye [] : I32 833)         ; F32: how high over his feet the camera hangs, easing
 
 (defn arv-max-arm [] : I32 90000)
-(defn arv-third-arm [] : I32 15000)   ; where third person starts
+(defn arv-third-arm [] : I32 13500)   ; where third person starts
 (defn arv-third-pitch [] : F32 -14.0)
 (defn arv-top-arm [] : I32 26000)
 (defn arv-top-pitch [] : F32 -55.0)
@@ -46,7 +46,7 @@
 (defn arv-pitch-min [] : F32 -85.0)
 (defn arv-pitch-max [] : F32 40.0)
 (defn arv-scale [] : I32 5)           ; the click rules count in REDGARDEN's units, five to one of these
-(defn arv-focus [] : F32 4.7)         ; over his feet: his shoulders
+(defn arv-focus [] : F32 4.4)         ; over his feet: his shoulders
 (defn kc-v [] : I32 86)
 (defn arv-pb-stick [] : I32 10)       ; the left stick, pressed in
 
@@ -142,7 +142,7 @@
         (yaw : F32) (gf (g-cam-yaw))
         (arm0 : F32) (/ (f32 (gi (g-arv-arm))) 1000.0)
         (want-eye : F32) (if (!= (p-crouching 0) 0) 3.0 (arv-focus))
-        (hy : F32) (+ feet (gf (g-arv-eye)))
+        (hy : F32) (fmin2 (+ feet (gf (g-arv-eye))) (- (arw-ceiling hx hz (+ feet 1.0)) 0.6))        ; not up in the landing he is under
         (r : F32) (* (- 0.0 yaw) 0.0174533)
         (p : F32) (* pitch 0.0174533)
         (fx : F32) (* (sinf r) (cosf p))

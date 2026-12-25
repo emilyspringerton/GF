@@ -48,7 +48,7 @@
 (defn ab-low [] : I32 28)             ; 1 = he was down on one knee last tick
 (defn ab-land [] : I32 29)            ; F32: how hard it came down just now, going away again (the knees give)
 
-;; ... and where its hands and feet are drawn (ar_body.prn), easing from pose to pose: 0x085800, 10 rows of 32 F32
+;; ... and where its hands and feet are drawn (ar_body.prn), easing from pose to pose: 0x085800, 10 rows of 32 F32 (0..17 a man's hands and feet, 18..28 a raptor's clips, ar_raptor.prn; 30: drawn before)
 (defn ap-base [] : I32 546816)
 (defn apf [(p : I32) (k : I32)] : F32 (loadf32 (+ (ap-base) (+ (* p 128) (shl k 2)))))
 (defn apf! [(p : I32) (k : I32) (v : F32)] : Unit (storef32! (+ (ap-base) (+ (* p 128) (shl k 2))) v))

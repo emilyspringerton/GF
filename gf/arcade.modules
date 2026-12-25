@@ -1,3 +1,4 @@
+# global-base: 5242880    (what the wasm itself holds, 5 MB up: the model does not fit under the engine's own memory at 0x20000)
 # ARCADE in GF: the engine, the shared rules, and gf/arcade/ (docs/ARCADE_NORTHSTAR.md). One wasm for one page: the SHANKPHONE's ARCADE.
 gf/engine/sp_mem.prn
 gf/engine/sp_fields.prn
@@ -30,6 +31,9 @@ gf/arcade/ar_climb.prn
 gf/arcade/ar_move.prn
 gf/arcade/ar_camera.prn
 gf/arcade/ar_body.prn
+gf/arcade/raptor_data.prn
+gf/arcade/ar_model.prn
+gf/arcade/ar_raptor.prn
 gf/arcade/ar_mode.prn
 gf/engine/sp_main.prn
 gf/arcade/shared/term_font.prn

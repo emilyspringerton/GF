@@ -76,7 +76,7 @@ for (const h of [6.2, 7.0, 7.4, 8.0, 8.2]) { const g = game(); g.box(F[0], 0, F[
   ok(high > 21 && far < -236 && laps >= 2, `the title's runner does the whole course and starts again (up to ${high.toFixed(0)}, ${laps} laps in ${(2600 * 16 / 1000).toFixed(0)} s)`); }
 
 // ---- random keys, everywhere in the square ----
-{ let s = 1; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; let inside = 0, long = 0, under = 0, stuck = 0, moves = 0, cam = 0, ticks = 0, nan = 0; const g = game(); const B = g.boxes();
+{ let s = 1; const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; let inside = 0, long = 0, under = 0, stuck = 0, moves = 0, cam = 0, ticks = 0, nan = 0; const g = game(); const B = g.boxes();
   const hit = (px, y0, pz, y1, r) => B.some((b) => px + r > b[0] && px - r < b[1] && y1 > b[2] && y0 < b[3] && pz + r > b[4] && pz - r < b[5]);
   for (let r = 0; r < RUNS; r++) {
     let px, pz, yaw; do { const b = B[43 + Math.floor(rnd() * (B.length - 43))]; px = (b[0] + b[1]) / 2 + (rnd() - 0.5) * (b[1] - b[0] + 24); pz = (b[4] + b[5]) / 2 + (rnd() - 0.5) * (b[5] - b[4] + 24); yaw = Math.atan2(px - (b[0] + b[1]) / 2, pz - (b[4] + b[5]) / 2) * 57.3 + (rnd() - 0.5) * 80; } while (hit(px, 0.05, pz, TALL, WIDE)); g.x.sp_view_set(r % 3); g.put(px, 0, pz, (yaw + 360) % 360); let busy = 0;
