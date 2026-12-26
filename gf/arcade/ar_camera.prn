@@ -131,7 +131,7 @@
       (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (if (!= (p-crouching 0) 0) 1.6 (c-eye-height)) (gf (g-arv-eye))))))
       (gf! (g-arv-fov) (+ (gf (g-arv-fov)) (* 0.10 (- (if (!= (abi 0 (ab-run)) 0) (f32 (run-view-fov)) 75.0) (gf (g-arv-fov))))))
       (gf! (g-fov) (gf (g-arv-fov)))
-      (set-camera! (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
+      (set-camera! (gf (g-aro-x)) (if (swimming?) (sea-eye (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z))) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye)))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
       true))
 ;; with a gun out the view hangs over his right shoulder, so that he does not stand in front of what he shoots at; not into a wall
 (defn g-arv-side [] : I32 862)        ; F32
@@ -171,9 +171,12 @@
       (let [(m : F32) (fmin2 arm0 (gf (g-arv-free)))]
         (when (and (> m 0.3) (arv-in-wall? (- hx (* m fx)) (- hy (* m fy)) (- hz (* m fz)))) (gf! (g-arv-free) (fmax2 0.0 (- m 0.6))))))
     (let [(arm : F32) (fmin2 arm0 (gf (g-arv-free)))]
-      (set-camera! (- hx (* arm fx)) (- hy (* arm fy)) (- hz (* arm fz)) yaw pitch (gf (g-arv-fov))))
+      (set-camera! (- hx (* arm fx)) (sea-eye (- hx (* arm fx)) (- hy (* arm fy)) (- hz (* arm fz))) (- hz (* arm fz)) yaw pitch (gf (g-arv-fov))))
     true))
 
+;; the eye is over the water while his is, and under it with him
+(defn sea-eye [(x : F32) (y : F32) (z : F32)] : F32
+  (if (not (sea? x)) y (let [(w : F32) (water-y x z)] (cond (< w -900.0) y (under?) (fmin2 y (- w 0.8)) :else (fmax2 y (+ w 0.9))))))
 (defn arv-camera! [(alpha : F32)] : Bool
   (if (not (arv-live?))
       false

@@ -13,8 +13,8 @@ for (const c of R.cities) {
   ok(bad === 0, `seed ${c.seed}, kind ${c.kind}: ${bad} crossings at another height`);
   k = 0; for (let j = -4; j <= 4; j += 2) for (let i = -4; i <= 4; i++) for (let q = 0; q < 3; q++) if (!near(x.sp_t_along(i, j, 1, 40 + q * 60), c.s[k++])) off++;
   ok(off === 0, `seed ${c.seed}, kind ${c.kind}: ${off} places along its streets at another height`);
-  if (c.coast) { off = 0;      // (as far as the islands, which GF has not built)
-    c.sh.forEach((y, q) => { if (q > 12) return; const at = x.sp_t_gnd(c.coast * P + 10 + q * 11, q * 53 - 400); if (Math.abs(at - Math.max(-3.1, y)) > 0.35) off++; }); ok(off === 0, `seed ${c.seed}: its shore, ${off} places at another height`); }
+  if (c.coast) { off = 0;
+    c.sh.forEach((y, q) => { const at = x.sp_t_gnd(c.coast * P + 10 + q * 11, q * 53 - 400); if (Math.abs(at - y) > 0.35) off++; }); ok(off === 0, `seed ${c.seed}: its shore, ${off} places at another height`); }
   // what is built near the start goes into the ground all round, and is not buried in it
   for (let i = 0; i < x.sp_t_r(1); i++) {
     const [bx, by, bz, w, h, d, , surf] = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => x.sp_t_tb(i, q)), foot = surf >> 5, low = by - h / 2; boxes++;

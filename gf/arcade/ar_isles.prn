@@ -1,0 +1,386 @@
+;; gf/arcade/ar_isles.prn -- the islands in the sea: SHANKPIT's (packages/world/bigo_isles.c), island for island.
+;;
+;; The open sea is cut into cells of four blocks a side, and most of them have an island of one of seven kinds: a sandbank, a haven of pirates, a wood
+;; full of the dead, a ship run aground, a rock with a lighthouse, an outpost of The Men, a crater the sea got into. Each has an outline and hills of
+;; its own, a jetty on the side the city is on, a name, and something buried. All of it is a function of (seed, cell), like the city's blocks: the
+;; numbers are the shared rules' (rules/bigo_isle_rules.prn), and gf/tests/arcade_isles_test.mjs holds SHANKPIT's own answers.
+;;
+;; What stands on one is boxes, as everything here is: no slopes. Where SHANKPIT has a ramp, there is something to climb.
+;;
+;; A row of 64 words for each, 8 x 8 of them round and round, dealt the first time anybody asks (0x4B9000). After them: what has been dug, drunk and
+;; cleared, the bottles, the colours of the ground.
+
+(defn iq-at [(a : I32) (b : I32)] : I32 (+ 4955136 (shl (+ (shl (bit-and a 7) 3) (bit-and b 7)) 8)))
+(defn qi [(q : I32) (k : I32)] : I32 (load32 (+ q (shl k 2))))
+(defn qi! [(q : I32) (k : I32) (v : I32)] : Unit (store32! (+ q (shl k 2)) v))
+(defn qf [(q : I32) (k : I32)] : F32 (loadf32 (+ q (shl k 2))))
+(defn qf! [(q : I32) (k : I32) (v : F32)] : Unit (storef32! (+ q (shl k 2)) v))
+(defn ik-ok [] : I32 0) (defn ik-a [] : I32 1) (defn ik-b [] : I32 2) (defn ik-h [] : I32 3) (defn ik-ring [] : I32 4) (defn ik-kind [] : I32 5) (defn ik-is [] : I32 6)
+(defn ik-x [] : I32 7) (defn ik-z [] : I32 8) (defn ik-r [] : I32 9) (defn ik-high [] : I32 10)      ; F32: its middle, how far off the waterline is on the whole, how high it gets
+(defn ik-lobe [] : I32 11)                ; 11..14 cosines, 15..18 sines: its outline
+(defn ik-reach [] : I32 19) (defn ik-gx [] : I32 20) (defn ik-gz [] : I32 21)      ; nothing of it is further off; the crater's way in
+(defn ik-pads [] : I32 22) (defn ik-px [] : I32 23) (defn ik-pz [] : I32 24) (defn ik-pr [] : I32 25) (defn ik-py [] : I32 26)      ; what is level on it: 0 or 1 of them
+(defn ik-jx0 [] : I32 27) (defn ik-jx1 [] : I32 28) (defn ik-jz [] : I32 29) (defn ik-jway [] : I32 32)      ; the jetty, from the water to the beach; boats on this side
+(defn ik-tx [] : I32 33) (defn ik-ty [] : I32 34) (defn ik-tz [] : I32 35)          ; something is buried here
+(defn ik-turn [] : I32 36) (defn ik-sx [] : I32 37) (defn ik-sz [] : I32 38) (defn ik-sy [] : I32 39) (defn ik-sway [] : I32 40)      ; quarter turns; the ship: its middle, its keel, which way its bow is
+(defn ik-bx [] : I32 41) (defn ik-bz [] : I32 42) (defn ik-bottle [] : I32 43)
+
+(defn jetty-y [] : F32 (cu (isle-jetty-deck-cu)))
+(defn jetty-wide [] : F32 (f32 (isle-jetty-wide-u)))
+(defn iq-ease [(v : F32)] : F32 (town-smooth (clamp-f v 0.0 1.0)))
+(defn iq-frac [(h : I32) (k : I32)] : F32 (/ (f32 (bit-and (hash4 h k 7 5601) 65535)) 65535.0))
+;; smooth bumps, -1..1, one to every `size` units
+(defn iq-bump [(x : F32) (z : F32) (size : F32) (salt : I32)] : F32
+  (let [(gx : F32) (floor (/ x size)) (gz : F32) (floor (/ z size)) (u : F32) (town-smooth (- (/ x size) gx)) (v : F32) (town-smooth (- (/ z size) gz)) i (i32 gx) j (i32 gz)
+        (a : F32) (iq-knot i j salt) (b : F32) (iq-knot (+ i 1) j salt) (c : F32) (iq-knot i (+ j 1) salt) (d : F32) (iq-knot (+ i 1) (+ j 1) salt)
+        (n : F32) (+ a (* (- b a) u)) (m : F32) (+ c (* (- d c) u))]
+    (+ n (* (- m n) v))))
+(defn iq-knot [(i : I32) (j : I32) (salt : I32)] : F32 (- (* 0.001 (f32 (umod (hash4 (ri (tw-seed)) i j salt) 2001))) 1.0))
+
+;; ---- the land ----------------------------------------------------------------------------------------------------------------------------------------
+;; how far (x, z) is in from the waterline; under 0, over water
+(defn iq-inland [(q : I32) (x : F32) (z : F32)] : F32
+  (let [(dx : F32) (- x (qf q (ik-x))) (dz : F32) (- z (qf q (ik-z))) (d : F32) (len2 dx dz) (cs : F32) (if (> d 0.01) (/ dx d) 1.0) (sn : F32) (if (> d 0.01) (/ dz d) 0.0) (ck : F32) cs (sk : F32) sn (rim : F32) 1.0]
+    (dotimes [k 4]      ; cosine and sine of 2, 3, 4, 5 times the way it is
+      (let [(c : F32) (- (* ck cs) (* sk sn)) (e : F32) (+ (* sk cs) (* ck sn))]
+        (set! ck c) (set! sk e)
+        (set! rim (+ rim (+ (* (qf q (+ (ik-lobe) k)) c) (* (qf q (+ (+ (ik-lobe) 4) k)) e))))))
+    (- (* (qf q (ik-r)) rim) d)))
+(defn iq-beach [(kind : I32) (d : F32)] : F32 (let [k (ffloor-i d) (a : F32) (cu (isle-beach-cu kind k)) (b : F32) (cu (isle-beach-cu kind (+ k 1)))] (+ a (* (- b a) (- d (f32 k))))))
+(defn iq-shelf [(d : F32)] : F32 (let [k (ffloor-i d) (a : F32) (cu (isle-shelf-cu k)) (b : F32) (cu (isle-shelf-cu (+ k 1)))] (+ a (* (- b a) (- d (f32 k))))))
+;; without what is made level
+(defn iq-wild [(q : I32) (x : F32) (z : F32)] : F32
+  (let [(d : F32) (iq-inland q x z) kind (qi q (ik-kind)) (r : F32) (qf q (ik-r)) (y : F32) 0.0 (dx : F32) (- x (qf q (ik-x))) (dz : F32) (- z (qf q (ik-z))) (off : F32) (len2 dx dz)]
+    (if (<= d 0.0) (set! y (iq-shelf (- 0.0 d)))
+        (let [(top : F32) (- (qf q (ik-high)) 4.4) (from : F32) (case kind 4 8.0 6 12.0 26.0) (wide : F32) (* r (case kind 1 0.24 5 0.24 4 0.62 0.60))
+              (rough : F32) (if (> d 16.0) (* (* (cu (isle-rough-cu kind)) (+ (* 0.72 (iq-bump x z 37.0 5602)) (* 0.28 (iq-bump x z 13.0 5603)))) (iq-ease (/ (- d 16.0) 34.0))) 0.0)]
+          (set! y (iq-beach kind d))
+          (if (= kind 6)
+              (let [(crest : F32) (* r 0.40)]
+                (set! y (+ y (+ (* top (iq-ease (/ (- d from) (- crest from)))) rough)))
+                (when (> d crest) (set! y (+ y (* (- -9.0 y) (iq-ease (/ (- d crest) (* r 0.32)))))))
+                (when (< off 30.0) (set! y (fmax2 y (- 5.6 (if (> off 8.0) (* 1.15 (- off 8.0)) 0.0))))))      ; a stack in the middle of it
+              (do (set! y (+ y (+ (* top (iq-ease (/ (- d from) wide))) rough))) (when (> d 34.0) (set! y (fmax2 y 2.4)))))))
+    (when (!= (qi q (ik-sway)) 0)      ; a bar of sand under the ship: she ran on to it
+      (set! y (fmax2 y (- (- (qf q (ik-sy)) 0.4) (* 0.30 (len2 (fmax2 0.0 (- (fabs (- z (qf q (ik-sz)))) 58.0)) (fmax2 0.0 (- (fabs (- x (qf q (ik-sx)))) 9.0))))))))
+    (when (= kind 6)      ; the way in
+      (let [(on : F32) (+ (* dx (qf q (ik-gx))) (* dz (qf q (ik-gz)))) (by : F32) (fabs (- (* dx (qf q (ik-gz))) (* dz (qf q (ik-gx)))))]
+        (when (and (> on 20.0) (and (> y -6.5) (< by 58.0))) (set! y (+ -6.5 (* (+ y 6.5) (iq-ease (/ (- by 20.0) 38.0))))))))
+    y))
+(defn iq-land [(q : I32) (x : F32) (z : F32)] : F32
+  (let [(y : F32) (iq-wild q x z)]
+    (if (= (qi q (ik-pads)) 0) y
+        (let [(d : F32) (- (len2 (- x (qf q (ik-px))) (- z (qf q (ik-pz)))) (qf q (ik-pr)))]
+          (if (< d 26.0) (+ (qf q (ik-py)) (* (- y (qf q (ik-py))) (iq-ease (/ d 26.0)))) y)))))
+
+;; ---- where they lie --------------------------------------------------------------------------------------------------------------------------------------
+(defn isle-cell-u [] : F32 (* (f32 (isle-cell-blocks)) (tw-pitch)))
+(defn isle-first-u [] : F32 (* (f32 (+ (ri (tw-coast)) (isle-first-block))) (tw-pitch)))
+(defn isle-ca [(x : F32)] : I32 (ffloor-i (/ (- x (isle-first-u)) (isle-cell-u))))
+(defn isle-cb [(z : F32)] : I32 (ffloor-i (+ (/ z (isle-cell-u)) 0.5)))
+;; (u, v) of what stands on it, turned: v is away from the way in
+(defn iq-atx [(q : I32) (u : F32) (v : F32)] : F32 (+ (if (> (qi q (ik-pads)) 0) (qf q (ik-px)) (qf q (ik-x))) (case (qi q (ik-turn)) 0 u 1 v 2 (- 0.0 u) (- 0.0 v))))
+(defn iq-atz [(q : I32) (u : F32) (v : F32)] : F32 (+ (if (> (qi q (ik-pads)) 0) (qf q (ik-pz)) (qf q (ik-z))) (case (qi q (ik-turn)) 0 v 1 (- 0.0 u) 2 (- 0.0 v) u)))
+;; the way up from the jetty: how far (x, z) is from it, 1000 where there is none
+(defn iq-path [(q : I32) (x : F32) (z : F32)] : F32
+  (if (= (qi q (ik-pads)) 0) 1000.0
+      (let [(ax : F32) (+ (qf q (ik-jx1)) 3.0) (az : F32) (qf q (ik-jz)) (dx : F32) (- (- (qf q (ik-px)) (if (= (qi q (ik-kind)) 5) 56.0 0.0)) ax) (dz : F32) (- (qf q (ik-pz)) az) (ll : F32) (+ (* dx dx) (* dz dz))
+            (t : F32) (clamp-f (if (> ll 1.0) (/ (+ (* (- x ax) dx) (* (- z az) dz)) ll) 0.0) 0.0 1.0) (l : F32) (+ (sqrt ll) 0.01) (bow : F32) (* (* 9.0 (sinf (* t 6.2))) (- 1.0 t))]
+        (len2 (- x (- (+ ax (* dx t)) (* (/ dz l) bow))) (- z (+ (+ az (* dz t)) (* (/ dx l) bow)))))))
+;; is something put down at (x, z)?
+(defn iq-taken? [(q : I32) (x : F32) (z : F32) (room : F32)] : Bool
+  (or (and (> (qi q (ik-pads)) 0) (< (len2 (- x (qf q (ik-px))) (- z (qf q (ik-pz)))) (+ (qf q (ik-pr)) room)))
+      (or (and (< x (+ (+ (qf q (ik-jx1)) 16.0) room)) (< (fabs (- z (qf q (ik-jz)))) (+ 9.0 room)))
+          (and (= (qi q (ik-kind)) 3) (and (< (fabs (- x (qf q (ik-sx)))) (+ 18.0 room)) (< (fabs (- z (qf q (ik-sz)))) (+ 66.0 room)))))))
+(defn iq-pad! [(q : I32) (x : F32) (z : F32) (r : F32) (up : F32)] : Unit
+  (let [(y : F32) (+ (iq-wild q x z) up)] (qf! q (ik-px) x) (qf! q (ik-pz) z) (qf! q (ik-pr) r) (qf! q (ik-py) y) (qi! q (ik-pads) 1)))
+(defn tau [] : F32 6.2831853)
+(defn isle-deal! [(q : I32) (a : I32) (b : I32)] : Unit
+  (let [seed (ri (tw-seed)) home (and (= a 0) (= b 0)) ring (max-i a (abs-i b)) h (hash4 seed a b 5600)]
+    (zero-words! q 64)
+    (qi! q (ik-a) a) (qi! q (ik-b) b) (qi! q (ik-h) h) (qi! q (ik-ring) ring) (qi! q (ik-ok) 1)
+    (when (and (>= a 0) (< (umod h 100) (isle-pct ring)))
+      (let [kind (if home (isle-home-kind (ri (tw-kind)) (umod (ushr h 8) 100))
+                     (isle-kind (umod (+ (umod (+ (hash4 seed 11 13 5599) (umod (ushr h 8) 23)) 100) (+ (* a 62) (* (+ b 4000) 38))) 100) ring))
+            (jit : F32) (* (f32 (isle-jitter-u)) (if home 0.35 1.0)) (all : F32) 1.0]
+        (qi! q (ik-is) 1) (qi! q (ik-kind) kind)
+        (qf! q (ik-x) (+ (+ (isle-first-u) (* (+ (f32 a) 0.5) (isle-cell-u))) (* jit (- (* 2.0 (iq-frac h 1)) 1.0)))) (qf! q (ik-z) (+ (* (f32 b) (isle-cell-u)) (* jit (- (* 2.0 (iq-frac h 2)) 1.0))))
+        (qf! q (ik-r) (f32 (isle-radius-u kind (i32 (* 99.0 (iq-frac h 3)))))) (qf! q (ik-high) (f32 (isle-high-u kind (i32 (* 99.0 (iq-frac h 4))))))
+        (dotimes [k 4]
+          (let [(l : F32) (* (* (f32 (isle-wobble-pm kind k)) 0.001) (+ 0.35 (* 0.65 (iq-frac h (+ 10 k))))) (e : F32) (* (tau) (iq-frac h (+ 20 k)))]
+            (qf! q (+ (ik-lobe) k) (* l (cosf e))) (qf! q (+ (+ (ik-lobe) 4) k) (* l (sinf e))) (set! all (+ all l))))
+        (qf! q (ik-reach) (+ (* (qf q (ik-r)) all) (f32 (isle-shelf-len-u))))
+        (let [(g : F32) (* (- (iq-frac h 5) 0.5) 3.6)] (qf! q (ik-gx) (cosf g)) (qf! q (ik-gz) (sinf g)))      ; never toward the city: you go round and find it
+        (qi! q (ik-turn) (if (= kind 5) 0 (i32 (* (iq-frac h 6) 2.99))))
+        (isle-deal-rest! q h kind)))))
+(defn isle-deal-rest! [(q : I32) (h : I32) (kind : I32)] : Unit
+  (let [(x : F32) (qf q (ik-x)) (z : F32) (qf q (ik-z)) (r : F32) (qf q (ik-r)) (w : F32) (* (tau) (iq-frac h 7)) (out : F32) (- x (qf q (ik-reach))) (jz : F32) (+ z (* (* r 0.30) (- (* 2.0 (iq-frac h 8)) 1.0))) (best : F32) -1000000.0]
+    (case kind 1 (iq-pad! q x z 62.0 0.0) 5 (iq-pad! q x z 72.0 0.0) 4 (iq-pad! q (+ x (* 8.0 (cosf w))) (+ z (* 8.0 (sinf w))) 21.0 1.0)
+               2 (iq-pad! q (+ x (* (* r 0.16) (cosf w))) (+ z (* (* r 0.16) (sinf w))) 19.0 1.0) unit)
+    ;; the jetty: on the side the city is, out to where a boat floats
+    (qi! q (ik-jway) (if (!= (bit-and h 262144) 0) 1 -1)) (qf! q (ik-jz) jz)
+    (let [(at : F32) out go true]
+      (loop [n 0] (when (and go (< n 500)) (if (and (< at x) (< (iq-land q at jz) 2.7)) (set! at (+ at 1.0)) (set! go false)) (recur (+ n 1))))
+      (qf! q (ik-jx1) (+ at 3.0)) (set! at (+ at 3.0)) (set! go true)
+      (loop [n 0] (when (and go (< n 500)) (if (and (> at out) (> (iq-land q at jz) -7.6)) (set! at (- at 1.0)) (set! go false)) (recur (+ n 1))))
+      (qf! q (ik-jx0) (fmin2 at (- (qf q (ik-jx1)) 46.0))))
+    ;; the ship: on the north beach or the south, its bow up the sand
+    (when (= kind 3)
+      (let [way (if (!= (bit-and h 524288) 0) 1 -1) (sx : F32) (+ x (* (* r 0.25) (- (* 2.0 (iq-frac h 9)) 1.0))) (at : F32) z go true]
+        (loop [n 0] (when (and go (< n 600)) (if (> (iq-land q sx at) 0.4) (set! at (- at (f32 way))) (set! go false)) (recur (+ n 1))))
+        (qf! q (ik-sx) sx) (qf! q (ik-sz) (- at (* (f32 way) 26.0))) (qf! q (ik-sy) -4.7) (qi! q (ik-sway) way)))
+    ;; the X: dry, off the beach, out of the way of everything, not what you see first from the jetty
+    (dotimes [k 40]
+      (let [(e : F32) (* (tau) (iq-frac h (+ 40 (* k 2)))) (d : F32) (* r (+ 0.18 (* 0.66 (iq-frac h (+ 41 (* k 2)))))) (tx : F32) (+ x (* (cosf e) d)) (tz : F32) (+ z (* (sinf e) d)) (ty : F32) (iq-land q tx tz)]
+        (when (and (and (>= (iq-inland q tx tz) 22.0) (>= ty 3.0)) (not (iq-taken? q tx tz 7.0)))
+          (let [(ex : F32) (- (iq-land q (+ tx 3.0) tz) (iq-land q (- tx 3.0) tz)) (ez : F32) (- (iq-land q tx (+ tz 3.0)) (iq-land q tx (- tz 3.0))) (good : F32) (+ (- (* (- tx x) 0.6) (* (+ (fabs ex) (fabs ez)) 22.0)) (* 60.0 (iq-frac h (+ 140 k))))]
+            (when (> good best) (set! best good) (qf! q (ik-tx) tx) (qf! q (ik-ty) ty) (qf! q (ik-tz) tz))))))
+    (when (< best -999999.0) (qf! q (ik-tx) x) (qf! q (ik-tz) z) (qf! q (ik-ty) (iq-land q x z)))
+    (when (< (i32 (* 99.0 (iq-frac h 30))) (isle-bottle-pct))
+      (qf! q (ik-bx) (- (- (qf q (ik-jx0)) 26.0) (* 40.0 (iq-frac h 31)))) (qf! q (ik-bz) (+ jz (* (- (iq-frac h 32) 0.5) 90.0))) (qi! q (ik-bottle) 1))))
+;; the one of cell (a, b), 0 none
+(defn isle-of [(a : I32) (b : I32)] : I32
+  (if (or (= (ri (tw-coast)) 0) (< a 0)) 0
+      (let [q (iq-at a b)]
+        (when (or (= (qi q (ik-ok)) 0) (or (!= (qi q (ik-a)) a) (!= (qi q (ik-b)) b))) (isle-deal! q a b))
+        (if (= (qi q (ik-is)) 0) 0 q))))
+;; the one whose land or shelf (x, z) is, 0 none; how high the ground is there in g-isle-y
+(defn g-isle-y [] : I32 209)      ; G word, F32
+(defn isle-near [(x : F32) (z : F32)] : I32
+  (let [best 0 (y : F32) (cu (water-bed-cu))]
+    (when (and (> (ri (tw-coast)) 0) (> x (- (isle-first-u) 300.0)))
+      (let [a (ffloor-i (- (/ (- x (isle-first-u)) (isle-cell-u)) 0.5)) b (ffloor-i (/ z (isle-cell-u)))]
+        (dotimes [k 4]
+          (let [q (isle-of (+ a (bit-and k 1)) (+ b (ushr k 1)))]
+            (when (!= q 0)
+              (when (< (len2 (- x (qf q (ik-x))) (- z (qf q (ik-z)))) (qf q (ik-reach)))
+                (let [(t : F32) (iq-land q x z)] (when (or (= best 0) (> t y)) (set! y (fmax2 y t)) (set! best q)))))))))
+    (gf! (g-isle-y) y)
+    best))
+;; the one you stand on at (x, z): its dry land, or its jetty
+(defn isle-on [(x : F32) (z : F32)] : I32
+  (let [q (isle-near x z)]
+    (cond (= q 0) 0
+          (and (> x (- (qf q (ik-jx0)) 1.0)) (and (< x (+ (qf q (ik-jx1)) 4.0)) (< (fabs (- z (qf q (ik-jz)))) (+ (* 0.5 (jetty-wide)) 1.0)))) q
+          (> (gf (g-isle-y)) 0.4) q
+          :else 0)))
+
+;; ---- what lies and grows on it ------------------------------------------------------------------------------------------------------------------------------
+;; 0 sand, 1 green, 2 stone, 3 a path. steep: how much it rises a unit
+(defn isle-skin [(q : I32) (x : F32) (z : F32) (y : F32) (steep : F32)] : I32
+  (let [(n : F32) (+ (iq-bump x z 23.0 5604) (* 0.5 (iq-bump x z 9.0 5605))) kind (qi q (ik-kind)) (px : F32) (- x (qf q (ik-px))) (pz : F32) (- z (qf q (ik-pz)))]
+    (cond
+      (and (> y 2.6) (< (iq-path q x z) 3.4)) 3
+      (and (= kind 5) (and (< (fabs px) 54.0) (< (fabs pz) 44.0))) 3
+      (= kind 6) (cond (< y (+ 2.6 n)) 0 (and (and (< steep 0.55) (> n 0.35)) (< y (* 0.8 (qf q (ik-high))))) 1 :else 2)
+      (> steep (if (= kind 4) 0.52 0.78)) 2
+      (and (= kind 1) (< (len2 px pz) (+ 30.0 (* 9.0 n)))) 3      ; trodden bare
+      (< y (+ (case kind 0 5.3 4 2.0 4.3) (* 0.9 n))) 0
+      :else 1)))
+;; tree k of it: where it is, left in g 200..202; 0 nothing grows there after all, else a hash of its own
+(defn isle-trees-n [(q : I32)] : I32 (if (= (qi q (ik-kind)) 2) 169 (isle-trees (qi q (ik-kind)))))
+(defn itx [] : I32 752) (defn itz [] : I32 753) (defn ity [] : I32 754)      ; run words, F32
+(defn isle-tree! [(q : I32) (k : I32)] : I32
+  (let [s (bit-xor (qi q (ik-h)) 32485) kind (qi q (ik-kind)) (r : F32) (qf q (ik-r)) (x : F32) 0.0 (z : F32) 0.0 ok true]
+    (if (= kind 2)
+        (let [(step : F32) (/ (* r 2.1) 13.0)]
+          (set! x (+ (- (qf q (ik-x)) (* r 1.05)) (* step (+ (+ (f32 (mod k 13)) 0.15) (* 0.7 (iq-frac s (* k 3)))))))
+          (set! z (+ (- (qf q (ik-z)) (* r 1.05)) (* step (+ (+ (f32 (/ k 13)) 0.15) (* 0.7 (iq-frac s (+ (* k 3) 1)))))))
+          (when (> (iq-bump x z 70.0 5607) 0.52) (set! ok false)))
+        (let [(e : F32) (* (tau) (iq-frac s (* k 3))) (d : F32) (* (* r (sqrt (iq-frac s (+ (* k 3) 1)))) 1.05)]
+          (set! x (+ (qf q (ik-x)) (* (cosf e) d))) (set! z (+ (qf q (ik-z)) (* (sinf e) d)))))
+    (rf! (itx) x) (rf! (itz) z)
+    (if (or (not ok) (or (or (< (iq-inland q x z) (if (or (= kind 0) (= kind 1)) 24.0 32.0)) (iq-taken? q x z 5.0)) (or (< (iq-path q x z) 8.0) (< (len2 (- x (qf q (ik-tx))) (- z (qf q (ik-tz)))) 12.0)))) 0
+        (let [(y : F32) (iq-land q x z)] (rf! (ity) y) (if (> y 2.8) (bit-or (hash4 s k 3 5608) 1) 0)))))
+;; a stone, the same way; how big in run word 755
+(defn isle-stone! [(q : I32) (k : I32)] : I32
+  (let [s (bit-xor (qi q (ik-h)) 22286) wet (< (mod k 5) 2) (e : F32) (* (tau) (iq-frac s (* k 4))) (c : F32) (cosf e) (n : F32) (sinf e) (r : F32) (qf q (ik-r))
+        (d : F32) (+ (+ r (iq-inland q (+ (qf q (ik-x)) (* c r)) (+ (qf q (ik-z)) (* n r)))) (if wet (* 16.0 (iq-frac s (+ (* k 4) 1))) (* (- 0.0 r) (+ 0.1 (* 0.7 (iq-frac s (+ (* k 4) 1))))))) (x : F32) (+ (qf q (ik-x)) (* c d)) (z : F32) (+ (qf q (ik-z)) (* n d))]
+    (rf! (itx) x) (rf! (itz) z)
+    (rf! 755 (* (if (or (= (qi q (ik-kind)) 4) (= (qi q (ik-kind)) 6)) 1.8 1.1) (+ 0.8 (* 1.5 (* (iq-frac s (+ (* k 4) 2)) (iq-frac s (+ (* k 4) 3)))))))
+    (if (or (iq-taken? q x z 4.0) (or (< (iq-path q x z) 6.0) (< (len2 (- x (qf q (ik-tx))) (- z (qf q (ik-tz)))) 9.0))) 0
+        (let [(y : F32) (iq-land q x z)] (rf! (ity) y) (if (> y -7.0) (bit-or (hash4 s k 5 5609) 1) 0)))))
+
+;; ---- what stands on it ---------------------------------------------------------------------------------------------------------------------------------------
+;; a box: its middle at (u, v), its foot y over the level ground (0: on it, and into it); wu along u, wv along v
+(defn ip! [(q : I32) (u : F32) (y : F32) (v : F32) (wu : F32) (h : F32) (wv : F32) (c : I32) (surf : I32)] : Unit
+  (let [side (= (bit-and (qi q (ik-turn)) 1) 1)] (tw-at! (iq-atx q u v) (iq-atz q u v) (if side wv wu) (if side wu wv) y h c surf)))
+(defn wood-c [] : I32 (rgb 140 112 82))
+;; a hut you can go into: its middle, its size, the door in the side `face` looks (0 -v, 1 +u, 2 +v, 3 -u)
+(defn hut! [(q : I32) (u : F32) (v : F32) (w : F32) (d : F32) (h : F32) (face : I32) (c : I32) (surf : I32)] : Unit
+  (let [side (= (bit-and face 1) 1) (l : F32) (if side d w) (deep : F32) (if side w d) (way : F32) (if (or (= face 1) (= face 2)) 1.0 -1.0) (in : F32) (* way (- (* 0.5 deep) 0.3)) (half : F32) (* 0.5 (- l 6.0)) (o : F32) (* 0.25 (+ l 6.0))]
+    (hut-part! q side u v 0.0 (- 0.0 in) 0.0 l h 0.6 (shade c 244) surf)
+    (hut-part! q side u v (- 0.3 (* 0.5 l)) 0.0 0.0 0.6 h (- deep 1.2) c surf) (hut-part! q side u v (- (* 0.5 l) 0.3) 0.0 0.0 0.6 h (- deep 1.2) c surf)
+    (hut-part! q side u v (- 0.0 o) in 0.0 half h 0.6 (shade c 266) surf) (hut-part! q side u v o in 0.0 half h 0.6 (shade c 266) surf) (hut-part! q side u v 0.0 in 8.4 6.0 (- h 8.4) 0.6 (shade c 266) surf)
+    (ip! q u h v (+ w 2.6) 1.6 (+ d 2.6) (rgb 112 92 62) 13) (ip! q u (+ h 1.6) v (if side (* w 0.55) (+ w 1.6)) 2.2 (if side (+ d 1.6) (* d 0.55)) (rgb 104 84 56) 13)))
+(defn hut-part! [(q : I32) (side : Bool) (u : F32) (v : F32) (a : F32) (in : F32) (y : F32) (wa : F32) (h : F32) (wi : F32) (c : I32) (surf : I32)] : Unit
+  (if side (ip! q (+ u in) y (+ v a) wi h wa c surf) (ip! q (+ u a) y (+ v in) wa h wi c surf)))
+(defn board-c [(k : I32)] : I32 (case (bit-and k 3) 0 (rgb 158 134 104) 1 (rgb 108 146 150) 2 (rgb 172 108 86) (rgb 176 160 112)))
+;; The haven: a hall open to the fire with a counter at the back of it, four huts, logs, a table, the mast for the flag
+(defn haven! [(q : I32)] : Unit
+  (let [h (qi q (ik-h)) w (wood-c)]
+    (ip! q 0.0 0.0 46.7 38.0 11.0 0.6 (rgb 132 110 84) 4)
+    (dotimes [k 2] (let [(e : F32) (if (= k 0) -1.0 1.0)] (ip! q (* e 18.7) 0.0 39.0 0.6 11.0 16.0 (rgb 128 104 78) 4) (ip! q (* e 18.4) 0.0 25.7 1.2 11.0 1.2 (rgb 104 80 58) 2) (ip! q (* e 6.4) 0.0 25.7 1.2 11.0 1.2 (rgb 104 80 58) 2)))
+    (ip! q 0.0 9.7 25.7 38.0 1.3 1.2 (rgb 104 80 58) 2)
+    (ip! q 0.0 11.0 36.0 42.0 1.6 26.0 (rgb 120 102 66) 13) (ip! q 0.0 12.6 36.0 41.0 2.4 16.0 (rgb 112 94 60) 13) (ip! q 0.0 15.0 36.0 40.0 2.2 7.0 (rgb 104 86 54) 13)
+    (ip! q 2.0 0.0 40.6 23.0 3.8 1.9 (rgb 110 78 52) 4) (ip! q 2.0 5.2 45.7 22.0 0.3 1.4 (rgb 110 78 52) 2)
+    (dotimes [k 8] (ip! q (+ -7.0 (* 2.5 (f32 k))) 5.5 45.6 0.7 1.6 0.7 (case (mod k 3) 0 (rgb 134 66 50) 1 (rgb 62 108 52) (rgb 60 66 110)) 2))
+    (hut! q -43.0 18.0 14.0 17.0 10.0 1 (board-c h) 4) (hut! q 43.0 17.0 14.0 16.0 10.0 3 (board-c (ushr h 2)) 4) (hut! q -24.0 -41.0 16.0 13.0 9.6 2 (board-c (ushr h 5)) 4) (hut! q 27.0 -40.0 17.0 13.0 9.6 2 (board-c (ushr h 7)) 4)
+    (ip! q -9.0 0.0 0.0 1.5 1.4 8.0 (rgb 108 80 54) 2) (ip! q 9.0 0.0 1.0 1.5 1.4 8.0 (rgb 108 80 54) 2) (ip! q 0.0 0.0 -9.0 8.0 1.4 1.5 (rgb 108 80 54) 2)
+    (ip! q 21.0 0.0 24.0 2.6 3.4 2.6 (rgb 134 98 62) 1) (ip! q 24.2 0.0 22.0 2.6 3.4 2.6 (rgb 134 98 62) 1) (ip! q -33.0 0.0 -28.0 2.8 2.8 2.8 (ac-wood) 1) (ip! q 36.0 0.0 -26.0 3.4 3.4 3.4 (ac-wood) 1) (ip! q 36.6 3.4 -26.2 2.2 2.2 2.2 (ac-wood) 1)
+    (ip! q 18.0 0.0 -18.0 1.1 34.0 1.1 (rgb 112 86 62) 2)
+    (iloot! q 1 -14.0 1.3 40.0 0) (iloot! q 2 43.0 1.3 17.0 2) (iloot! q 3 -24.0 1.3 -42.0 0)))
+(defn iloot! [(q : I32) (salt : I32) (u : F32) (y : F32) (v : F32) (kind : I32)] : Unit (tw-loot! salt (iq-atx q u v) y (iq-atz q u v) kind))
+;; The Men's: a wall, a gate, containers, a barrack, a tower to see the sea from. (No turn: u is x, the jetty and the gate are on the -x side)
+(defn post! [(q : I32)] : Unit
+  (let [g (rgb 158 158 153) steel (rgb 88 90 94)]
+    (dotimes [k 2] (let [(e : F32) (if (= k 0) -1.0 1.0)]
+      (ip! q 0.0 0.0 (* e 44.0) 109.2 9.6 1.2 (shade g (if (= k 0) 250 262)) 4) (ip! q -54.0 0.0 (* e 25.6) 1.2 9.6 35.6 g 4)
+      (ip! q -54.0 0.0 (* e 6.9) 2.4 12.5 2.4 steel 2) (ip! q -45.0 0.0 (* e 13.0) 7.0 3.4 2.4 (rgb 140 130 102) 5)))
+    (ip! q 54.0 0.0 0.0 1.2 9.6 86.8 g 4)
+    (hut! q 34.0 -27.0 30.0 18.0 10.4 2 (rgb 128 132 135) 4)
+    (ip! q 8.0 0.0 34.0 21.0 8.8 8.6 (rgb 44 82 108) 4) (ip! q 31.0 0.0 34.0 21.0 8.8 8.6 (rgb 140 62 38) 4) (ip! q 14.0 8.8 34.0 21.0 8.8 8.6 (rgb 66 98 66) 4) (ip! q -18.0 0.0 -36.0 21.0 8.8 8.6 (rgb 148 128 62) 4)
+    ;; the tower by the gate; up to it over what stands along the wall
+    (dotimes [k 4] (ip! q (+ -44.0 (if (= (bit-and k 1) 1) 5.4 -5.4)) 0.0 (+ 34.0 (if (> k 1) 5.4 -5.4)) 1.1 19.0 1.1 steel 2))
+    (ip! q -44.0 19.0 34.0 13.0 0.8 13.0 (rgb 102 102 105) 5) (ip! q -44.0 19.8 40.2 13.0 3.2 0.6 (rgb 112 118 108) 2) (ip! q -50.2 19.8 34.0 0.6 3.2 13.0 (rgb 112 118 108) 2) (ip! q -44.0 29.0 34.0 15.0 0.6 15.0 (rgb 76 82 76) 2)
+    (ip! q -49.6 23.0 34.0 0.6 6.0 0.6 steel 2) (ip! q -38.4 23.0 39.0 0.6 6.0 0.6 steel 2)
+    (ip! q -23.4 0.0 36.0 8.0 5.6 8.0 (rgb 150 140 110) 5) (ip! q -32.4 0.0 36.0 10.0 12.4 8.0 (rgb 118 120 124) 5)
+    (ip! q 47.0 0.0 6.0 1.0 44.0 1.0 (rgb 154 52 42) 2)
+    (ip! q 26.0 0.0 -8.0 3.4 3.4 3.4 (rgb 86 94 66) 1) (ip! q 45.0 0.0 -10.0 3.4 3.4 3.4 (rgb 86 94 66) 1) (ip! q -30.0 0.0 -22.0 3.4 3.4 3.4 (rgb 86 94 66) 1) (ip! q -26.2 0.0 -22.2 3.0 3.0 3.0 (rgb 86 94 66) 1) (ip! q 20.0 0.0 22.0 3.4 3.4 3.4 (rgb 86 94 66) 1)
+    (iloot! q 1 -44.0 20.8 33.0 3) (iloot! q 2 34.0 1.3 -29.0 2) (iloot! q 3 24.0 1.3 -26.0 0) (iloot! q 4 40.0 1.0 20.0 0) (iloot! q 5 14.0 18.6 34.0 1)))
+;; A ship on the sand, broken in two. You can go into both halves, up through the hatches (over what is stacked in them) and along the deck
+(defn wreck-half [(i : I32)] : F32 (case i 0 9.6 1 11.6 2 12.4 3 12.6 4 0.0 5 12.4 6 11.6 7 9.8 8 7.0 3.6))
+(defn ship! [(q : I32) (x : F32) (y : F32) (a : F32) (wx : F32) (h : F32) (wa : F32) (lit : I32) (surf : I32)] : Unit
+  (tw-at! (+ (qf q (ik-sx)) x) (+ (qf q (ik-sz)) (* (f32 (qi q (ik-sway))) a)) wx wa (+ (qf q (ik-sy)) y) h (shade (rgb 118 90 66) lit) surf))
+(defn wreck! [(q : I32)] : Unit
+  (do
+    (dotimes [i 10]
+      (let [(a : F32) (* 13.0 (- (f32 i) 4.5)) (w : F32) (wreck-half i) h (hash4 (qi q (ik-h)) i 1 21527) torn (or (= i 3) (= i 5)) (tall : F32) (+ (if torn (- 13.0 (f32 (bit-and h 3))) 17.0) (cond (= i 0) 7.0 (>= i 8) 2.6 :else 0.0))]
+        (when (> w 0.0)
+          (dotimes [k 2]
+            (let [(e : F32) (if (= k 0) -1.0 1.0)]
+              (ship! q (* e (* 0.8 w)) -1.0 a 1.3 7.4 13.0 190 4)
+              (if (and (= k 1) (= i 6)) (ship! q (* e w) 6.0 a 1.3 5.4 13.0 236 4)
+                  (ship! q (* e w) 6.0 a 1.3 (- tall 6.0) 13.0 (if (= (bit-and i 1) 0) 252 238) 4))))
+          (ship! q 0.0 6.0 a (* 1.6 w) 0.7 13.0 206 2)                                                               ; the hold's floor
+          (if (or (= i 2) (= i 6))                                                                                   ; the deck; two hatches in it
+              (dotimes [k 2] (ship! q (* (if (= k 0) -1.0 1.0) (+ (* 0.5 w) 2.75)) 14.2 a (- w 5.5) 0.7 13.0 300 2))
+              (ship! q 0.0 14.2 a (* 2.0 w) 0.7 13.0 300 2)))))
+    (ship! q 0.0 -1.0 -65.0 18.0 25.0 1.3 240 4) (ship! q 0.0 6.0 65.0 6.6 13.6 1.3 240 4)
+    (ship! q -6.0 14.9 -46.0 5.6 8.6 0.8 270 4) (ship! q 6.0 14.9 -46.0 5.6 8.6 0.8 270 4) (ship! q 0.0 23.5 -57.0 20.4 0.8 22.0 290 2)
+    (dotimes [k 2] (let [(a : F32) (if (= k 0) -29.8 16.8)] (ship! q 0.0 6.7 a 4.6 2.8 7.0 280 1) (ship! q 0.0 9.5 (+ a (if (= k 0) 1.6 -1.6)) 4.6 2.6 3.8 262 1)))
+    (ship! q 0.0 6.6 10.4 2.2 30.0 2.2 280 2) (ship! q 0.0 6.6 -24.0 2.2 17.0 2.2 280 2)
+    (dotimes [k 3] (tw-loot! (+ 50 k) (+ (qf q (ik-sx)) (if (= k 1) 6.0 -6.0)) (+ (qf q (ik-sy)) 7.7) (+ (qf q (ik-sz)) (* (f32 (qi q (ik-sway))) (case k 0 -39.0 1 33.8 11.7))) 0))
+    (tw-loot! 53 (qf q (ik-sx)) (+ (qf q (ik-sy)) 15.9) (- (qf q (ik-sz)) (* (f32 (qi q (ik-sway))) 57.2)) 1)))
+(defn isle-build! [(q : I32)] : Unit
+  (let [kind (qi q (ik-kind)) h (qi q (ik-h)) (jx0 : F32) (qf q (ik-jx0)) (jz : F32) (qf q (ik-jz)) (hw : F32) (* 0.5 (jetty-wide)) (jx1 : F32) (qf q (ik-jx1)) (jy : F32) (jetty-y)]
+    (rf! (gr-base) 0.0)
+    ;; the jetty: on into the sand until the sand is as high; what it stands on
+    (let [(at : F32) jx1 go true] (loop [n 0] (when (and go (< n 24)) (if (< (gnd-y at jz) jy) (set! at (+ at 1.0)) (set! go false)) (recur (+ n 1)))) (tw-put! jx0 (- jz hw) at (+ jz hw) (- jy 1.6) 1.6 (rgb 124 100 74) 4))
+    (loop [(x : F32) (+ jx0 3.0) n 0]
+      (when (and (< x (- jx1 8.0)) (< n 16))
+        (dotimes [k 2]
+          (let [(e : F32) (if (= k 0) -1.0 1.0) (z : F32) (+ jz (* e (+ hw 0.1))) (foot : F32) (- (gnd-y x z) 1.0) (top : F32) (+ jy (if (or (= (bit-and n 1) 1) (= (i32 e) (qi q (ik-jway)))) 1.9 -0.2))] (tw-at! x z 1.2 1.2 foot (- top foot) (rgb 84 68 50) 2)))
+        (recur (+ x 19.0) (+ n 1))))
+    ;; trees and stones
+    (dotimes [k (isle-trees-n q)]
+      (let [g (isle-tree! q k)]
+        (when (!= g 0)
+          (let [what (isle-tree-kind kind (umod (ushr g 3) 100)) (t : F32) (+ 14.0 (* 0.4 (f32 (bit-and (ushr g 9) 15))))]
+            (tw-tree! (rf (itx)) (rf (ity)) (rf (itz)) t (+ what (* 8 (bit-and (ushr g 5) 15))))))))
+    (dotimes [k (isle-rocks kind)]
+      (let [g (isle-stone! q k)]
+        (when (!= g 0)
+          (let [(s : F32) (rf 755) (x : F32) (rf (itx)) (z : F32) (rf (itz)) (y : F32) (rf (ity)) (w : F32) (* s (+ 1.5 (* 0.06 (f32 (bit-and (ushr g 4) 15))))) (d : F32) (* s (+ 1.4 (* 0.06 (f32 (bit-and (ushr g 9) 15)))))]
+            (tw-at! x z w d (- y (* 0.5 s)) (* 1.7 s) (isle-ground-c kind 2) 2)))))
+    (rf! (gr-base) (if (> (qi q (ik-pads)) 0) (qf q (ik-py)) 0.0))
+    (case kind
+      1 (haven! q) 5 (post! q)
+      3 (do (rf! (gr-base) 0.0) (wreck! q))
+      4 (do (ip! q 0.0 0.0 6.0 14.0 4.4 13.0 (rgb 158 156 150) 2)      ; the light, and the keeper's house
+            (dotimes [k 5] (ip! q 0.0 (+ 4.4 (* 9.2 (f32 k))) 6.0 8.6 9.2 8.6 (if (= (bit-and k 1) 0) (rgb 230 227 219) (rgb 186 56 46)) 2))
+            (ip! q 0.0 50.4 6.0 11.0 0.8 11.0 (rgb 90 92 96) 2) (ip! q 0.0 55.6 6.0 8.0 1.4 8.0 (rgb 186 56 46) 2)
+            (hut! q 0.0 -11.0 17.0 12.0 9.4 3 (rgb 219 217 204) 12)
+            (iloot! q 1 0.0 1.0 16.6 1) (iloot! q 2 1.0 1.3 -11.0 0))
+      2 (do (dotimes [k 9]      ; somebody stood stones round something, a long time ago
+              (let [(t : F32) (* 0.6981317 (f32 k)) (s : F32) (sinf t) (c : F32) (cosf t) (tall : F32) (* (+ 7.0 (* 5.0 (iq-frac h (+ 200 k)))) (if (= k 4) 0.35 1.0))] (ip! q (* 14.0 c) 0.0 (* 14.0 s) (+ 2.6 (* 1.2 (fabs s))) tall (+ 2.6 (* 1.2 (fabs c))) (rgb 104 108 92) 2)))
+            (ip! q 0.0 0.0 0.0 6.0 2.2 3.6 (rgb 92 97 84) 2) (ip! q 0.0 2.2 0.0 7.4 0.8 4.6 (rgb 112 117 102) 2)
+            (iloot! q 1 0.0 1.0 5.5 1))
+      6 (do (rf! (gr-base) 0.0) (tw-loot! 1 (qf q (ik-x)) (+ (iq-land q (qf q (ik-x)) (qf q (ik-z))) 1.0) (qf q (ik-z)) 1))
+      unit)
+    ;; washed up, or left behind, under a tree
+    (rf! (gr-base) 0.0)
+    (let [left (if (or (= kind 3) (= kind 5)) 0 3)]
+      (dotimes [k 60]
+        (when (and (> left 0) (or (< k 12) (= left 3)))
+          (when (!= (isle-tree! q (+ 7 (* k 5))) 0)
+            (let [(x : F32) (+ (rf (itx)) 5.0) (z : F32) (rf (itz)) (y : F32) (iq-land q x z)] (when (>= y 1.0) (set! left (- left 1)) (tw-loot! (+ 20 left) x (+ y 1.0) z 0)))))))))
+;; a trunk to run into; what is drawn is a tree (ar_sea.prn sea-trees!). what: its kind + 8 x how it is made
+(defn tw-tree! [(x : F32) (y : F32) (z : F32) (h : F32) (what : I32)] : Unit
+  (let [n (ri (tw-n))]
+    (when (< n (tb-most))
+      (tbf! n 0 x) (tbf! n 1 (+ y (- (* 0.5 h) 0.6))) (tbf! n 2 z) (tbf! n 3 1.2) (tbf! n 4 (+ h 1.2)) (tbf! n 5 1.2)
+      (tbi! n 6 what) (tbi! n 7 -1) (tbi! n 8 0) (tbi! n 9 (ri (tw-block)))
+      (ri! (tw-n) (+ n 1)))))
+
+;; ---- a pier: one to every other block of the shore ---------------------------------------------------------------------------------------------------------------
+;; run words 756.. F32 but the last: 0 z, 1 which side the boats are on (F32), 2 what is at the end: 1 a light, 2 a hut; 3 its hash
+(defn pr [(k : I32)] : I32 (+ 756 k))
+(defn pier-x [] : F32 (- (rf (tw-shore)) 1.0))
+(defn pier-end [] : F32 (+ (pier-x) (f32 (water-pier-len-u))))
+(defn pier-y [] : F32 (cu (water-pier-deck-cu)))
+(defn pier! [(bz1 : I32)] : Bool
+  (let [every (water-pier-every) at (- (+ (bit-and (hash4 (ri (tw-seed)) 3 7 37345) 1) (if (= (ri (tw-kind)) 0) 1 0)) 0) m (- at (* every (floordiv at every)))]
+    (if (or (= (ri (tw-coast)) 0) (!= (- bz1 (* every (floordiv bz1 every))) m)) false
+        (let [n (floordiv bz1 every) h (hash4 (ri (tw-seed)) 5 bz1 37346) e (water-lighthouse-every)]
+          (rf! (pr 0) (+ (* (+ (f32 bz1) 0.5) (tw-pitch)) (f32 (- (umod h 41) 20)))) (rf! (pr 1) (if (!= (bit-and h 256) 0) 1.0 -1.0))
+          (ri! (pr 2) (cond (= (- n (* e (floordiv n e))) 0) 1 (< (umod (ushr h 12) 100) (water-hut-pct)) 2 :else 0)) (ri! (pr 3) h)
+          true))))
+(defn pier-build! [] : Unit
+  (let [(x0 : F32) (pier-x) (xe : F32) (pier-end) (z : F32) (rf (pr 0)) (way : F32) (rf (pr 1)) (y : F32) (pier-y) (hw : F32) (* 0.5 (f32 (water-pier-wide-u))) h (ri (pr 3)) (mx : F32) (- xe 9.0)]
+    (rf! (gr-base) 0.0)
+    (tw-put! x0 (- z hw) xe (+ z hw) (- y 1.6) 1.6 (rgb 128 105 79) 4)
+    (dotimes [k 6]
+      (let [(x : F32) (+ x0 (+ 26.0 (* 24.0 (f32 k))))]
+        (when (< x xe) (dotimes [i 2] (let [(pz : F32) (+ z (* (if (= i 0) -1.0 1.0) (+ hw 0.2))) (foot : F32) (- (gnd-y x pz) 1.0) (top : F32) (+ y (if (= (bit-and k 1) 1) 1.9 -0.2))] (tw-at! x pz 1.3 1.3 foot (- top foot) (rgb 80 66 50) 2))))))
+    ;; a step to get out on, by the boats
+    (tw-at! (+ x0 88.0) (+ z (* way (+ hw 1.6))) 10.0 3.2 -0.9 1.9 (rgb 118 97 74) 2)
+    (case (ri (pr 2))
+      1 (do (tw-at! mx z 14.0 13.0 y 4.4 (rgb 158 156 150) 2) (dotimes [k 5] (tw-at! mx z 8.6 8.6 (+ y (+ 4.4 (* 9.0 (f32 k)))) 9.0 (if (= (bit-and k 1) 0) (rgb 230 227 219) (rgb 186 56 46)) 2)) (tw-at! mx z 11.0 11.0 (+ y 49.4) 0.8 (rgb 90 92 96) 2) (tw-at! mx z 8.0 8.0 (+ y 54.6) 1.4 (rgb 186 56 46) 2))
+      2 (do (tw-at! mx z 11.0 9.0 y 9.0 (rgb 86 118 128) 4) (tw-at! mx z 12.6 10.6 (+ y 9.0) 1.2 (rgb 76 69 64) 13))
+      unit)
+    (dotimes [k 4] (when (!= (bit-and (ushr h (+ 22 k)) 1) 0) (let [(s : F32) (case k 0 2.6 1 2.2 2 2.8 1.9)] (tw-at! (+ x0 (case k 0 40.0 1 47.0 2 116.0 120.0)) (- z (* way (case k 0 2.6 1 -3.0 2 2.8 2.4))) s s y s (ac-wood) 1))))
+    ;; what has gone over the side
+    (dotimes [k (water-sunk-crates (umod (ushr h 5) 100))]
+      (let [u (hash4 (ri (tw-seed)) (+ (* (ri (tw-coast)) 8) k) (ffloor-i (/ z (tw-pitch))) 23626) (x : F32) (+ x0 (+ 66.0 (f32 (umod u 78)))) (pz : F32) (+ z (* (if (!= (bit-and (ushr u 8) 1) 0) 1.0 -1.0) (+ 14.0 (f32 (umod (ushr u 9) 30)))))] (tw-loot! (+ 30 k) x (+ (gnd-y x pz) 1.0) pz 0)))
+    (when (< (umod (ushr h 9) 100) (water-sunk-shrine-pct)) (let [(x : F32) (+ xe 24.0) (pz : F32) (+ z (* 30.0 way))] (tw-loot! 40 x (+ (gnd-y x pz) 1.0) pz 1)))))
+
+;; ---- the sea's blocks (town-block!) -----------------------------------------------------------------------------------------------------------------------------------
+(defn sea-block! [(bx1 : I32) (bz1 : I32)] : Unit
+  (if (= bx1 (ri (tw-coast)))
+      (when (pier! bz1) (pier-build!))
+      ;; an island comes with the block of its middle, all of it
+      (let [q (isle-of (isle-ca (* (tw-pitch) (+ (f32 bx1) 0.5))) (isle-cb (* (tw-pitch) (+ (f32 bz1) 0.5))))]
+        (when (!= q 0) (when (and (= (ffloor-i (/ (qf q (ik-x)) (tw-pitch))) bx1) (= (ffloor-i (/ (qf q (ik-z)) (tw-pitch))) bz1)) (isle-build! q))))))
+
+;; ---- its ground, as it is seen ---------------------------------------------------------------------------------------------------------------------------------------------
+;; a post's skin, + 4 x the island's kind: 0x475000, 2816 bytes to a block of posts (ar_ground.prn gnd-block!)
+(defn gk-at [(k : I32)] : I32 (+ 4673536 (* k 2816)))
+(defn isle-ground-c [(kind : I32) (skin : I32)] : I32
+  (let [w (if (= skin 3) 0 skin)]
+    (rgb (clamp-i (/ (* (case skin 0 222 1 118 2 176 170) (isle-tint-pm kind w 0)) 1000) 0 255) (clamp-i (/ (* (case skin 0 200 1 146 2 168 146) (isle-tint-pm kind w 1)) 1000) 0 255) (clamp-i (/ (* (case skin 0 154 1 74 2 158 108) (isle-tint-pm kind w 2)) 1000) 0 255))))
+(defn isle-colors! [] : Unit (dotimes [k 28] (store32! (+ 4972544 (shl k 2)) (isle-ground-c (/ k 4) (bit-and k 3)))))
+;; the skins of one block of posts, once their heights are known
+(defn isle-skins! [(bx1 : I32) (bz1 : I32) (k : I32)] : Unit
+  (let [at (gt-at k) to (gk-at k) (X : F32) (* (f32 bx1) (tw-pitch)) (Z : F32) (* (f32 bz1) (tw-pitch))]
+    (dotimes [gz 53] (dotimes [gx 53]
+      (let [i (+ (* gz 53) gx) (y : F32) (loadf32 (+ at (shl i 2))) skin 0]
+        (when (> y -1.0)
+          (let [(x : F32) (+ X (* 4.0 (f32 gx))) (z : F32) (+ Z (* 4.0 (f32 gz))) q (isle-near x z)
+                gl (max-i 0 (- gx 1)) gr (min-i 52 (+ gx 1)) gn (max-i 0 (- gz 1)) gs (min-i 52 (+ gz 1))
+                (ex : F32) (/ (- (loadf32 (+ at (shl (+ (* gz 53) gr) 2))) (loadf32 (+ at (shl (+ (* gz 53) gl) 2)))) (* 4.0 (f32 (- gr gl)))) (ez : F32) (/ (- (loadf32 (+ at (shl (+ (* gs 53) gx) 2))) (loadf32 (+ at (shl (+ (* gn 53) gx) 2)))) (* 4.0 (f32 (- gs gn))))]
+            (when (!= q 0) (set! skin (+ (isle-skin q x z y (len2 ex ez)) (* 4 (qi q (ik-kind))))))))
+        (store8! (+ to i) skin))))))
+(defn isle-color [(u : F32) (v : F32)] : I32
+  (let [bx1 (ffloor-i (* u 0.0048076923)) bz1 (ffloor-i (* v 0.0048076923)) k (gnd-slot bx1 bz1) gx (clamp-i (i32 (+ 0.5 (* 0.25 (- u (* 208.0 (f32 bx1)))))) 0 52) gz (clamp-i (i32 (+ 0.5 (* 0.25 (- v (* 208.0 (f32 bz1)))))) 0 52)]
+    (load32 (+ 4972544 (shl (load8 (+ (gk-at k) (+ (* gz 53) gx))) 2)))))

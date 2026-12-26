@@ -84,15 +84,15 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ⬜ | the spray can, duels blade against blade | |
 | ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it. The Men do not take cover themselves yet |
 | ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
-| 🟡 | the sea | a beach, and you wade in up to your shoulders, they do not; no diving, piers, boats, islands or treasure |
+| ✅ | the sea, piers, boats, islands | SHANKPIT's, island for island (`gf/arcade/ar_isles.prn`, `ar_sea.prn`; 175 islands of 12 cities checked against `bigo_isles.c`): seven kinds, each with its jetty; motorboats at the piers and jetties; swimming and diving; treasure and the crew that wants it back; maps in bottles; an outpost of The Men to clear. GF has no slopes, so where SHANKPIT has a ramp (the wreck, the wood) there is something to climb. Only you use boats |
 | ⬜ | offices and the people in them, day and night, weather, thirteen languages, runs recorded and played back | |
 | ✅ | the phone: bars, map, cards, aim that helps a thumb, sound, the last screen | `ar_page.prn`, `shankphone/host/sh_fight.prn` |
 | ⬜ | other players | waits for servers |
 
-Next, in the order a player would miss them: boats and islands; rooms to walk into; the sunk highway and the canals.
+Next, in the order a player would miss them: rooms to walk into; the sunk highway and the canals (with the boats that belong there).
 
 ## What it is tested on
 
-`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_hills_test` (its heights for 30, and runs on them), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
+`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_hills_test` (its heights for 30, and runs on them), `arcade_isles_test` (its islands and piers for 12; then across in a boat, ashore, dig, swim, dive, and 18,000 ticks of random keys out there), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
 default, 20,000 when it was written: never inside anything, never stuck, the camera never in a wall), `shankphone/tools/verify.mjs`.
 Not tested here: a real tablet. The page was played in Chrome with simulated thumbs at tablet and phone sizes, under the app's own security header.

@@ -287,14 +287,15 @@
                       (set! start-was start))))))))))
 
 ;; ---- a picture -------------------------------------------------------------------------------------------------------------------------------------------------
+(defn swims? [] : Bool (and running (> (h 100) 0)))
 (defn words! [(t : F64)] : Unit
-  (let [near (js/call x "sp_near") run (js/call x "sp_running") breath (math/floor (/ (js/call x "sp_breath") 10.0)) moving (js/call x "sp_moving")]
+  (let [near (if (swims?) 9 (js/call x "sp_near")) run (js/call x "sp_running") breath (math/floor (/ (js/call x "sp_breath") 10.0)) moving (js/call x "sp_moving")]
     (do
       (when (!= near shown-near)
         (do (set! shown-near near)
             (data! (el "btn-jump") "near" near)
-            (set-text! "jump-word" (cond (= near 1) "Over" (= near 2) "Climb" :else "Jump"))))
-      (let [c (js/call x "sp_cover")] (when (!= c shown-hide) (do (set! shown-hide c) (data! (el "btn-slide") "hide" c) (set-text! "slide-word" (cond (= c 2) "Leave" (= c 1) "Cover" :else "Slide")) (when (= c 2) (shell! "tap" 1)))))
+            (set-text! "jump-word" (cond (= near 1) "Over" (= near 2) "Climb" (= near 9) "Up" :else "Jump"))))
+      (let [c (if (= near 9) 9 (js/call x "sp_cover"))] (when (!= c shown-hide) (do (set! shown-hide c) (data! (el "btn-slide") "hide" c) (set-text! "slide-word" (cond (= c 2) "Leave" (= c 1) "Cover" (= c 9) "Dive" :else "Slide")) (when (= c 2) (shell! "tap" 1)))))
       (when (!= breath shown-breath)
         (do (set! shown-breath breath)
             (js/set! (js/get (el "breath") "style") "strokeDashoffset" (str (- 100 breath)))

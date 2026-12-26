@@ -61,6 +61,7 @@
 (defn rw-lp [] : I32 191)
 (defn drop! [(kind : I32) (n : I32) (x : F32) (y : F32) (z : F32)] : Unit
   (let [at -1 (f : F32) (if (be-near-town? x z) (arw-under x z (+ y 1.0) 0.5) (gnd-y x z))]
+   (when (sea? x) (set! f (fmax2 f (- (wave-y x z) 0.6))))      ; it floats
     (when (= kind 1)
       (dotimes [i (lp-n)] (when (and (= (lpi i 0) 1) (< (len2 (- (lpf i 2) x) (- (lpf i 4) z)) (f32 (bigo-lump-merge-m)))) (set! at i))))
     (if (>= at 0) (do (lpi! at 1 (+ (lpi at 1) n)) (lpi! at 5 (+ (now) (bigo-lump-life-ms))))
@@ -134,7 +135,7 @@
               (maybe-drops! 1 (if (= st 4) 5 1) x y z)
               (when (= by 0) (kill-perks! i x y z))))
         2 (do (when yours (pay! (bigo-bug-xp (be i (b-cls))) (bigo-bug-flow (be i (b-cls)))) (toast! 13 0) (maybe-drops! 2 2 x y z)) (drop! 1 (bigo-biomatter 2 0) x y z))
-        4 (do (when yours (ri+! (rw-men-kills) 1) (pay! (bigo-men-xp (ri (rw-men-level))) (bigo-men-flow)) (maybe-drops! 4 4 x y z)) (drop! 1 (bigo-biomatter 4 0) x y z))
+        4 (do (when (= (be i (b-ally)) 7) (guard-fell!)) (when yours (ri+! (rw-men-kills) 1) (pay! (bigo-men-xp (ri (rw-men-level))) (bigo-men-flow)) (maybe-drops! 4 4 x y z)) (drop! 1 (bigo-biomatter 4 0) x y z))
         5 (do (when yours (pay! (rival-xp) (rival-flow)) (toast! 15 0) (ri+! (rw-pend-notes) 1) (maybe-drops! 4 4 x y z)) (rival-fell! i) (drop! 1 (bigo-biomatter 5 0) x y z))
         6 (rig-fell! i yours)
         7 (duck-fell! i yours)
@@ -319,21 +320,22 @@
     ;; rot in you
     (when (and (< (now) (ri (rw-rot-until))) (>= (- (now) (ri (rw-rot-ms))) (bigo-rot-tick-ms))) (ri! (rw-rot-ms) (now)) (hero-hurt! 1 (p-x 0) (p-z 0) 1 1))
     ;; METEOR
-    (if (= (p-on-ground 0) 0)
+    (when (swimming?) (ri! (rw-air) 0))
+    (if (and (= (p-on-ground 0) 0) (not (swimming?)))
         (do (when (= (ri (rw-air)) 0) (ri! (rw-air) 1) (rf! (rw-peak) (p-y 0))) (rf! (rw-peak) (fmax2 (rf (rw-peak)) (p-y 0))))
-        (when (!= (ri (rw-air)) 0)
+        (when (and (!= (ri (rw-air)) 0) (not (swimming?)))
           (ri! (rw-air) 0)
           (let [fall (i32 (- (rf (rw-peak)) (p-y 0)))]
             (when (and (has? 12) (and (>= fall (bigo-meteor-min-fall)) (not (driving?))))
               (blast! (p-x 0) (+ (p-y 0) 1.0) (p-z 0) (f32 (bigo-meteor-radius fall)) (bigo-meteor-damage fall (ri (rw-level))) 1.2 0)))))))
 ;; how fast you are let to go: frost, teeth, fear; JITTER in you
-(defn stride [] : F32
+(defn stride-dry [] : F32
   (let [(k : F32) (+ 1.0 (* 0.01 (f32 (bigo-splice-speed-pct (spliced 3)))))]
     (when (< (now) (ri (rw-frost-until))) (set! k (* k (- 1.0 (* 0.01 (f32 (bigo-frost-slow-pct)))))))
     (when (< (now) (ri (rw-grip-until))) (set! k (* k (* 0.01 (f32 (ri (rw-grip-pct)))))))
     (when (< (now) (ri (rw-fear-until))) (set! k (* k 0.62)))
-    (when (town-wet? (p-x 0)) (set! k (* k 0.55)))      ; swimming
     k))
+(defn stride [] : F32 (if (swimming?) 1.0 (* (stride-dry) (wade-keep))))      ; (swimming, ar_sea.prn asks for itself)
 ;; where they aim at: down on one knee behind something low, there is less of you to see (and what is low stops the shot)
 (defn hero-mid [] : F32 (+ (p-y 0) (if (!= (p-crouching 0) 0) 1.7 3.4)))
 (defn grip! [(ms : I32) (p : I32)] : Unit (do (ri! (rw-grip-until) (+ (now) ms)) (ri! (rw-grip-pct) p)))
@@ -350,7 +352,7 @@
         (gi! (g-shake) 8) 1)
       0))
 (defn jets-tick! [] : Unit
-  (when (and (!= (ri (rw-launcher)) 0) (hero-up?))
+  (when (and (!= (ri (rw-launcher)) 0) (and (hero-up?) (not (swimming?))))
     (if (and (!= (p-in-jump 0) 0) (and (= (p-on-ground 0) 0) (and (> (abi 0 (ab-air)) 16) (= (abi 0 (ab-st)) 0))))
         (if (> (ri (rw-jet)) 0)
             (do (ri! (rw-jet) (max-i 0 (- (ri (rw-jet)) (* 16 (bigo-jet-burn))))) (set-p-vy! 0 (fmin2 (mu (bigo-jet-climb)) (+ (p-vy 0) (mu (bigo-jet-push))))))
@@ -491,7 +493,7 @@
     (arcv-out!)
     (when (!= (ri (rw-phase)) 0) (ri+! (rw-ms) 16))
     (when (= (ri (rw-phase)) 1)
-      (stride-tick!)
+      (swim-tick!) (stride-tick!) (isles-tick!)
       (town-follow! (p-x 0) (p-z 0))
       (beat-tick!) (claws-tick!) (arrows-tick!) (towers-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
     (cars-tick!) (foes-tick!)

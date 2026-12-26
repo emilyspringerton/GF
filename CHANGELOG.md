@@ -1,5 +1,15 @@
 ## 2026-12-25
 
+- **feat(gf): ARCADE goes to sea: SHANKPIT's boats and islands** (founder: "ok do boats and islands"; `gf/arcade/ar_isles.prn`, `gf/arcade/ar_sea.prn`). East of the Old Port:
+  - **Islands**, SHANKPIT's own (`bigo_isles.c`, ported to PARENA; `arcade_isles_test` holds its answers for 175 of them, their ground nowhere more than 0.010 off): a village,
+    an outpost of The Men, a wood, a wreck, a rock with a lighthouse, a crater, a sandbank. Each has a jetty. Clear the outpost and it stays cleared.
+  - **Boats** are moored at the piers and the jetties: get in, cross, get out on the jetty. A car goes out along a pier; into the sea it floats a moment, then sinks under you.
+  - **Swimming and diving**: jump is up, slide is dive. There are crates and shrines on the sea bed. The dead wade; what is out of its depth drowns.
+  - **Treasure**: an X on most islands. Dig, and choose from three; then its crew comes for it. A bottle in the sea holds a map to one.
+  - The phone's buttons say what they do there (Boat, Dig, Dive, Up), the place label is the island's name, and the map has the sea, the islands, the piers and your X.
+  - Fixed on the way: a light far off the picture read outside the memory and could stop the whole game (PARENA's `and` looks at both sides).
+  - Not in it: anybody but you using a boat; the canals. A frame on an island costs about a third more than one in the city; not measured on a phone.
+
 - **feat(gf): ARCADE rolls: SHANKPIT's hills** (founder: "hills should be next roll hills"; `gf/arcade/ar_ground.prn`). Every crossing of every city is as high as
   SHANKPIT's (`bigo_ground.c`, ported to PARENA; `arcade_hills_test` holds its own answers for 14,880 places in 30 cities, and none is further off than 0.001), streets
   run from one to the next, the land inside a block hangs between its four, and buildings stand on ground cut level for them, their feet in the hill. The hero, the horde,

@@ -33,7 +33,7 @@
             (when (>= i 0) (ri! (rg 0) (+ i 1)) (be! i (b-act) 1) (be! i (b-until) (+ (now) (rig-rise-ms))) (toast! 25 0) (snd-ui! 26))))))))
 (defn rig-fell! [(i : I32) (yours : Bool)] : Unit
   (do (ri! (rg 0) 0) (tw-take! (hash4 (ri (tw-seed)) (ri (rg 1)) (ri (rg 2)) 7461))
-      (pay! (rig-xp (bigo-xp-to-next (ri (rw-level)))) (rig-flow)) (ri+! (rw-bosses) (rig-score)) (ri+! (rw-pend-scrap) 1) (toast! 26 0) (gi! (g-shake) 14)
+      (pay! (rig-xp (bigo-xp-to-next (ri (rw-level)))) (rig-flow)) (ri+! (rw-bosses) (rig-score)) (ri+! (rw-pend-scrap) 1) (ri! (is-gave) 0) (toast! 26 0) (gi! (g-shake) 14)
       (dotimes [k (rig-packs)] (drop! 3 1 (+ (bf i (b-x)) (* 9.0 (cosf (* 2.1 (f32 k))))) (bf i (b-y)) (+ (bf i (b-z)) (* 9.0 (sinf (* 2.1 (f32 k)))))))))
 (defn rig-think! [(i : I32)] : Unit
   (let [mad (rig-mad (be i (b-hp)) (be i (b-most))) (d : F32) (be-hero i) act (be i (b-act)) (yaw : F32) (bf i (b-yaw)) (want : F32) (yaw-to (- (p-x 0) (bf i (b-x))) (- (p-z 0) (bf i (b-z)))) (off : F32) (arv-dyaw yaw want)
@@ -106,18 +106,18 @@
   (when (hero-up?)
     (when (and (= (ri (dk 0)) 0) (= (duck-comes (allies 3) (bigo-brood-max) (ri (dk 0))) 1)) (ri! (dk 0) 1) (ri! (dk 1) (+ (now) (duck-warn-ms))) (toast! 27 0) (snd-ui! 26))
     (when (and (= (ri (dk 0)) 1) (>= (now) (ri (dk 1))))
-      (ri! (dk 0) 2)
-      (spot! (f32 (duck-arrive-m)) 10.0)
+      (if (not (spot! (f32 (duck-arrive-m)) 10.0)) (ri! (dk 1) (+ (now) 4000))      ; you are out at sea: he waits
       (let [i (be-new! 7 0 (rf (rw-sx)) 0.0 (rf (rw-sz)) (duck-hp (secs)) 5.0 19.0 (u-ms (* 0.1 (f32 (duck-walk-dm)))))]
+        (ri! (dk 0) 2)
         (when (>= i 0) (ri! (dk 2) (+ i 1)) (be! i (b-act) 6) (be! i (b-until) (+ (now) 1600)) (toast! 28 0)
-          (ri! (dk 3) (+ (now) 3000)) (ri! (dk 4) (+ (now) (duck-quack-first-ms))) (ri! (dk 5) (+ (now) 7000)) (ri! (dk 6) 0) (ri! (dk 7) (+ (now) 9000)))))))
+          (ri! (dk 3) (+ (now) 3000)) (ri! (dk 4) (+ (now) (duck-quack-first-ms))) (ri! (dk 5) (+ (now) 7000)) (ri! (dk 6) 0) (ri! (dk 7) (+ (now) 9000))))))))
 (defn duck-fell! [(i : I32) (yours : Bool)] : Unit
   (do (ri! (dk 2) 0) (ri! (rw-duck-down) 1) (ri! (rw-raptor-next) 0) (pay! (duck-xp (bigo-xp-to-next (ri (rw-level)))) (duck-flow)) (ri+! (rw-bosses) (duck-score)) (toast! 29 0)
       (ri! (rw-legend) (duck-blade (rr 1000))) (toast! 38 (ri (rw-legend))) (gi! (want-weapon) (w-katana)) (gi! (g-cmd-weapon) (w-katana)) (set-p-weapon! 0 (w-katana))
       (dotimes [j (be-n)] (when (or (= (be j (b-kind)) 11) (is? j 10)) (be-hurt! j 9999 2)))
       (dotimes [k (duck-packs)] (drop! 3 1 (+ (bf i (b-x)) (* 7.0 (cosf (* 1.6 (f32 k))))) (bf i (b-y)) (+ (bf i (b-z)) (* 7.0 (sinf (* 1.6 (f32 k)))))))))
 (defn egg! [(x : F32) (z : F32)] : Unit
-  (when (and (< (be-count 11 -1) (duck-egg-most)) (not (town-wet? x)))
+  (when (and (< (be-count 11 -1) (duck-egg-most)) (not (be-deep? x 0.0 z)))
     (when (= (be-box x (gnd-y x z) z 1.4 3.0) 0) (let [e (be-new! 11 0 x 0.0 z (duck-egg-hp) 1.3 3.2 0.0)] (when (>= e 0) (be! e (b-until) (+ (now) (duck-egg-cold-ms))) (be! e (b-a) (rr 3)))))))
 (defn egg-think! [(e : I32)] : Unit
   (cond (> (be e (b-act)) 0) (when (>= (now) (be e (b-until))) (hatch! e))

@@ -83,8 +83,8 @@
         (mx : F32) (* pp (f32 lu)) (mz : F32) (* pp (f32 lv)) on-u (< (fabs (- x mx)) 26.0) on-v (< (fabs (- z mz)) 26.0)
         (d : F32) (len2 (- tx x) (- tz z)) t-u (< (fabs (- tx (* pp (f32 tu)))) 24.0) t-v (< (fabs (- tz (* pp (f32 tv)))) 24.0)
         (gx : F32) tx (gz : F32) tz]
-    ;; (from the last street before the sea there is nothing between it and the water)
-    (when (and (and (> d 60.0) (not (and (> (ri (tw-coast)) 0) (and on-u (and (= lu (ri (tw-coast))) (> tx mx)))))) (not (or (and on-u (and t-u (= lu tu))) (and on-v (and t-v (= lv tv))))))
+    ;; (from the last street before the sea there is nothing between it and the water, nor are there streets on an island)
+    (when (and (and (> d 60.0) (and (not (sea? x)) (not (and (> (ri (tw-coast)) 0) (and on-u (and (= lu (ri (tw-coast))) (> tx mx))))))) (not (or (and on-u (and t-u (= lu tu))) (and on-v (and t-v (= lv tv))))))
       (cond
         (and on-u on-v)      ; at a crossing: the longer way first, unless he is on this street
           (if (> (fabs (- tx x)) (fabs (- tz z))) (do (set! gx (+ mx (if (> tx x) pp (- 0.0 pp)))) (set! gz mz))
@@ -111,7 +111,8 @@
             (want : F32) (yaw-to ux uz) (turn : F32) (clamp-f (arv-dyaw (bf i (b-yaw)) want) -9.0 9.0)
             (nx : F32) (+ x (* ux speed)) (nz : F32) (+ z (* uz speed))]
         (bf! i (b-yaw) (norm-yaw (+ (bf i (b-yaw)) turn)))
-        (when (town-wet? nx) (set! nx x))
+        ;; not into deep water: along its edge
+        (when (be-deep? nx y nz) (cond (not (be-deep? nx y z)) (set! nz z) (not (be-deep? x y nz)) (set! nx x) :else (do (set! nx x) (set! nz z))))
         (if (not (be-near-town? nx nz))
             (do (bf! i (b-x) nx) (bf! i (b-z) nz))
             (let [hit (be-box nx y nz r h)]
@@ -145,6 +146,7 @@
   (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (y : F32) (bf i (b-y)) (r : F32) (bf i (b-r))
         (floor : F32) (if (be-near-town? x z) (arw-under x z (+ y 0.7) (* 0.8 r)) (gnd-y x z))]
     (when (= (mod (+ i (/ (now) 16)) 3) 0) (be-out! i))
+    (be-drowns! i)
     (when (or (!= (bf i (b-kx)) 0.0) (!= (bf i (b-kz)) 0.0))
       (let [(nx : F32) (+ x (bf i (b-kx))) (nz : F32) (+ z (bf i (b-kz)))]
         (when (= (be-box nx y nz r 4.0) 0) (bf! i (b-x) nx) (bf! i (b-z) nz))

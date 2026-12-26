@@ -1,0 +1,354 @@
+;; gf/arcade/ar_sea.prn -- the sea: its waves, you in it, boats on it, and what you find on the islands (ar_isles.prn).
+;;
+;; Its level is y = 0 and its waves are SHANKPIT's (ocean_rules.prn, a swell). What water does to you, how a boat gets going and comes round, what is
+;; buried and who wants it back: the shared rules' (rules/bigo_water_rules.prn, rules/bigo_isle_rules.prn). Two things are GF's own: you float
+;; deeper, for a raptor is three times as tall as the eyes those rules were made for; and a boat rides the waves by three points of its keel.
+;;
+;; run words 760..799: the sea.  800..831: the island you are on, and what is buried there
+
+(defn sw-was [] : I32 760)         ; 0 dry, 1 wading, 2 swimming
+(defn sw-vx [] : I32 761) (defn sw-vy [] : I32 762) (defn sw-vz [] : I32 763) (defn sw-up [] : I32 764)
+(defn sw-under [] : I32 765)       ; your head is under it
+(defn sw-hint [] : I32 766)        ; you have been told about boats
+(defn sw-splash [] : I32 767)
+(defn swimming? [] : Bool (= (ri (sw-was)) 2))
+(defn under? [] : Bool (and (rw-on?) (!= (ri (sw-under)) 0)))
+
+;; ---- the surface ----------------------------------------------------------------------------------------------------------------------------------
+(defn sea-sec [] : F32 (* 0.001 (f32 (mod (now) 3600000))))
+(defn sea? [(x : F32)] : Bool (and (rw-on?) (> x (rf (tw-shore)))))
+(defn wave-y [(x : F32) (z : F32)] : F32
+  (let [(t : F32) (sea-sec)] (* 0.7 (+ (* 0.55 (cosf (+ (* 0.055 x) (* 0.9 t)))) (+ (* 0.30 (cosf (- (* 0.085 z) (* 1.3 t)))) (* 0.15 (cosf (+ (* 0.025 (+ x z)) (* 0.6 t)))))))))
+;; how high the water is there, -1000 where there is none
+(defn water-y [(x : F32) (z : F32)] : F32 (if (sea? x) (let [(w : F32) (wave-y x z)] (if (< (gnd-real x z) w) w -1000.0)) -1000.0))
+;; the ground, or the water over it
+(defn top-y [(x : F32) (z : F32)] : F32 (if (sea? x) (fmax2 (gnd-real x z) (wave-y x z)) (gnd-y x z)))
+;; too deep for the dead, The Men and everybody else who does not swim, unless there is something to stand on
+(defn be-deep? [(x : F32) (y : F32) (z : F32)] : Bool
+  (if (not (sea? x)) false
+      (let [(d : F32) (- 0.0 (cu (water-dead-cu)))] (and (< (gnd-real x z) d) (or (not (be-near-town? x z)) (< (arw-under x z (+ y 0.7) 0.4) d))))))
+(defn splash! [(x : F32) (z : F32) (size : F32)] : Unit
+  (do (flash! 14 x (wave-y x z) z 0.0 0.0 0.0 size 520) (snd-at! 31 x 0.0 z)))
+
+;; ---- you, in it ------------------------------------------------------------------------------------------------------------------------------------------
+(defn sw-hang [] : F32 3.1) (defn sw-from [] : F32 3.5) (defn sw-stand [] : F32 1.6)      ; how deep your feet hang; from here on you swim; so little of it is still swimming, in a trough
+;; what is left of your running speed, wading
+(defn wade-keep [] : F32
+  (if (!= (ri (sw-was)) 1) 1.0 (let [(deep : F32) (- (water-y (p-x 0) (p-z 0)) (p-y 0))] (- 1.0 (* (- 1.0 (mu (water-wade-pm (water-swim-cu)))) (clamp-f (/ (- deep 0.4) (- (sw-from) 0.4)) 0.0 1.0))))))
+(defn sw-near! [(k : I32) (want : F32) (step : F32)] : Unit (let [(d : F32) (- want (rf k))] (rf! k (+ (rf k) (clamp-f d (- 0.0 step) step)))))
+;; after the engine's step: swimming, where he is now is said here and not there. (One tick of SHANKPIT's shankpit_water_step)
+(defn swim-tick! [] : Unit
+  (let [was (ri (sw-was)) (px : F32) (p-px 0) (py : F32) (p-py 0) (pz : F32) (p-pz 0) can (and (hero-up?) (and (not (driving?)) (= (abi 0 (ab-st)) (st-foot)))) (top : F32) (if can (water-y (p-x 0) (p-z 0)) -1000.0) (deep : F32) (- top (if (= was 2) py (p-y 0)))
+        bed (<= (p-y 0) (+ (gnd-y (p-x 0) (p-z 0)) 0.05)) up (!= (p-in-jump 0) 0) up-now (and up (= (ri (sw-up)) 0))]
+    (ri! (sw-up) (b2i up))
+    (cond
+      (not (or (>= deep (sw-from)) (and (= was 2) (>= deep (if bed (sw-hang) (sw-stand))))))
+        (do (ri! (sw-was) (if (and bed (> deep 0.4)) 1 0)) (ri! (sw-under) 0))
+      (and (= was 2) (and up-now (<= deep (+ (sw-hang) 0.6))))      ; at the top, and again: out of the water
+        (do (set-p-vy! 0 (mu (water-leap-mu))) (set-p-x! 0 (+ px (rf (sw-vx)))) (set-p-y! 0 (+ py (mu (water-leap-mu)))) (set-p-z! 0 (+ pz (rf (sw-vz)))) (ri! (sw-was) 0) (ri! (sw-under) 0) (splash! px pz 0.5))
+      :else
+        (do
+          (when (!= was 2)
+            (rf! (sw-vx) (* 0.5 (p-vx 0))) (rf! (sw-vz) (* 0.5 (p-vz 0))) (rf! (sw-vy) (fmax2 -1.2 (p-vy 0)))
+            (when (< (p-vy 0) -0.25) (splash! (p-x 0) (p-z 0) (fmin2 1.4 (+ 0.45 (* 0.5 (- 0.0 (p-vy 0)))))))
+            (set! px (p-x 0)) (set! py (p-y 0)) (set! pz (p-z 0)))
+          (let [(wx : F32) (ar-way-x 0) (wz : F32) (ar-way-z 0) (l : F32) (len2 wx wz) (gain : F32) (mu (water-swim-gain-mu)) (fast : F32) (* (stride-dry) (* (mu (water-swim-mu)) (if (!= (abi 0 (ab-key-run)) 0) 1.35 1.0)))
+                (look : F32) (p-pitch 0) dives (and (> (p-in-fwd 0) 0.1) (> (fabs look) (if (arv-tp?) 30.0 (f32 (water-look-dive-deg))))) (r : F32) (* look 0.0174533) (level : F32) (if dives (cosf r) 1.0) (climb : F32) (if dives (sinf r) 0.0)
+                at-top (<= deep (+ (sw-hang) 0.35)) down (!= (p-crouching 0) 0) (want : F32) (cond down (- 0.0 (mu (water-dive-mu))) up (mu (water-rise-mu)) :else (* climb fast)) asked (or down (or up (and (!= climb 0.0) (not (and at-top (> climb 0.0))))))]
+            (if (> l 0.05)
+                (let [(k : F32) (/ (* fast level) (fmax2 1.0 l))] (sw-near! (sw-vx) (* wx k) gain) (sw-near! (sw-vz) (* wz k) gain))
+                (do (rf! (sw-vx) (* (rf (sw-vx)) (mu (water-coast-pm)))) (rf! (sw-vz) (* (rf (sw-vz)) (mu (water-coast-pm))))))
+            (if (and asked (not (and at-top (> want 0.0)))) (sw-near! (sw-vy) want gain)
+                (rf! (sw-vy) (* (+ (rf (sw-vy)) (* (clamp-f (- deep (sw-hang)) -1.2 2.5) (mu (water-buoy-pm)))) (mu (water-damp-pm)))))      ; it carries you back to where you float
+            (let [(left : F32) (fmax2 0.0 (+ (* 0.35 (- deep (sw-hang))) 0.10))] (when (and (> (rf (sw-vy)) left) (< deep (+ (sw-hang) 1.5))) (rf! (sw-vy) left)))
+            ;; where that takes you: past what stands in the water, not through it
+            (let [(nx : F32) (+ px (rf (sw-vx))) (nz : F32) (+ pz (rf (sw-vz))) (y1 : F32) (+ py (rf (sw-vy))) (high : F32) 4.0]
+              (when (not (arw-free? px y1 pz high)) (set! y1 py) (rf! (sw-vy) 0.0))
+              (cond (arw-free? nx y1 nz high) unit
+                    (arw-free? nx y1 pz high) (do (set! nz pz) (rf! (sw-vz) 0.0))
+                    (arw-free? px y1 nz high) (do (set! nx px) (rf! (sw-vx) 0.0))
+                    :else (do (set! nx px) (set! nz pz) (rf! (sw-vx) 0.0) (rf! (sw-vz) 0.0)))
+              (set-p-x! 0 nx) (set-p-z! 0 nz) (set-p-y! 0 (fmax2 (gnd-y nx nz) y1))
+              (set-p-vx! 0 (rf (sw-vx))) (set-p-vz! 0 (rf (sw-vz))) (set-p-vy! 0 0.0) (set-p-on-ground! 0 0) (set-p-crouching! 0 0)
+              (ri! (sw-was) 2) (ri! (sw-under) (b2i (> (- top (p-y 0)) 5.0)))))))))
+
+;; ---- a boat ------------------------------------------------------------------------------------------------------------------------------------------------
+;; A row of ar_cars.prn, kind 7. c-y: its floor; the words over 27: how far it is steered, how it pitches and rolls (F32)
+(defn boat? [(c : I32)] : Bool (= (ci c (c-kind)) 7))
+(defn c-flood [] : I32 28) (defn c-wheel [] : I32 29) (defn c-pit [] : I32 30) (defn c-roll [] : I32 31)
+(defn in-boat? [] : Bool (if (driving?) (boat? (ri (rw-car))) false))
+(defn boat-new! [(x : F32) (z : F32) (yaw : F32) (home : I32)] : I32
+  (let [c (car-new! x z yaw 7 home)]
+    (when (>= c 0) (ci! c (c-hp) (water-boat-hull)) (cf! c (c-y) (wave-y x z)) (cf! c (c-py) (wave-y x z)) (ci! c (c-col) (case (umod home 5) 0 (rgb 226 224 214) 1 (rgb 188 66 52) 2 (rgb 62 118 160) 3 (rgb 226 176 70) (rgb 78 134 108))))
+    c))
+;; is its hull in something there, or up on the land?
+(defn boat-shut? [(c : I32) (x : F32) (z : F32) (yaw : F32)] : Bool
+  (let [hit false (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) n (gi (g-box-n))]
+    (gi! (g-box-n) (ri (rw-solid)))
+    (dotimes [k 7]
+      (when (not hit)
+        (let [(a : F32) (case k 0 1.7 1 -1.7 2 0.0 3 1.9 4 -1.9 5 1.8 -1.8) (b : F32) (case k 0 4.4 1 4.4 2 5.2 3 0.0 4 0.0 -4.4) (px : F32) (+ x (+ (* a rx) (* b fx1))) (pz : F32) (+ z (+ (* a rz) (* b fz1)))]
+          (when (or (<= px (rf (tw-shore))) (or (> (gnd-real px pz) 0.9) (and (be-near-town? px pz) (> (be-box px -0.3 pz 0.15 4.6) 0)))) (set! hit true)))))
+    (gi! (g-box-n) n)
+    hit))
+(defn boat-step! [(c : I32) (gas : F32) (steer : F32)] : Unit
+  (let [(yaw : F32) (cf c (c-yaw)) (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (on : F32) (cf c (c-v)) (off : F32) (* (cf c (c-side)) (mu (water-boat-grip-pm))) (top : F32) (mu (water-boat-top-mu)) (gain : F32) (mu (water-boat-gain-mu)) (at : F32) (/ on top)]
+    (cond (> gas 0.02) (set! on (+ on (* (* gain gas) (if (> at 0.0) (- 1.0 (* at at)) 1.6))))
+          (< gas -0.02) (when (> on (* (- 0.0 top) (mu (water-boat-back-pm)))) (set! on (+ on (* (* gain gas) (if (> on 0.0) 1.8 0.7)))))
+          :else (set! on (* on (* 0.0001 (f32 (water-boat-coast-pm))))))
+    (when (and (> on 0.0) (> (gnd-real (+ x (* 4.4 fx1)) (+ z (* 4.4 fz1))) -1.1)) (set! on (* on (mu (water-boat-beach-pm)))) (set! off (* off 0.8)))      ; its keel on the sand
+    (cf! c (c-wheel) (+ (cf c (c-wheel)) (* 0.14 (- steer (cf c (c-wheel))))))
+    (let [way (max-i (i32 (* 1000.0 (fabs at))) (i32 (* (fabs gas) (f32 (water-boat-screw-pm))))) back (or (< on -0.02) (and (< on 0.02) (< gas 0.0))) (turn : F32) (* (* (cf c (c-wheel)) (f32 (water-boat-turn (min-i 1000 way)))) (if back -1.0 1.0)) (yaw2 : F32) (norm-yaw (- yaw (* 0.016 turn)))
+          (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (vx : F32) (+ (* on fx1) (* off rx)) (vz : F32) (+ (* on fz1) (* off rz)) (nx : F32) (+ x vx) (nz : F32) (+ z vz) mine (= (ri (rw-car)) c)]
+      (when (boat-shut? c nx nz yaw2)
+        (let [hit (i32 (kmh on))]
+          (cond (not (boat-shut? c x nz yaw2)) (do (set! nx x) (set! vx (* -0.25 vx)) (set! vz (* 0.97 vz)))      ; along the wall
+                (not (boat-shut? c nx z yaw2)) (do (set! nz z) (set! vz (* -0.25 vz)) (set! vx (* 0.97 vx)))
+                :else (do (set! nx x) (set! nz z) (set! vx (* -0.3 vx)) (set! vz (* -0.3 vz)) (when (not (boat-shut? c x z yaw)) (set! yaw2 yaw))))
+          (when (> hit 18) (snd-at! 30 x 0.0 z) (when mine (gi! (g-shake) (min-i 10 (/ hit 12))))
+            (let [dmg (pct (bigo-crash-damage hit) (water-boat-crash-pct))] (when (> dmg 0) (car-hurt! c dmg (b2i mine)))))))
+      (when (= (ci c (c-who)) 0) (set! vx (* 0.97 vx)) (set! vz (* 0.97 vz)))
+      (cf! c (c-x) nx) (cf! c (c-z) nz) (cf! c (c-yaw) yaw2) (cf! c (c-v) (+ (* vx fx1) (* vz fz1))) (cf! c (c-side) (+ (* vx rx) (* vz rz)))
+      ;; on the waves: bow, stern and either side
+      (let [(gx : F32) (fwd-x yaw2) (gz : F32) (fwd-z yaw2) (hx : F32) (right-x yaw2) (hz : F32) (right-z yaw2) (bow : F32) (wave-y (+ nx (* 4.4 gx)) (+ nz (* 4.4 gz))) (stern : F32) (wave-y (- nx (* 4.4 gx)) (- nz (* 4.4 gz))) (port : F32) (wave-y (- nx (* 2.0 hx)) (- nz (* 2.0 hz))) (star : F32) (wave-y (+ nx (* 2.0 hx)) (+ nz (* 2.0 hz)))
+            (y : F32) (fmax2 (+ (* 0.5 (+ bow stern)) (* 0.35 (fmax2 0.0 at))) (+ (gnd-real nx nz) 0.7))]
+        (cf! c (c-y) (+ (cf c (c-y)) (* 0.3 (- y (cf c (c-y))))))
+        (cf! c (c-pit) (+ (cf c (c-pit)) (* 0.12 (- (+ (/ (- bow stern) 8.8) (+ (* 0.09 (* gas (- 1.0 (* 0.7 (fabs at))))) (* 0.05 (fmax2 0.0 at)))) (cf c (c-pit))))))
+        (cf! c (c-roll) (+ (cf c (c-roll)) (* 0.10 (- (+ (/ (- port star) 4.0) (* (* 0.34 (cf c (c-wheel))) (clamp-f at -0.3 1.0))) (cf c (c-roll))))))))))
+;; where they lie: at the piers and the jetties near you
+(defn moor! [(id : I32) (x : F32) (z : F32) (yaw : F32)] : Unit
+  (when (< (len2 (- x (p-x 0)) (- z (p-z 0))) (f32 (water-boat-reach-u)))
+    (let [here false] (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) id)) (set! here true)))
+      (when (and (not here) (not (tw-taken? id))) (boat-new! x z yaw id) unit))))
+(defn boats-moor! [] : Unit
+  (when (and (> (ri (tw-coast)) 0) (> (p-x 0) (- (rf (tw-shore)) 240.0)))
+    (let [bz1 (ffloor-i (/ (p-z 0) (tw-pitch))) a (isle-ca (p-x 0)) b (isle-cb (p-z 0))]
+      (dotimes [k 5]
+        (when (pier! (+ (- bz1 2) k))
+          (dotimes [i (water-boats 0)] (moor! (bit-or (hash4 (ri (pr 3)) i 7 45223) 1) (+ (pier-x) (+ 109.0 (* 16.0 (f32 i)))) (+ (rf (pr 0)) (* (rf (pr 1)) (+ (* 0.5 (f32 (water-pier-wide-u))) 4.6))) 270.0))))
+      (dotimes [k 9]
+        (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))]
+          (when (!= q 0)
+            (dotimes [i (isle-boats (qi q (ik-kind)))] (moor! (bit-or (hash4 (qi q (ik-h)) i 9 45223) 1) (+ (qf q (ik-jx0)) (+ 8.0 (* 14.0 (f32 i)))) (+ (qf q (ik-jz)) (* (f32 (qi q (ik-jway))) (+ (* 0.5 (jetty-wide)) 4.6))) 90.0))))))))
+;; out of one: on to whatever is beside it and highest, a pier before a beach before the water
+(defn boat-leave! [(c : I32)] : Unit
+  (let [(best : F32) -1000.0 (bx1 : F32) (cf c (c-x)) (bz1 : F32) (+ (cf c (c-z)) 4.0) (y : F32) (cf c (c-y))]
+    (dotimes [k 16]
+      (let [(a : F32) (+ (cf c (c-yaw)) (+ 90.0 (* 45.0 (f32 (bit-and k 7))))) (r : F32) (if (< k 8) 6.0 9.0) (x : F32) (+ (cf c (c-x)) (* r (fwd-x a))) (z : F32) (+ (cf c (c-z)) (* r (fwd-z a))) (f : F32) (arw-under x z (+ y 6.0) 0.6) (good : F32) (- (fmin2 f 4.0) (* 0.01 (f32 k)))]
+        (when (and (> good best) (arw-free? x (+ f 0.1) z (c-player-height))) (set! best good) (set! bx1 x) (set! bz1 z))))
+    (let [(f : F32) (arw-under bx1 bz1 (+ y 6.0) 0.6)] (set-p-x! 0 bx1) (set-p-z! 0 bz1) (set-p-y! 0 (if (> f -1.5) (+ f 0.05) (- (wave-y bx1 bz1) (sw-hang)))) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0) (set-p-px! 0 (p-x 0)) (set-p-py! 0 (p-y 0)) (set-p-pz! 0 (p-z 0)))))
+;; a car in it: so deep and the engine is under; a little later it has you out; then it lies there
+(defn car-floods! [(c : I32)] : Unit
+  (if (or (not (sea? (cf c (c-x)))) (> (cf c (c-y)) (- 0.0 (cu (water-flood-cu))))) (ci! c (c-flood) 0)
+      (do (when (= (ci c (c-flood)) 0) (ci! c (c-flood) (now)) (splash! (cf c (c-x)) (cf c (c-z)) 1.4))
+          (cf! c (c-v) (* 0.93 (cf c (c-v))))
+          (when (>= (- (now) (ci c (c-flood))) (water-flood-ms))
+            (when (= (ri (rw-car)) c) (ri! (rw-car) -1) (set-p-y! 0 (- (wave-y (cf c (c-x)) (cf c (c-z))) (sw-hang))) (taxi-out!) (toast! 55 0))
+            (when (!= (ci c (c-who)) 0) (ci! c (c-who) 0) (tw-take! (ci c (c-home)))))
+          (when (>= (- (now) (ci c (c-flood))) (water-sunk-ms)) (ci! c (c-on) 0)))))
+;; ... and everybody else: whoever is thrown in where it is deep has so long
+(defn b-wet [] : I32 59)
+(defn be-drowns! [(i : I32)] : Unit
+  (if (not (sea? (bf i (b-x)))) (be! i (b-wet) 0)
+      (if (> (bf i (b-y)) (- 0.1 (cu (water-dead-cu)))) (be! i (b-wet) 0)
+          (do (when (= (be i (b-wet)) 0) (be! i (b-wet) (max-i 1 (now))) (splash! (bf i (b-x)) (bf i (b-z)) 0.8))
+              (bf! i (b-vy) (fmax2 -0.05 (bf i (b-vy)))) (when (>= (- (now) (be i (b-wet))) (water-drown-ms)) (be-hurt! i 99999 2))))))
+
+;; ---- the island you are on --------------------------------------------------------------------------------------------------------------------------------------
+(defn is-at [] : I32 800)          ; its row (ar_isles.prn), 0 none
+(defn is-id [] : I32 801) (defn is-was [] : I32 802)       ; its number; the last one's
+(defn is-onx [] : I32 803) (defn is-dig [] : I32 804)      ; you are on the X; digging since
+(defn is-cx [] : I32 805) (defn is-cy [] : I32 806) (defn is-cz [] : I32 807) (defn is-chest [] : I32 808)      ; F32: where the chest came up; when
+(defn is-crew [] : I32 809) (defn is-crew-all [] : I32 810) (defn is-crew-ms [] : I32 811)
+(defn is-guards [] : I32 812)
+(defn is-map [] : I32 813) (defn is-mx [] : I32 814) (defn is-mz [] : I32 815)      ; the X on your map: whose, and where (F32)
+(defn is-bottles [] : I32 816) (defn is-dug-n [] : I32 817) (defn is-drunk-n [] : I32 818) (defn is-clear-n [] : I32 819) (defn is-landed [] : I32 820) (defn is-gave [] : I32 821)      ; is-gave: what you choose from now came out of the ground
+(defn dug-at [(k : I32)] : I32 (+ 4971520 (shl k 2))) (defn drunk-at [(k : I32)] : I32 (+ 4971904 (shl k 2))) (defn clear-at [(k : I32)] : I32 (+ 4972032 (shl k 2)))
+(defn bot-at [(k : I32) (w : I32)] : I32 (+ 4972288 (+ (shl k 4) (shl w 2))))      ; bottles: 8 of 16 bytes, id x z
+(defn listed? [(at : I32) (n : I32) (most : I32) (id : I32)] : Bool (let [hit false] (dotimes [k (min-i n most)] (when (= (load32 (+ at (shl k 2))) id) (set! hit true))) hit))
+(defn dug? [(id : I32)] : Bool (listed? (dug-at 0) (ri (is-dug-n)) 96 id))
+(defn isle-id [(q : I32)] : I32 (bit-or (qi q (ik-h)) 1))
+(defn sea-begin! [] : Unit (do (zero-words! 4955136 4096) (zero-words! 4971520 256) (isle-colors!)))
+
+(defn put-bottle! [(id : I32) (x : F32) (z : F32)] : Unit
+  (when (and (< (ri (is-bottles)) 8) (and (< (len2 (- x (p-x 0)) (- z (p-z 0))) 420.0) (not (listed? (drunk-at 0) (ri (is-drunk-n)) 32 id))))
+    (let [k (ri (is-bottles))] (store32! (bot-at k 0) id) (storef32! (bot-at k 1) x) (storef32! (bot-at k 2) z) (ri+! (is-bottles) 1))))
+(defn iq-mix [(h : I32) (k : I32)] : I32 (hash4 h k 0 2822))
+(defn bottles! [] : Unit
+  (let [bz1 (ffloor-i (/ (p-z 0) (tw-pitch))) a (isle-ca (p-x 0)) b (isle-cb (p-z 0))]
+    (ri! (is-bottles) 0)
+    (when (> (p-x 0) (- (rf (tw-shore)) 200.0))
+      (dotimes [k 5] (when (pier! (+ (- bz1 2) k)) (let [h (ri (pr 3))] (when (< (umod (iq-mix h 2823) 100) (isle-bottle-pct)) (put-bottle! (bit-or (iq-mix h 2824) 1) (+ (pier-end) (+ 14.0 (f32 (bit-and (ushr h 5) 31)))) (+ (rf (pr 0)) (* (rf (pr 1)) (+ 26.0 (f32 (bit-and (ushr h 10) 31))))))))))
+      (dotimes [k 9] (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))] (when (!= q 0) (when (!= (qi q (ik-bottle)) 0) (put-bottle! (bit-or (iq-mix (isle-id q) 2825) 1) (qf q (ik-bx)) (qf q (ik-bz))))))))))
+;; in it is a map: the nearest X nobody has dug at
+(defn read-map! [] : Bool
+  (let [a (max-i 0 (isle-ca (p-x 0))) b (isle-cb (p-z 0)) (best : F32) 1000000.0]
+    (dotimes [k 25]
+      (let [q (isle-of (+ (- a 1) (mod k 5)) (+ (- b 2) (/ k 5)))]
+        (when (!= q 0)
+          (let [id (isle-id q) (d : F32) (len2 (- (qf q (ik-tx)) (p-x 0)) (- (qf q (ik-tz)) (p-z 0)))]
+            (when (and (< d best) (and (!= id (ri (is-id))) (not (dug? id)))) (set! best d) (ri! (is-map) id) (rf! (is-mx) (qf q (ik-tx))) (rf! (is-mz) (qf q (ik-tz))))))))
+    (< best 999999.0)))
+(defn fish! [] : Unit
+  (when (and (> (ri (is-bottles)) 0) (and (hero-up?) (and (< (p-y 0) 6.0) (> (p-y 0) -9.0))))
+    (dotimes [k (ri (is-bottles))]
+      (when (< (len2 (- (loadf32 (bot-at k 1)) (p-x 0)) (- (loadf32 (bot-at k 2)) (p-z 0))) (+ (cu (isle-bottle-reach-cu)) (if (driving?) 3.0 0.0)))
+        (let [id (load32 (bot-at k 0))]
+          (when (not (listed? (drunk-at 0) (ri (is-drunk-n)) 32 id))
+            (when (read-map!)
+              (store32! (drunk-at (bit-and (ri (is-drunk-n)) 31)) id) (ri+! (is-drunk-n) 1)
+              (flash! 7 (p-x 0) (top-y (p-x 0) (p-z 0)) (p-z 0) 0.0 0.0 0.0 3.0 700) (toast! 54 0) (snd-ui! 21))))))))
+
+;; stand on the X and dig. What the page's button and G do there
+(defn dig! [] : I32
+  (if (or (= (ri (is-onx)) 0) (driving?)) 0
+      (do (when (= (ri (is-dig)) 0)
+            (ri! (is-dig) (max-i 1 (now))) (ri! (is-chest) 0) (snd-ui! 15)
+            (let [q (ri (is-at)) (x : F32) (+ (p-x 0) (* 5.4 (fwd-x (p-yaw 0)))) (z : F32) (+ (p-z 0) (* 5.4 (fwd-z (p-yaw 0)))) ok (and (< (fabs (- (gnd-y x z) (p-y 0))) 5.0) (arw-free? x (gnd-y x z) z 3.0))]
+              (rf! (is-cx) (if ok x (qf q (ik-tx)))) (rf! (is-cz) (if ok z (qf q (ik-tz)))) (rf! (is-cy) (gnd-y (rf (is-cx)) (rf (is-cz))))))
+          1)))
+(defn chest! [] : Unit
+  (let [q (ri (is-at)) id (ri (is-id)) roll (iq-mix id 50405)]
+    (store32! (dug-at (mod (ri (is-dug-n)) 96)) id) (ri+! (is-dug-n) 1)
+    (ri! (is-dig) 0) (ri! (is-onx) 0) (ri! (is-chest) (max-i 1 (now))) (when (= (ri (is-map)) id) (ri! (is-map) 0))
+    (pay! (isle-chest-xp) 60) (ri+! (rw-pend-scrap) 1) (ri! (is-gave) 1) (shield-full!)
+    (ri! (is-crew-all) (isle-crew (qi q (ik-kind)) (umod (ushr roll 9) 100))) (ri! (is-crew) (ri (is-crew-all))) (ri! (is-crew-ms) (+ (now) 900))
+    (flash! 7 (rf (is-cx)) (rf (is-cy)) (rf (is-cz)) 0.0 0.0 0.0 5.0 1200) (toast! 53 0) (snd-ui! 21)))
+;; those who buried it get up, one after the other
+(defn crew-rises! [] : Unit
+  (let [k (- (ri (is-crew-all)) (ri (is-crew))) done false]
+    (dotimes [t 12]
+      (when (not done)
+        (let [(e : F32) (+ (* (tau) (+ (/ (f32 k) (f32 (max-i 1 (ri (is-crew-all))))) (* 0.083 (f32 t)))) 0.7) (d : F32) (+ 11.0 (* 4.0 (f32 (mod t 3)))) (x : F32) (+ (rf (is-cx)) (* d (cosf e))) (z : F32) (+ (rf (is-cz)) (* d (sinf e))) (y : F32) (gnd-y x z)]
+          (when (and (> y 1.5) (and (< (fabs (- y (rf (is-cy)))) 9.0) (= (be-box x y z 1.0 6.0) 0)))
+            (set! done true)
+            (let [i (zombie! 1 0 x z)] (when (>= i 0) (be! i (b-ally) 8) (be! i (b-tgt) -1) (be! i (b-down) (+ (now) 500)) (flash! 8 x y z x (+ y 6.0) z 3.0 700)))))))
+    (ri+! (is-crew) -1) (ri! (is-crew-ms) (+ (now) (isle-crew-gap-ms)))))
+(defn guards-come! [(q : I32)] : Unit
+  (dotimes [k (ri (is-guards))]
+    (let [(u : F32) (case k 0 -46.0 1 10.0 2 34.0 3 2.0 -74.0) (v : F32) (case k 0 0.0 1 12.0 2 -12.0 3 -28.0 10.0) (x : F32) (iq-atx q u v) (z : F32) (iq-atz q u v) i (be-new! 4 5 x 0.0 z (bigo-men-hp (max-i 1 (ri (rw-men-level)))) 1.0 6.5 0.40)]
+      (when (>= i 0) (be! i (b-ally) 7)))))
+(defn isles-tick! [] : Unit
+  (when (> (ri (tw-coast)) 0)
+    (when (= (mod (now) 160) 0)
+      (let [q (if (and (sea? (p-x 0)) (> (p-y 0) -3.0)) (if (in-boat?) 0 (isle-on (p-x 0) (p-z 0))) 0)]
+        (if (= q 0) (do (ri! (is-at) 0) (ri! (is-id) 0))
+            (when (!= (ri (is-id)) (isle-id q))
+              (ri! (is-at) q) (ri! (is-id) (isle-id q))
+              (when (!= (ri (is-was)) (ri (is-id)))
+                (ri! (is-was) (ri (is-id))) (ri+! (is-landed) 1) (toast! 52 0) (snd-ui! 21)
+                (ri! (is-guards) (if (listed? (clear-at 0) (ri (is-clear-n)) 8 (ri (is-id))) 0 (isle-guards (qi q (ik-kind)))))
+                (dotimes [i (be-n)] (when (and (is? i 4) (= (be i (b-ally)) 7)) (be-away! i)))
+                (guards-come! q))))
+        (bottles!)))
+    (let [q (ri (is-at))]
+      (ri! (is-onx) (if (= q 0) 0 (b2i (and (hero-up?) (and (not (driving?)) (and (not (dug? (ri (is-id)))) (and (< (len2 (- (p-x 0) (qf q (ik-tx))) (- (p-z 0) (qf q (ik-tz)))) (cu (isle-dig-reach-cu))) (< (fabs (- (p-y 0) (qf q (ik-ty)))) 5.0))))))))
+      (if (= (ri (is-onx)) 0) (ri! (is-dig) 0) (when (and (!= (ri (is-dig)) 0) (>= (- (now) (ri (is-dig))) (isle-dig-ms))) (chest!)))
+      (when (and (!= (ri (is-dig)) 0) (= (mod (- (now) (ri (is-dig))) 432) 0)) (snd-ui! 29)))
+    (when (and (> (ri (is-crew)) 0) (>= (now) (ri (is-crew-ms)))) (crew-rises!))
+    (fish!)
+    (when (and (= (ri (sw-hint)) 0) (= (mod (now) 512) 0)) (let [c (car-near)] (when (>= c 0) (when (boat? c) (ri! (sw-hint) 1) (toast! 57 0)))))))
+(defn guard-fell! [] : Unit
+  (when (> (ri (is-guards)) 0) (ri+! (is-guards) -1) (when (= (ri (is-guards)) 0) (store32! (clear-at (bit-and (ri (is-clear-n)) 7)) (ri (is-was))) (ri+! (is-clear-n) 1))))
+(defn isle-kind-here [] : I32 (let [q (ri (is-at))] (if (= q 0) -1 (qi q (ik-kind)))))
+(defn isle-hash-here [] : I32 (let [q (ri (is-at))] (if (= q 0) 0 (qi q (ik-h)))))
+(defn out-at-sea? [] : Bool (sea? (- (p-x 0) 60.0)))
+
+;; ---- what it looks like ------------------------------------------------------------------------------------------------------------------------------------------------
+(defn sea-dark [] : I32 (rgb 24 84 104))
+(defn boat-draw! [(c : I32) (alpha : F32)] : Unit
+  (let [(x : F32) (lerp (cf c (c-px)) (cf c (c-x)) alpha) (y : F32) (lerp (cf c (c-py)) (cf c (c-y)) alpha) (z : F32) (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (yaw : F32) (+ (cf c (c-pyaw)) (* alpha (arv-dyaw (cf c (c-pyaw)) (cf c (c-yaw))))) wreck (= (ci c (c-on)) 2) col (if wreck (rgb 44 40 40) (ci c (c-col))) in (if wreck (rgb 34 32 32) (rgb 176 146 104))]
+    (when (seen? x y z 7.0)
+      (fr! x y z yaw (- 0.0 (cf c (c-pit))) 1.0) (fr-roll! (cf c (c-roll)))
+      (fb! 0.0 -0.35 -0.6 1.7 0.35 4.0 in) (fb! -1.85 0.35 -0.6 0.2 0.85 4.0 col) (fb! 1.85 0.35 -0.6 0.2 0.85 4.0 col) (fb! 0.0 0.35 -4.6 2.0 0.85 0.2 col)
+      (fb! 0.0 0.35 3.9 1.55 0.8 0.6 col) (fb! 0.0 0.45 4.9 1.0 0.7 0.5 col) (fb! 0.0 0.55 5.6 0.45 0.55 0.35 col) (fb! 0.0 1.22 -0.6 2.06 0.08 4.05 (shade col 200))
+      (fb! 0.0 0.5 1.4 1.7 0.12 0.45 in) (fb! 0.0 0.5 -3.2 1.7 0.12 0.5 in) (fb! 0.0 1.2 -5.1 0.45 0.75 0.4 (rgb 46 48 54)) (fb! 0.0 -0.3 -5.2 0.14 0.9 0.2 (rgb 60 62 68))
+      (when (and (> (fabs (cf c (c-v))) 0.25) (not wreck))      ; its wake
+        (gi! (g-pa) 150)
+        (dotimes [k 4] (let [(t : F32) (fract (+ (* 0.0016 (f32 (bit-and (now) 1048575))) (* 0.25 (f32 k)))) (b : F32) (+ 4.0 (* 16.0 t)) (o : F32) (* (+ 1.2 (* 3.4 t)) (if (= (bit-and k 1) 0) 1.0 -1.0)) (wx : F32) (+ (- x (* b (fwd-x yaw))) (* o (right-x yaw))) (wz : F32) (+ (- z (* b (fwd-z yaw))) (* o (right-z yaw)))]
+          (fr! wx (+ 0.12 (wave-y wx wz)) wz yaw 0.0 (- 1.5 t)) (fb! 0.0 0.0 0.0 0.9 0.06 1.6 (rgb 236 246 246))))
+        (gi! (g-pa) 255)))))
+;; what grows on the islands: the boxes of kind -1 are its trunks
+(defn sea-trees! [] : Unit
+  (when (> (ri (tw-coast)) 0)
+    (dotimes [i (ri (tw-n))]
+      (when (= (tbi i 7) -1)
+        (let [(x : F32) (tbf i 0) (z : F32) (tbf i 2) (y : F32) (- (tbf i 1) (* 0.5 (- (tbf i 4) 1.2))) what (tbi i 6)]
+          (when (seen? x (+ y 9.0) z 12.0) (tree-at! x y z (bit-and what 7) (+ 1.45 (* 0.04 (f32 (ushr what 3)))))))))))
+(defn fire! [(x : F32) (y : F32) (z : F32) (size : F32)] : Unit
+  (dotimes [k 4] (let [(t : F32) (fract (+ (* 0.0013 (f32 (bit-and (now) 1048575))) (* 0.25 (f32 k))))] (fr! x (+ y (* size (* 2.6 t))) z (+ (* 90.0 (f32 k)) (* 140.0 t)) 0.0 (* size (- 1.15 t))) (fb! (* 0.3 (f32 (- k 2))) 0.4 0.0 0.8 0.9 0.8 (if (< t 0.35) (rgb 255 226 130) (if (< t 0.7) (rgb 255 150 50) (rgb 206 70 34)))))))
+(defn x-mark! [(x : F32) (z : F32)] : Unit
+  (dotimes [k 10] (let [(o : F32) (* 0.95 (- (f32 (mod k 5)) 2.0)) (e : F32) (if (< k 5) 1.0 -1.0) (px : F32) (+ x o) (pz : F32) (+ z (* e o))] (fr! px (+ (gnd-y px pz) 0.12) pz 45.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.72 0.12 0.72 (rgb 206 40 34)))))
+(defn beacon! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [(a : F32) (* 0.03 (f32 (bit-and (now) 1048575)))]
+    (gi! (g-pa) 34) (dotimes [k 2] (let [(b : F32) (+ a (* 180.0 (f32 k)))] (rod! x y z (+ x (* 130.0 (fwd-x b))) (- y 6.0) (+ z (* 130.0 (fwd-z b))) 1.8 (rgb 255 244 200)))) (gi! (g-pa) 255)
+    (fr! x y z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 1.9 1.7 1.9 (rgb 255 240 180))))
+(defn isle-extras! [(q : I32)] : Unit
+  (let [kind (qi q (ik-kind)) (px : F32) (qf q (ik-px)) (py : F32) (qf q (ik-py)) (pz : F32) (qf q (ik-pz)) (d : F32) (len2 (- (qf q (ik-tx)) (gf (g-cam-x))) (- (qf q (ik-tz)) (gf (g-cam-z))))]
+    (when (and (< d 260.0) (not (dug? (isle-id q)))) (x-mark! (qf q (ik-tx)) (qf q (ik-tz))))
+    (case kind
+      1 (do (fire! px py pz 1.7)
+            (let [(fx1 : F32) (iq-atx q 18.0 -18.0) (fz1 : F32) (iq-atz q 18.0 -18.0)]      ; the oldest flag there is
+              (dotimes [k 5] (let [(w : F32) (* 0.7 (sinf (- (* 0.0034 (f32 (bit-and (now) 1048575))) (* 0.9 (f32 k)))))] (fr! (+ fx1 (* w (* 0.35 (f32 (+ k 1))))) (+ py 29.0) (+ fz1 (+ 1.6 (* 2.5 (f32 k)))) 90.0 0.0 1.0) (fb! 0.0 0.0 0.0 1.28 3.9 0.08 (rgb 26 26 30)) (when (= k 2) (fb! 0.0 0.9 0.0 1.0 1.0 0.14 (rgb 232 228 214)) (fb! 0.0 -0.6 0.0 0.6 0.5 0.14 (rgb 232 228 214)) (fb! -0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30)) (fb! 0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30))) (when (or (= k 1) (= k 3)) (fb! 0.0 -1.9 0.0 1.2 0.22 0.14 (rgb 232 228 214))))))) 
+      4 (beacon! (iq-atx q 0.0 6.0) (+ py 53.6) (iq-atz q 0.0 6.0))
+      5 (when (= (bit-and (/ (now) 800) 1) 0) (glow! (iq-atx q 47.0 6.0) (+ py 45.0) (iq-atz q 47.0 6.0) 1.6 (rgb 255 50 40) 230))
+      0 (dotimes [k 6]      ; something very big came here to die
+          (let [(o : F32) (* 4.4 (- (f32 k) 2.5)) (bx1 : F32) (+ (qf q (ik-x)) o) (bz1 : F32) (+ (qf q (ik-z)) 16.0) (y : F32) (gnd-y bx1 bz1) (w : F32) (- 6.6 (* 0.55 (fabs o)))]
+            (dotimes [i 2] (let [(e : F32) (if (= i 0) -1.0 1.0)] (rod! bx1 y (+ bz1 (* e 0.8)) bx1 (+ y (* 0.7 w)) (+ bz1 (* e (* 0.6 w))) 0.34 (rgb 226 218 194)) (rod! bx1 (+ y (* 0.7 w)) (+ bz1 (* e (* 0.6 w))) bx1 (+ y (* 1.35 w)) (+ bz1 (* e (* 0.25 w))) 0.28 (rgb 226 218 194))))))
+      unit)))
+(defn sea-draw! [] : Unit
+  (when (> (ri (tw-coast)) 0)
+    (let [a (isle-ca (gf (g-cam-x))) b (isle-cb (gf (g-cam-z))) bz1 (ffloor-i (/ (gf (g-cam-z)) (tw-pitch)))]
+      (when (sea? (+ (gf (g-cam-x)) 700.0))
+        (sea-trees!)
+        (dotimes [k 5] (when (pier! (+ (- bz1 2) k)) (when (= (ri (pr 2)) 1) (when (seen? (- (pier-end) 9.0) 56.0 (rf (pr 0)) 130.0) (beacon! (- (pier-end) 9.0) (+ (pier-y) 52.4) (rf (pr 0)))))))
+        (dotimes [k 9] (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))] (when (!= q 0) (when (seen? (qf q (ik-x)) 10.0 (qf q (ik-z)) (qf q (ik-r))) (isle-extras! q)))))
+        (dotimes [k (ri (is-bottles))]
+          (let [(x : F32) (loadf32 (bot-at k 1)) (z : F32) (loadf32 (bot-at k 2)) (y : F32) (wave-y x z)]
+            (when (seen? x y z 4.0) (fr! x (+ y 0.5) z (* 0.02 (f32 (bit-and (now) 1048575))) (+ 0.9 (* 0.25 (sinf (* 2.0 (sea-sec))))) 1.0) (fb! 0.0 0.0 0.0 0.55 1.1 0.55 (rgb 74 150 96)) (fb! 0.0 1.6 0.0 0.24 0.55 0.24 (rgb 74 150 96)) (fb! 0.0 2.3 0.0 0.2 0.2 0.2 (rgb 190 150 100)) (ground-ring! x (+ y 0.1) z (+ 1.6 (* 1.2 (fract (* 0.6 (sea-sec))))) 0.25 (rgb 240 248 246)))))
+        (when (and (!= (ri (is-chest)) 0) (< (- (now) (ri (is-chest))) (isle-chest-ms)))
+          (fr! (rf (is-cx)) (rf (is-cy)) (rf (is-cz)) 30.0 0.0 1.0) (fb! 0.0 0.9 0.0 1.9 0.9 1.2 (rgb 126 82 46)) (fb! 0.0 1.85 0.0 1.6 0.2 0.95 (rgb 255 214 80)) (fb! 0.0 2.7 -1.2 1.9 0.9 0.2 (rgb 126 82 46)) (fb! 0.0 0.9 1.22 0.3 0.4 0.08 (rgb 230 190 70))
+          (gi! (g-pa) 60) (rod! (rf (is-cx)) (rf (is-cy)) (rf (is-cz)) (rf (is-cx)) (+ (rf (is-cy)) 50.0) (rf (is-cz)) 0.45 (rgb 255 226 130)) (gi! (g-pa) 255)))
+      (when (sea? (+ (gf (g-cam-x)) 500.0)) (isles-far! a b)))))
+;; Beyond the haze there is always something to steer for: an island far off is its outline against the sky, and the city's piers have lights
+(defn isles-far! [(a : I32) (b : I32)] : Unit
+  (let [(near : F32) (gf (g-fog-near)) (cx : F32) (gf (g-cam-x)) (cz : F32) (gf (g-cam-z))]
+    (when (not (under?))
+      (gf! (g-fog-near) 1000000.0)
+      (dotimes [k 35]
+        (let [q (isle-of (+ (- (max-i a 0) 2) (mod k 5)) (+ (- b 3) (/ k 5)))]
+          (when (!= q 0)
+            (let [(d : F32) (len2 (- (qf q (ik-x)) cx) (- (qf q (ik-z)) cz)) (up : F32) (fmin2 (/ (- d 620.0) 260.0) (/ (- 2700.0 d) 700.0))]
+              (when (and (> up 0.0) (in-front? (qf q (ik-x)) (qf q (ik-z)) (qf q (ik-r)))) (isle-far! q (i32 (* 120.0 (clamp-f up 0.0 1.0)))))))))
+      (when (> cx (+ (pier-end) 380.0))
+        (let [bz1 (ffloor-i (/ cz (tw-pitch)))]
+          (dotimes [k 15] (when (pier! (+ (- bz1 7) k)) (when (= (ri (pr 2)) 1) (let [(x : F32) (- (pier-end) 9.0) (z : F32) (rf (pr 0))] (when (and (< (len2 (- x cx) (- z cz)) 2800.0) (in-front? x z 20.0)) (far-box! x 0.0 z 9.0 54.0 (mix (haze) (rgb 226 214 206) 120)) (glow! x 57.0 z 7.0 (rgb 255 238 170) 220))))))))
+      (gf! (g-fog-near) near))))
+(defn in-front? [(x : F32) (z : F32) (r : F32)] : Bool
+  (let [(dx : F32) (- x (gf (g-cam-x))) (dz : F32) (- z (gf (g-cam-z)))] (> (+ (+ (* dx (gf (g-cam-sy))) (* dz (- 0.0 (gf (g-cam-cy))))) r) 0.0)))
+(defn far-box! [(x : F32) (y : F32) (z : F32) (w : F32) (h : F32) (c : I32)] : Unit (draw-aabb! x (+ y (* 0.5 h)) z w h w c 15))
+(defn isle-far! [(q : I32) (a : I32)] : Unit
+  (let [kind (qi q (ik-kind)) (x : F32) (qf q (ik-x)) (z : F32) (qf q (ik-z)) (r : F32) (qf q (ik-r)) low (mix (haze) (isle-ground-c kind (if (= kind 6) 2 0)) a) high (mix (haze) (isle-ground-c kind (if (>= kind 4) 2 1)) a) (grow : F32) (if (= kind 2) 13.0 1.0)]
+    (dotimes [k 16]
+      (let [(e : F32) (* 0.3926991 (f32 k)) (f : F32) (+ e 0.3926991) (c : F32) (cosf e) (s : F32) (sinf e) (c2 : F32) (cosf f) (s2 : F32) (sinf f) (ra : F32) (iq-rim q c s) (rb : F32) (iq-rim q c2 s2)
+            (m : F32) 0.62 (n : F32) 0.3 (h1 : F32) (+ grow (fmax2 1.0 (iq-wild q (+ x (* c (* m ra))) (+ z (* s (* m ra)))))) (h2 : F32) (+ grow (fmax2 1.0 (iq-wild q (+ x (* c2 (* m rb))) (+ z (* s2 (* m rb)))))) (h3 : F32) (+ grow (fmax2 1.0 (iq-wild q (+ x (* c (* n ra))) (+ z (* s (* n ra)))))) (h4 : F32) (+ grow (fmax2 1.0 (iq-wild q (+ x (* c2 (* n rb))) (+ z (* s2 (* n rb))))))]
+        (set-surface! low 15 0.0 0.0) (gi! (o-col) low)
+        (draw-quad! (+ x (* c ra)) -0.5 (+ z (* s ra)) (+ x (* c2 rb)) -0.5 (+ z (* s2 rb)) (+ x (* c2 (* m rb))) h2 (+ z (* s2 (* m rb))) (+ x (* c (* m ra))) h1 (+ z (* s (* m ra))) 1.0 1.0)
+        (gi! (o-col) high)
+        (draw-quad! (+ x (* c (* m ra))) h1 (+ z (* s (* m ra))) (+ x (* c2 (* m rb))) h2 (+ z (* s2 (* m rb))) (+ x (* c2 (* n rb))) h4 (+ z (* s2 (* n rb))) (+ x (* c (* n ra))) h3 (+ z (* s (* n ra))) 1.0 1.0)
+        (draw-quad! (+ x (* c (* n ra))) h3 (+ z (* s (* n ra))) (+ x (* c2 (* n rb))) h4 (+ z (* s2 (* n rb))) x (+ grow (fmax2 1.0 (iq-wild q x z))) z x (+ grow (fmax2 1.0 (iq-wild q x z))) z 1.0 1.0)))
+    (case kind
+      4 (do (far-box! (iq-atx q 0.0 6.0) (qf q (ik-py)) (iq-atz q 0.0 6.0) 9.0 56.0 (mix (haze) (rgb 236 230 222) (+ a 40))) (glow! (iq-atx q 0.0 6.0) (+ (qf q (ik-py)) 54.0) (iq-atz q 0.0 6.0) 7.0 (rgb 255 238 170) 220))
+      3 (do (far-box! (qf q (ik-sx)) 0.0 (qf q (ik-sz)) 24.0 13.0 (mix (haze) (rgb 92 70 52) a)) (far-box! (qf q (ik-sx)) 0.0 (+ (qf q (ik-sz)) (* 10.4 (f32 (qi q (ik-sway))))) 3.0 32.0 (mix (haze) (rgb 92 70 52) a)))
+      5 (do (far-box! (qf q (ik-px)) (qf q (ik-py)) (qf q (ik-pz)) 96.0 9.6 (mix (haze) (rgb 140 140 136) a)) (far-box! (- (qf q (ik-px)) 44.0) (qf q (ik-py)) (+ (qf q (ik-pz)) 34.0) 13.0 30.0 (mix (haze) (rgb 100 104 100) a)))
+      1 (do (far-box! (iq-atx q 0.0 36.0) (qf q (ik-py)) (iq-atz q 0.0 36.0) 30.0 16.0 (mix (haze) (rgb 126 106 76) a)) (far-box! (iq-atx q 18.0 -18.0) (qf q (ik-py)) (iq-atz q 18.0 -18.0) 2.4 34.0 (mix (haze) (rgb 60 50 44) a)))
+      unit)))
+(defn iq-rim [(q : I32) (cs : F32) (sn : F32)] : F32 (+ 1.0 (iq-inland q (+ (qf q (ik-x)) cs) (+ (qf q (ik-z)) sn))))
+;; from under it, the surface over your head
+(defn sea-roof! [] : Unit
+  (let [(cx : F32) (* 16.0 (floor (/ (gf (g-cam-x)) 16.0))) (cz : F32) (* 16.0 (floor (/ (gf (g-cam-z)) 16.0)))]
+    (gi! (g-pa) 150)
+    (dotimes [j 14] (dotimes [i 14]
+      (let [(x : F32) (+ cx (* 16.0 (- (f32 i) 7.0))) (z : F32) (+ cz (* 16.0 (- (f32 j) 7.0))) (x1 : F32) (+ x 16.0) (z1 : F32) (+ z 16.0) c (mix (rgb 96 186 198) (rgb 190 236 236) (clamp-i (i32 (* 200.0 (+ 0.3 (wave-y x z)))) 0 255))]
+        (when (and (sea? x) (seen? (+ x 8.0) 0.0 (+ z 8.0) 12.0)) (set-surface! c 15 0.0 0.0) (gi! (o-col) c) (draw-quad! x (wave-y x z) z x1 (wave-y x1 z) z x1 (wave-y x1 z1) z1 x (wave-y x z1) z1 1.0 1.0)))))
+    (gi! (g-pa) 255)))

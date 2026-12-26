@@ -360,7 +360,7 @@
     (ri! (tw-block) (+ (* (bit-and bz1 65535) 65536) (bit-and bx1 65535)))
     (ri! (tw-near) (b2i near))
     (store32! (ts-block bx1 bz1) (tw-ground-of d plan))
-    (when (not (town-sea? bx1))
+    (if (town-sea? bx1) (sea-block! bx1 bz1) (do
       (case plan
         0 (tw-lots! d bx1 bz1 x0 z0 x1 z1)
         1 (tw-houses! (bigo-kind-house (ri (tw-kind)) d) bx1 bz1 x0 z0 x1 z1)
@@ -377,7 +377,7 @@
         (dotimes [k (bigo-city-crates d (roll100 seed bx1 bz1 50343))]
           (let [hc (hash4 seed bx1 bz1 (+ 192 k)) (t : F32) (/ (f32 (umod hc 1000)) 1000.0) side (bit-and (ushr hc 10) 3)
                 (lx : F32) (case side 0 (+ kx0 4.0) 1 (- kx1 4.0) (lerp kx0 kx1 t)) (lz : F32) (case side 0 (lerp kz0 kz1 t) 1 (lerp kz0 kz1 t) 2 (+ kz0 4.0) (- kz1 4.0))]
-            (tw-loose! lx lz) (tw-loot! k lx 1.0 lz 0)))))))
+            (tw-loose! lx lz) (tw-loot! k lx 1.0 lz 0))))))))
 
 ;; ---- the whole of it, round block (cbx, cbz) ------------------------------------------------------------------------------------------------------------------------------
 (defn town-list! [(cx : I32) (cz : I32)] : Unit
@@ -430,9 +430,6 @@
         (let [(mx : F32) (* (+ (f32 (ri (tw-cbx))) 0.5) (tw-pitch)) (mz : F32) (* (+ (f32 (ri (tw-cbz))) 0.5) (tw-pitch)) (r : F32) (+ (* 0.5 (tw-pitch)) (f32 (bigo-city-slack-m)))]
           (when (or (> (fabs (- x mx)) r) (> (fabs (- z mz)) r)) (town-list! bx1 bz1))))
       (town-solid! x z))))
-;; the water: it begins somewhere on the beach (ar_ground.prn gr-shore), and never this side of here. Nobody but you goes in
-(defn town-edge [] : F32 (+ (rf (tw-shore)) 42.0))
-(defn town-wet? [(x : F32)] : Bool (and (rw-on?) (> x (town-edge))))      ; (the practice yard has no sea)
 
 ;; ---- drawing it ------------------------------------------------------------------------------------------------------------------------------------------------------------
 ;; what the engine does not have: further off, plain, and only if it could be on the picture
@@ -440,7 +437,7 @@
   (let [(sx : F32) (* (gf (g-cam-sy)) (gf (g-cam-cp))) (sz : F32) (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))) (far : F32) (gf (g-fog-far)) (cx : F32) (gf (g-cam-x)) (cz : F32) (gf (g-cam-z))
         (k : F32) (/ 330.0 (gf (g-proj-scale))) (ry : F32) (gf (g-cam-cy)) (rz : F32) (gf (g-cam-sy))]
     (dotimes [i (ri (tw-n))]
-      (when (= (tbi i 8) 0)
+      (when (and (= (tbi i 8) 0) (>= (tbi i 7) 0))
         (let [(dx : F32) (- (tbf i 0) cx) (dz : F32) (- (tbf i 2) cz) (r : F32) (* 0.5 (len2 (tbf i 3) (tbf i 5)))
               (f : F32) (+ (* dx sx) (* dz sz)) (side : F32) (fabs (+ (* dx ry) (* dz rz)))]
           (when (and (and (> (+ f r) 0.0) (< (- f r) far)) (< side (+ (* (fmax2 0.0 (+ f r)) (* k 1.05)) (* r 1.5))))
@@ -455,12 +452,18 @@
         (hu : F32) (+ 6.0 (* 4.0 (f32 tu))) (hv : F32) (+ 6.0 (* 4.0 (f32 tv))) (e : F32) (+ 0.3 (* z 0.003))]
     (cond
       (> u (rf (tw-shore)))
-        (let [(y : F32) (gnd-real u v)]
-          (if (> y 0.12)      ; the lawn, and the beach, wet where the water has just been
-              (cond (< (- u (rf (tw-shore))) 1.0) (rgb 232 240 238) (> y 3.85) (tw-tint (rgb 142 160 112) 0) (< y 0.7) (rgb 176 152 116)
-                    (< (fract (+ (* 0.13 u) (* 0.31 (sinf (* 0.21 v))))) 0.12) (rgb 218 196 152) :else (rgb 226 206 162))
+        (let [(y : F32) (gnd-real u v) wet (not (under?))]
+          (cond
+            (> y (if wet 0.12 -1.5))      ; an island; or the lawn, and the beach, wet where the water has just been
+              (if (> (- u (rf (tw-shore))) (f32 (water-shore-len-u)))
+                  (let [(o : F32) (* 1.7 (fabs (- (fract (* 0.13 (+ u v))) 0.5))) c (isle-color (+ u (* 1.6 o)) (- v (* 1.6 o)))] (if (< y 0.8) (shade c 206) (if (= (bit-and (+ (i32 (floor (* u 0.125))) (i32 (floor (* v 0.125)))) 1) 0) c (shade c 249))))
+                  (cond (< (- u (rf (tw-shore))) 1.0) (rgb 232 240 238) (> y 3.85) (tw-tint (rgb 142 160 112) 0) (< y 0.7) (rgb 176 152 116)
+                        (< (fract (+ (* 0.13 u) (* 0.31 (sinf (* 0.21 v))))) 0.12) (rgb 218 196 152) :else (rgb 226 206 162)))
+            wet
               (let [(w : F32) (+ (* 0.11 v) (+ (* 0.05 u) (* 0.0016 (f32 (bit-and (gi (g-ticker)) 1048575)))))]
-                (cond (> y -0.35) (rgb 232 240 238) (< (fract w) 0.16) (rgb 96 168 186) (< (fract (+ (* w 0.37) (* u 0.02))) 0.5) (if (> y -6.0) (rgb 74 158 172) (rgb 44 124 150)) (> y -6.0) (rgb 84 168 180) :else (rgb 52 134 158)))))
+                (cond (> y -0.35) (rgb 232 240 238) (> y -2.2) (rgb 112 190 190) (and (< z 300.0) (and (< (fract w) (+ 0.10 (* z 0.0003))) (< (fract (+ (* u 0.037) (* 0.37 (floor w)))) 0.34))) (if (> y -9.0) (rgb 112 186 194) (rgb 84 152 172)) (> y -9.0) (rgb 74 158 172) (< (+ (sinf (* 0.031 v)) (sinf (+ (* 0.043 u) (* 0.021 v)))) 0.2) (rgb 44 124 150) :else (rgb 50 131 156)))
+            (< (fract (+ (* 0.09 u) (* 0.4 (sinf (* 0.13 v))))) 0.16) (rgb 150 148 120)      ; the bed
+            :else (rgb 166 160 128)))
       (or (< au hu) (< av hv))
         (let [road (gi (g-pc)) (on-u : Bool) (< au hu) (on-v : Bool) (< av hv) t (if on-u tu tv) (a : F32) (if on-u au av) (l : F32) (if on-u v u)
               (h : F32) (if on-u hu hv) (o : F32) (if on-u av au) (oh : F32) (if on-u hv hu)]

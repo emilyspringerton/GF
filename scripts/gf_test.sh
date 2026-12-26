@@ -39,6 +39,7 @@ echo "== arcade (on foot: the same bits as SURVIVAL)"; node gf/tests/arcade_feel
 echo "== arcade (run, over, up, slide, random keys)"; node gf/tests/arcade_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade town (SHANKPIT's cities)"; node gf/tests/arcade_town_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade hills (SHANKPIT's, and everybody on them)"; node gf/tests/arcade_hills_test.mjs "$W/web/arcade.wasm" | tail -1
+echo "== arcade isles (SHANKPIT's; across in a boat, dig, swim, home)"; node gf/tests/arcade_isles_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade run (the horde, the pack, the bosses, cars, whole runs)"; node gf/tests/arcade_run_test.mjs "$W/web/arcade.wasm" | tail -3
 echo "== arcade music (Meadow, Zombie Night)"; node gf/tests/arcade_music_test.mjs "$W/web/music.wasm" | tail -1
 echo "== rules (copied, not edited)"; python3 gf/tools/rules_sync.py --check && echo ok

@@ -188,7 +188,7 @@
         (when (= (abi 0 (ab-st)) (st-foot))
           (when key-now (ri! (cv-want) 1))
           (when (not key) (ri! (cv-want) 0))
-          (when (and (= (ri (cv-want)) 1) (and (!= (p-on-ground 0) 0) (not (town-wet? (p-x 0)))))
+          (when (and (= (ri (cv-want)) 1) (and (!= (p-on-ground 0) 0) (= (ri (sw-was)) 0)))
             (when (> (arcv-find! wx wz key-now) 0) (arcv-take!)))
           (ri! (cv-look-in) (- (ri (cv-look-in)) 1))
           (when (<= (ri (cv-look-in)) 0) (ri! (cv-look-in) 9) (ri! (cv-near) (if (!= (p-on-ground 0) 0) (arcv-look! wx wz (* 0.7 (cu (cover-reach-cu)))) 0)))))

@@ -33,12 +33,14 @@ gf/arcade/rules/taxi_rules.prn
 gf/arcade/rules/zombie_director_rules.prn
 gf/arcade/rules/bow_rules.prn
 gf/arcade/rules/bigo_water_rules.prn
+gf/arcade/rules/bigo_isle_rules.prn
 gf/arcade/ar_mem.prn
 gf/arcade/ar_store.prn
 gf/arcade/ar_rules.prn
 gf/arcade/ar_world.prn
 gf/arcade/ar_city.prn
 gf/arcade/ar_ground.prn
+gf/arcade/ar_isles.prn
 gf/arcade/ar_town.prn
 gf/arcade/ar_run.prn
 gf/arcade/ar_climb.prn
@@ -54,6 +56,7 @@ gf/arcade/ar_rogue.prn
 gf/arcade/ar_fight.prn
 gf/arcade/ar_foes.prn
 gf/arcade/ar_cars.prn
+gf/arcade/ar_sea.prn
 gf/arcade/ar_bosses.prn
 gf/arcade/ar_show.prn
 gf/arcade/ar_tools.prn

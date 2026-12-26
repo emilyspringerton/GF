@@ -13,8 +13,8 @@
       (when (and (not ok) (< g 14))
         (let [(a : F32) (* 6.2832 (rrf)) (d : F32) (+ far (* spread (rrf))) (x0 : F32) (+ (p-x 0) (* d (cosf a))) (z0 : F32) (+ (p-z 0) (* d (sinf a)))
               lu (ffloor-i (+ (/ x0 (tw-pitch)) 0.5)) lv (ffloor-i (+ (/ z0 (tw-pitch)) 0.5)) (mx : F32) (* (tw-pitch) (f32 lu)) (mz : F32) (* (tw-pitch) (f32 lv))
-              along (< (fabs (- x0 mx)) (fabs (- z0 mz))) (j : F32) (* (- (rrf) 0.5) 14.0) (x : F32) (if along (+ mx j) x0) (z : F32) (if along z0 (+ mz j)) (got : F32) (len2 (- x (p-x 0)) (- z (p-z 0)))]
-          (when (and (> got (* 0.62 far)) (and (< got (+ 80.0 (+ far spread))) (and (not (town-wet? (+ x 8.0))) (or (> g 9) (or (> got 170.0) (or (not (be-near-town? x z)) (not (line-clear? (p-x 0) (+ (gnd-y (p-x 0) (p-z 0)) 6.0) (p-z 0) x (+ (gnd-y x z) 6.0) z))))))))
+              isle (sea? x0) along (< (fabs (- x0 mx)) (fabs (- z0 mz))) (j : F32) (* (- (rrf) 0.5) 14.0) (x : F32) (if (and along (not isle)) (+ mx j) x0) (z : F32) (if (or along isle) z0 (+ mz j)) (got : F32) (len2 (- x (p-x 0)) (- z (p-z 0)))]
+          (when (and (> got (* 0.62 far)) (and (< got (+ 80.0 (+ far spread))) (and (or (not (sea? x)) (and (> (gnd-y x z) 2.4) (or (not (be-near-town? x z)) (= (be-box x (gnd-y x z) z 1.2 6.0) 0)))) (or (> g 9) (or (> got 170.0) (or (not (be-near-town? x z)) (not (line-clear? (p-x 0) (+ (gnd-y (p-x 0) (p-z 0)) 6.0) (p-z 0) x (+ (gnd-y x z) 6.0) z))))))))
             (rf! (rw-sx) x) (rf! (rw-sz) z) (set! ok true)))
         (recur (+ g 1))))
     ok))
@@ -38,7 +38,7 @@
       (be! i (b-cls) cls) (be! i (b-strain) strain) (be! i (b-dmg) (/ (* (z-bite cls) (bigo-strain-bite-pct strain)) 100)) (be! i (b-throw) (+ (now) 3000)))
     i))
 (defn horde-tick! [] : Unit
-  (let [n (be-count 1 0) night (> (secs) 120) want (min-i 40 (max-i 4 (+ 18 (bigo-director-bonus (secs))))) deficit (- want n)]
+  (let [n (be-count 1 0) night (> (secs) 120) full (min-i 40 (max-i 4 (+ 18 (bigo-director-bonus (secs))))) want (if (>= (isle-kind-here) 0) (isle-dead (isle-kind-here) full 0) (if (out-at-sea?) 0 full)) deficit (- want n)]
     (dotimes [i (be-n)] (when (and (= (be i (b-kind)) 1) (and (= (be i (b-side)) 0) (> (be-hero i) 300.0))) (be-away! i)))      ; left far behind: another will do
     (when (and (> deficit 0) (>= (now) (ri (rw-z-next))))
       (ri! (rw-z-next) (+ (now) (zombie-director-spawn-gap-ms deficit)))
@@ -178,15 +178,20 @@
               ;; along the pavement of this street
               (be! i (b-act) 0)
               (let [lu (ffloor-i (+ (/ (bf i (b-x)) (tw-pitch)) 0.5)) lv (ffloor-i (+ (/ (bf i (b-z)) (tw-pitch)) 0.5)) (d : F32) (* (tw-pitch) (- (rrf) 0.5))]
+                (if (sea? (bf i (b-x))) (do (bf! i (b-gx) (+ (bf i (b-x)) (* 36.0 (- (rrf) 0.5)))) (bf! i (b-gz) (+ (bf i (b-z)) (* 36.0 (- (rrf) 0.5)))))
                 (if (= (rr 2) 0) (do (bf! i (b-gx) (+ (* (tw-pitch) (f32 lu)) (+ (town-half 1 lu) 3.0))) (bf! i (b-gz) (+ (bf i (b-z)) d)))
-                    (do (bf! i (b-gz) (+ (* (tw-pitch) (f32 lv)) (+ (town-half 0 lv) 3.0))) (bf! i (b-gx) (+ (bf i (b-x)) d)))))))))
+                    (do (bf! i (b-gz) (+ (* (tw-pitch) (f32 lv)) (+ (town-half 0 lv) 3.0))) (bf! i (b-gx) (+ (bf i (b-x)) d))))))))))
     (be-walk! i (bf i (b-gx)) (bf i (b-gz)) (if (= (be i (b-act)) 1) 0.40 0.12) 0)))
+;; the haven's own are at home there: round the fire, in the hall, by the huts
+(defn haven-spot! [] : Bool
+  (let [q (ri (is-at)) (e : F32) (* 6.2832 (rrf)) (d : F32) (+ 14.0 (* 26.0 (rrf))) (x : F32) (+ (qf q (ik-px)) (* d (cosf e))) (z : F32) (+ (qf q (ik-pz)) (* d (sinf e)))]
+    (rf! (rw-sx) x) (rf! (rw-sz) z) (= (be-box x (gnd-y x z) z 1.0 6.0) 0)))
 (defn citizens-tick! [] : Unit
   (do
     (dotimes [i (be-n)] (when (and (= (be i (b-kind)) 3) (> (be-hero i) 230.0)) (be-away! i)))
-    (when (and (>= (now) (ri (rw-cit-next))) (< (be-count 3 -1) (bigo-citizens)))
-      (ri! (rw-cit-next) (+ (now) 900))
-      (when (spot! 50.0 110.0) (be-new! 3 6 (+ (rf (rw-sx)) 0.0) 0.0 (rf (rw-sz)) 60 0.9 6.1 0.3) unit))))
+    (when (and (>= (now) (ri (rw-cit-next))) (< (be-count 3 -1) (cond (>= (isle-kind-here) 0) (isle-folk (isle-kind-here)) (out-at-sea?) 0 :else (bigo-citizens))))
+      (ri! (rw-cit-next) (+ (now) (if (>= (isle-kind-here) 0) 60 900)))
+      (when (if (= (isle-kind-here) 1) (haven-spot!) (spot! 50.0 110.0)) (be-new! 3 6 (+ (rf (rw-sx)) 0.0) 0.0 (rf (rw-sz)) 60 0.9 6.1 0.3) unit))))
 
 ;; ---- The Men ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn men-tick! [] : Unit
@@ -196,7 +201,7 @@
       (let [n (min-i (bigo-men-squad lv (b2i (has? 8))) (- (- (bigo-men-max lv) on) (ri (rw-men-due))))]
         (when (> n 0) (ri+! (rw-men-due) n) (ri+! (rw-men-squads) 1) (toast! (if (= (ri (rw-men-squads)) 1) 11 12) 0) (snd-ui! 26)))
       (ri! (rw-men-next) (+ (now) (bigo-men-every-ms lv (b2i (has? 9))))))
-    (dotimes [i (be-n)] (when (and (is? i 4) (> (be-hero i) 280.0)) (be-away! i) (ri+! (rw-men-due) 1)))
+    (dotimes [i (be-n)] (when (and (is? i 4) (> (be-hero i) 280.0)) (if (= (be i (b-ally)) 7) (when (> (be-hero i) 400.0) (be-away! i)) (do (be-away! i) (ri+! (rw-men-due) 1)))))
     (when (and (> (ri (rw-men-due)) 0) (= (mod (now) 896) 0))
       (when (spot! 95.0 40.0)
         (let [i (be-new! 4 5 (rf (rw-sx)) 0.0 (rf (rw-sz)) (bigo-men-hp lv) 1.0 6.5 0.40)]
@@ -384,7 +389,7 @@
         (bf! i (b-px) (bf i (b-x))) (bf! i (b-py) (bf i (b-y))) (bf! i (b-pz) (bf i (b-z))) (bf! i (b-pyaw) (bf i (b-yaw)))
         ;; nobody is kept who is a long way off; yours catch up
         (when (and (> (be-hero i) 420.0) (and (!= (be i (b-kind)) 6) (!= (be i (b-kind)) 7)))
-          (if (and (live? i) (= (be i (b-side)) 1)) (do (bf! i (b-x) (- (p-x 0) (* 9.0 (fwd-x (p-yaw 0))))) (bf! i (b-z) (- (p-z 0) (* 9.0 (fwd-z (p-yaw 0))))) (bf! i (b-y) (p-y 0))) (be-away! i)))
+          (if (and (live? i) (= (be i (b-side)) 1)) (when (and (not (driving?)) (> (gnd-y (p-x 0) (p-z 0)) 1.0)) (bf! i (b-x) (- (p-x 0) (* 9.0 (fwd-x (p-yaw 0))))) (bf! i (b-z) (- (p-z 0) (* 9.0 (fwd-z (p-yaw 0))))) (bf! i (b-y) (p-y 0))) (be-away! i)))
         (if (!= (be i (b-dead)) 0)
             (do (when (> (now) (be i (b-until))) (be-away! i)) (when (and (< (be i (b-kind)) 6) (> (bf i (b-y)) (+ 0.01 (gnd-y (bf i (b-x)) (bf i (b-z)))))) (be-body! i)))
             (do

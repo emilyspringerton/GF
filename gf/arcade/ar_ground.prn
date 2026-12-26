@@ -7,7 +7,7 @@
 ;;
 ;;   gnd-y       how high the ground is at (x, z). 0 where there is no run (the practice yard is level)
 ;;   gnd-ray     how far a line goes before it is in the ground
-;;   gnd-draw!   the ground as it is seen: finer the nearer
+;;   gnd-draw!   the ground as it is seen, and the sea: finer the nearer
 ;;
 ;; Not here: the highway is a street like the others (SHANKPIT's lies in a cutting, or has a canal in it).
 ;;
@@ -27,7 +27,7 @@
 (defn gr-canal [] : I32 751)      ; 1: the highway of this city is a canal, and the streets come down to it
 
 (defn gnd-begin! [] : Unit
-  (do (zero-words! 4534272 200) (zero-words! 4535296 32768) (zero-words! 4666368 1024)
+  (do (zero-words! 4534272 200) (zero-words! 4535296 32768) (zero-words! 4666368 1024) (sea-begin!)
       (ri! (gr-mode) 0) (rf! (gr-base) 0.0)
       (ri! (gr-canal) (b2i (and (= (ri (tw-coast)) 0) (and (town-has-highway?) (< (roll100 (ri (tw-seed)) 4 1 51866) (water-canal-pct (ri (tw-kind))))))))))
 
@@ -131,7 +131,7 @@
           (when (> w 0.0)
             (let [k (ffloor-i (/ z 74.0)) (t : F32) (town-smooth (- (/ z 74.0) (f32 k))) (a : F32) (gr-shore-hash k) (b : F32) (gr-shore-hash (+ k 1))]
               (set! d (+ d (* (* w (cu (water-shore-wander-cu))) (+ a (* (- b a) t)))))))
-          (if (>= d len) (cu (water-bed-cu))
+          (if (>= d len) (do (isle-near x z) (gf (g-isle-y)))      ; out at sea: an island, or the bed
               (let [k (ffloor-i d) (y0 : F32) (cu (water-shore-cu k)) (y1 : F32) (cu (water-shore-cu (+ k 1)))] (+ y0 (* (- y1 y0) (- d (f32 k))))))))))
 
 ;; ---- what is made level --------------------------------------------------------------------------------------------------------------------------------
@@ -154,7 +154,8 @@
 (defn gnd-block! [(bx1 : I32) (bz1 : I32) (k : I32)] : Unit
   (let [at (gt-at k) (X : F32) (* (f32 bx1) (tw-pitch)) (Z : F32) (* (f32 bz1) (tw-pitch))]
     (if (town-sea? bx1)
-        (dotimes [gz 53] (dotimes [gx 53] (storef32! (+ at (shl (+ (* gz 53) gx) 2)) (gr-shore (+ X (* 4.0 (f32 gx))) (+ Z (* 4.0 (f32 gz)))))))
+        (do (dotimes [gz 53] (dotimes [gx 53] (storef32! (+ at (shl (+ (* gz 53) gx) 2)) (gr-shore (+ X (* 4.0 (f32 gx))) (+ Z (* 4.0 (f32 gz)))))))
+            (isle-skins! bx1 bz1 k))
         (let [rx0 (gr-road 1 bx1) rx1 (- 52 (gr-road 1 (+ bx1 1))) rz0 (gr-road 0 bz1) rz1 (- 52 (gr-road 0 (+ bz1 1))) mode (ri (gr-mode)) (base : F32) (rf (gr-base)) block (ri (tw-block)) near (ri (tw-near))
               (c00 : F32) (gr-cross bx1 bz1) (c10 : F32) (gr-cross (+ bx1 1) bz1) (c01 : F32) (gr-cross bx1 (+ bz1 1)) (c11 : F32) (gr-cross (+ bx1 1) (+ bz1 1))]
           (dotimes [n 53]
@@ -189,17 +190,17 @@
     (if (>= on 0) (loadf32 (gp-at on 4)) (/ sum all))))
 
 (defn gnd-on? [] : Bool (rw-on?))
+(defn gnd-slot [(bx1 : I32) (bz1 : I32)] : I32 (let [mx (mod bx1 10) mz (mod bz1 10)] (+ (* 10 (if (< mz 0) (+ mz 10) mz)) (if (< mx 0) (+ mx 10) mx))))
 (defn gnd-real [(x : F32) (z : F32)] : F32
-  (let [bx1 (ffloor-i (* x 0.0048076923)) bz1 (ffloor-i (* z 0.0048076923)) mx (mod bx1 10) mz (mod bz1 10) k (+ (* 10 (if (< mz 0) (+ mz 10) mz)) (if (< mx 0) (+ mx 10) mx))]
+  (let [bx1 (ffloor-i (* x 0.0048076923)) bz1 (ffloor-i (* z 0.0048076923)) k (gnd-slot bx1 bz1)]
     (when (or (!= (load32 (gt-head k)) bx1) (!= (load32 (+ (gt-head k) 4)) (bit-or (shl bz1 1) 1))) (gnd-block! bx1 bz1 k))
     (let [(a : F32) (* 0.25 (- x (* (f32 bx1) 208.0))) (b : F32) (* 0.25 (- z (* (f32 bz1) 208.0))) gx (clamp-i (i32 a) 0 51) gz (clamp-i (i32 b) 0 51)
           (p : F32) (- a (f32 gx)) (q : F32) (- b (f32 gz)) at (+ (gt-at k) (shl (+ (* gz 53) gx) 2))
           (y0 : F32) (loadf32 at) (y1 : F32) (loadf32 (+ at 4)) (y2 : F32) (loadf32 (+ at 212)) (y3 : F32) (loadf32 (+ at 216))
           (n : F32) (+ y0 (* (- y1 y0) p)) (s : F32) (+ y2 (* (- y3 y2) p))]
       (+ n (* (- s n) q)))))
-;; what anybody stands on. In the sea you stand up to your shoulders, however deep it is
-(defn sea-stand [] : F32 -3.1)
-(defn gnd-y [(x : F32) (z : F32)] : F32 (if (gnd-on?) (fmax2 (sea-stand) (gnd-real x z)) 0.0))
+;; what anybody stands on; in the sea, its bed (the water over it is ar_sea.prn's)
+(defn gnd-y [(x : F32) (z : F32)] : F32 (if (gnd-on?) (gnd-real x z) 0.0))
 (defn gnd-slope [(x : F32) (z : F32) (dx : F32) (dz : F32)] : F32 (* 0.25 (- (gnd-y (+ x (* 2.0 dx)) (+ z (* 2.0 dz))) (gnd-y (- x (* 2.0 dx)) (- z (* 2.0 dz))))))
 
 ;; ---- a line -----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -222,7 +223,8 @@
 ;; ---- drawing it ---------------------------------------------------------------------------------------------------------------------------------------------------
 ;; Squares inside squares round the camera: 4 units wide near it, twice as wide each time further out. Where a finer square meets a coarser one, its odd
 ;; corners are put where the coarser one's edge is, so that there is no crack to see the sky through.
-(defn gnd-seen [(x : F32) (z : F32)] : F32 (fmax2 0.0 (gnd-real x z)))
+;; (with the water on it; from under the water, without)
+(defn gnd-seen [(x : F32) (z : F32)] : F32 (if (under?) (gnd-real x z) (top-y x z)))
 (defn gnd-corner [(ix : I32) (iz : I32) (s : F32) (cx : I32) (cz : I32) (half : I32)] : F32
   (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) ex (= (abs-i (- ix cx)) half) ez (= (abs-i (- iz cz)) half)]
     (cond (and ex (= (bit-and iz 1) 1)) (* 0.5 (+ (gnd-seen x (- z s)) (gnd-seen x (+ z s))))

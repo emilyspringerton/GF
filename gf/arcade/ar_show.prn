@@ -6,12 +6,16 @@
   (let [(fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (c : F32) (cosf tip) (s : F32) (sinf tip)]
     (gf! 870 x) (gf! 871 y) (gf! 872 z) (gf! 873 (right-x yaw)) (gf! 874 0.0) (gf! 875 (right-z yaw))
     (gf! 876 (* s fx1)) (gf! 877 c) (gf! 878 (* s fz1)) (gf! 879 (* c fx1)) (gf! 880 (- 0.0 s)) (gf! 881 (* c fz1)) (gf! 882 size)))
+;; ... and leaning over to its right by r: right and up turned about forward
+(defn fr-roll! [(r : F32)] : Unit
+  (let [(c : F32) (cosf r) (s : F32) (sinf r)]
+    (dotimes [k 3] (let [(a : F32) (gf (+ 873 k)) (b : F32) (gf (+ 876 k))] (gf! (+ 873 k) (- (* c a) (* s b))) (gf! (+ 876 k) (+ (* c b) (* s a)))))))
 (defn fb! [(ox0 : F32) (oy0 : F32) (oz0 : F32) (hw : F32) (hh : F32) (hd : F32) (col : I32)] : Unit
   (let [(k : F32) (gf 882) (ox : F32) (* k ox0) (oy : F32) (* k oy0) (oz : F32) (* k oz0)]
     (gf! (o-cx) (+ (gf 870) (+ (* ox (gf 873)) (+ (* oy (gf 876)) (* oz (gf 879))))))
-    (gf! (o-cy) (+ (gf 871) (+ (* oy (gf 877)) (* oz (gf 880)))))
+    (gf! (o-cy) (+ (gf 871) (+ (* ox (gf 874)) (+ (* oy (gf 877)) (* oz (gf 880))))))
     (gf! (o-cz) (+ (gf 872) (+ (* ox (gf 875)) (+ (* oy (gf 878)) (* oz (gf 881))))))
-    (gf! (o-xx) (gf 873)) (gf! (o-xy) 0.0) (gf! (o-xz) (gf 875)) (gf! (o-yx) (gf 876)) (gf! (o-yy) (gf 877)) (gf! (o-yz) (gf 878)) (gf! (o-zx) (gf 879)) (gf! (o-zy) (gf 880)) (gf! (o-zz) (gf 881))
+    (gf! (o-xx) (gf 873)) (gf! (o-xy) (gf 874)) (gf! (o-xz) (gf 875)) (gf! (o-yx) (gf 876)) (gf! (o-yy) (gf 877)) (gf! (o-yz) (gf 878)) (gf! (o-zx) (gf 879)) (gf! (o-zy) (gf 880)) (gf! (o-zz) (gf 881))
     (gf! (o-hw) (* k hw)) (gf! (o-hh) (* k hh)) (gf! (o-hd) (* k hd)) (gi! (o-col) col) (gi! (o-kind) 2) (draw-obox!)))
 ;; a rod from a to b, lit by itself
 (defn rod! [(ax : F32) (ay : F32) (az : F32) (bx1 : F32) (by1 : F32) (bz1 : F32) (w : F32) (col : I32)] : Unit
@@ -29,7 +33,7 @@
         (draw-quad! (+ x (* r ca)) (ring-y (+ x (* r ca)) y (+ z (* r sa))) (+ z (* r sa)) (+ x (* r cb)) (ring-y (+ x (* r cb)) y (+ z (* r sb))) (+ z (* r sb))
                     (+ x (* q cb)) (ring-y (+ x (* q cb)) y (+ z (* q sb))) (+ z (* q sb)) (+ x (* q ca)) (ring-y (+ x (* q ca)) y (+ z (* q sa))) (+ z (* q sa)) 1.0 1.0)))))
 ;; a ring lies on the ground, up hill and down, unless it is higher than that
-(defn ring-y [(x : F32) (y : F32) (z : F32)] : F32 (if (gnd-on?) (fmax2 y (+ 0.3 (gnd-y x z))) y))
+(defn ring-y [(x : F32) (y : F32) (z : F32)] : F32 (if (gnd-on?) (fmax2 y (+ 0.3 (top-y x z))) y))
 (defn strain-color [(s : I32)] : I32 (case s 1 (rgb 96 168 236) 2 (rgb 112 190 70) 3 (rgb 240 208 60) 4 (rgb 238 134 48) 5 (rgb 214 58 56) (rgb 134 146 112)))
 (defn seen? [(x : F32) (y : F32) (z : F32) (r : F32)] : Bool
   (let [(dx : F32) (- x (gf (g-cam-x))) (dz : F32) (- z (gf (g-cam-z))) (f : F32) (+ (* dx (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (+ (* (- y (gf (g-cam-y))) (gf (g-cam-sp))) (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))) (s : F32) (fabs (+ (* dx (gf (g-cam-cy))) (* dz (gf (g-cam-sy)))))]
@@ -48,6 +52,8 @@
             2 (do (fb! -1.1 3.9 0.0 0.24 1.05 0.26 shirt) (fb! 0.9 4.7 0.95 0.24 0.24 1.0 shirt) (fb! 0.9 4.85 2.2 0.14 0.24 0.55 (rgb 34 34 40)))
             3 (do (fb! -0.95 6.5 0.2 0.24 1.2 0.24 shirt) (fb! 0.95 6.5 0.2 0.24 1.2 0.24 shirt))
             (do (fb! -1.15 3.9 (* -0.6 sw) 0.24 1.05 0.26 shirt) (fb! 1.15 3.9 (* 0.6 sw) 0.24 1.05 0.26 shirt)))))))
+;; a red cloth round the head, and a patch: who lives on the islands, and who is buried there
+(defn scarf! [] : Unit (do (fb! 0.0 6.42 0.1 0.62 0.2 0.62 (rgb 190 40 38)) (fb! 0.3 6.35 -0.6 0.2 0.3 0.12 (rgb 190 40 38)) (fb! -0.24 5.95 0.7 0.18 0.16 0.05 (rgb 20 20 22))))
 (defn cloth [(h : I32)] : I32 (case (mod (abs-i h) 9) 0 (rgb 92 104 134) 1 (rgb 156 84 72) 2 (rgb 118 126 90) 3 (rgb 178 160 126) 4 (rgb 88 80 96) 5 (rgb 70 120 124) 6 (rgb 196 176 80) 7 (rgb 150 100 130) (rgb 206 204 196)))
 (defn skins [(h : I32)] : I32 (case (mod (abs-i h) 4) 0 (rgb 232 190 156) 1 (rgb 196 146 108) 2 (rgb 140 96 70) (rgb 96 66 50)))
 (defn hit-tint [(i : I32) (c : I32)] : I32 (if (< (- (now) (be i (b-flash))) 90) (mix c (rgb 255 250 240) 170) (if (< (now) (be i (b-frozen))) (mix c (rgb 170 220 255) 190) (if (< (now) (be i (b-frost))) (mix c (rgb 130 190 250) 90) c))))
@@ -101,6 +107,7 @@
         1 (let [st (be i (b-strain)) mine (= (be i (b-side)) 1) body (hit-tint i (if (> st 0) (mix (cloth h) (strain-color st) 190) (cloth h))) skin (hit-tint i (if (> st 0) (mix (rgb 134 150 108) (strain-color st) 130) (case (be i (b-cls)) 3 (rgb 120 120 92) 4 (rgb 150 70 74) (rgb 134 150 108))))]
             (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw (+ tip (if (and (= st 3) (= tip 0.0)) 0.28 0.10)) sz)
             (man! skin body (hit-tint i (shade (cloth (+ h 3)) 180)) (bf i (b-step)) move (cond (= (be i (b-act)) 2) 3 (!= (be i (b-act)) 3) 1 :else 3) far)
+            (when (and (= (be i (b-ally)) 8) (not far)) (scarf!))
             (when (not far)
               (when (= st 1) (fb! 0.0 5.4 -0.8 0.5 0.8 0.4 (rgb 200 236 255)) (fb! 0.5 4.4 -0.9 0.3 0.7 0.3 (rgb 180 226 255)))
               (when (= st 2) (fb! 0.0 3.6 0.55 0.8 0.75 0.3 (rgb 130 210 80)))
@@ -108,7 +115,7 @@
             (when (and (not dead) (or mine (> (be i (b-side)) 1)))      ; whose it is, over its head
               (let [(b : F32) (* 0.3 (sinf (* 0.005 (f32 (bit-and (now) 1048575)))))] (fr! x (+ y (+ (* 7.6 sz) b)) z (* 0.12 (f32 (bit-and (now) 1048575))) 0.0 1.0) (fb! 0.0 0.0 0.0 0.34 0.34 0.34 (if mine (rgb 90 240 190) (rgb 230 90 220))))))
         2 (do (fr! x (- y sink) z yaw (* 2.1 tip) (bf i (b-size))) (bug! i (be i (b-cls))))
-        3 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 0.97) (man! (skins h) (cloth h) (cloth (+ h 5)) (bf i (b-step)) move (if (or (= (be i (b-act)) 1) (= (be i (b-ally)) 9)) 3 0) far)
+        3 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 0.97) (man! (skins h) (cloth h) (cloth (+ h 5)) (bf i (b-step)) move (if (or (= (be i (b-act)) 1) (= (be i (b-ally)) 9)) 3 0) far) (when (and (sea? x) (not far)) (scarf!))
               (when (and (= (be i (b-ally)) 9) (not dead)) (ground-ring! x 0.12 z (cu (taxi-ring-cu)) 1.1 (tw-pm (taxi-tier-pm (ri (tx 2)) 0) (taxi-tier-pm (ri (tx 2)) 1) (taxi-tier-pm (ri (tx 2)) 2)))))
         4 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 1.02)
               (man! (rgb 226 196 172) (hit-tint i (rgb 26 26 32)) (rgb 22 22 28) (bf i (b-step)) move (if (= (be i (b-cls)) 1) 0 2) far)
@@ -156,7 +163,7 @@
   (let [(d : F32) (project-point x y z)]
     (when (> d 0.5)
       (let [sx (i32 (gf (g-sx))) sy (i32 (gf (g-sy))) (iz : F32) (/ 1.0 (fmax2 0.5 (- d r))) pr (min-i 150 (i32 (/ (* r (gf (g-proj-scale))) d)))]
-        (when (and (inside? sx sy) (> iz (loadf32 (+ (zb-base) (shl (+ (* sy 640) sx) 2))))) (fill-circle-a sx sy (max-i 1 pr) col a))))))
+        (when (inside? sx sy) (when (> iz (loadf32 (+ (zb-base) (shl (+ (* sy 640) sx) 2)))) (fill-circle-a sx sy (max-i 1 pr) col a)))))))      ; (two whens: PARENA's `and` looks at both sides)
 (defn flashes! [] : Unit
   (dotimes [i (fx-n)]
     (when (and (!= (load32 (fxa i 0)) 0) (< (now) (load32 (fxa i 9))))
@@ -176,6 +183,7 @@
           11 (dotimes [k 5] (let [(q : F32) (* 0.2 (+ (f32 k) (* 0.9 t)))] (glow! (lerp x x1 q) (lerp y y1 q) (lerp z z1 q) (+ 0.5 (* 2.4 q)) (if (= (bit-and k 1) 0) (rgb 255 170 60) (rgb 255 110 40)) 150)))
           12 (do (gi! (g-pa) 150) (ground-ring! x 0.2 z r 0.9 (rgb 255 90 60)) (ground-ring! x 0.2 z (* r t) 0.6 (rgb 255 170 90)))
           13 (rod! (lerp x x1 (* 0.8 t)) (lerp y y1 (* 0.8 t)) (lerp z z1 (* 0.8 t)) (lerp x x1 (fmin2 1.0 (+ 0.2 t))) (lerp y y1 (fmin2 1.0 (+ 0.2 t))) (lerp z z1 (fmin2 1.0 (+ 0.2 t))) 0.4 (rgb 255 210 120))
+          14 (do (gi! (g-pa) 255) (dotimes [k 9] (let [(e : F32) (* 0.698 (f32 k)) (o : F32) (* r (+ 0.5 (* 2.6 t))) (px : F32) (+ x (* o (cosf e))) (pz : F32) (+ z (* o (sinf e)))] (fr! px (+ y (* r (* 8.0 (* t (- 1.0 t))))) pz (* 60.0 (f32 k)) 0.0 (* r (- 0.55 (* 0.3 t)))) (fb! 0.0 0.0 0.0 0.5 0.9 0.5 (rgb 236 246 248)))) (gi! (g-pa) 170) (ground-ring! x (+ y 0.1) z (* r (+ 1.0 (* 5.0 t))) 0.5 (rgb 236 246 248)))
           unit)))
     (gi! (g-pa) 255)))
 (defn things! [] : Unit
@@ -219,7 +227,9 @@
                             (when (< (umod (ushr h (* side 9)) 100) (max-i 14 (bigo-kind-street-trees kind t)))
                               (tree! x z (bigo-kind-tree kind (umod (ushr h (+ 3 side)) 100)) (+ 0.85 (* 0.004 (f32 (umod (ushr h 12) 90)))))))))))))))))))
 (defn tree! [(x : F32) (z : F32) (kind : I32) (s : F32)] : Unit
-  (do (fr! x (- (gnd-y x z) 0.2) z (* 37.0 x) 0.0 s)
+  (tree-at! x (- (gnd-y x z) 0.2) z kind s))
+(defn tree-at! [(x : F32) (y : F32) (z : F32) (kind : I32) (s : F32)] : Unit
+  (do (fr! x y z (* 37.0 x) 0.0 s)
       (let [leaf (case kind 0 (rgb 92 142 70) 1 (rgb 208 128 54) 2 (rgb 60 106 74) 4 (rgb 86 130 66) (rgb 120 158 78)) bark (rgb 112 86 66)]
         (case kind
           2 (do (fb! 0.0 1.5 0.0 0.3 1.5 0.3 bark) (fb! 0.0 5.0 0.0 2.3 1.6 2.3 leaf) (fb! 0.0 8.0 0.0 1.5 1.6 1.5 (shade leaf 280)) (fb! 0.0 10.6 0.0 0.7 1.3 0.7 leaf))
@@ -234,10 +244,11 @@
     (town-draw!)
     (kerbs!)
     (gnd-draw! (mod-floor-reach))
-    (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (car-draw! c alpha)))
+    (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (if (boat? c) (boat-draw! c alpha) (car-draw! c alpha))))
     (dotimes [i (be-n)] (when (!= (be i (b-kind)) 0) (be-draw! i alpha)))
-    (things!) (tools-draw! alpha)
-    (flashes!)))
+    (sea-draw!) (things!) (tools-draw! alpha)
+    (flashes!)
+    (when (under?) (sea-roof!))))
 
 ;; ---- over the picture: the sight, the ones you cannot see ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn sight! [] : Unit
@@ -254,6 +265,7 @@
               (when (> (be i (b-most)) 120) (fill-rect-a (- x r) (+ y (+ r 3)) (* 2 r) 2 (rgb 20 20 26) 160) (fill-rect-a (- x r) (+ y (+ r 3)) (max-i 1 hp) 2 (rgb 255 90 70) 230)))))))))
 (defn run-over! [] : Unit
   (do
+    (when (under?) (fill-rect-a 0 0 640 360 (rgb 10 74 98) 84))
     (when (and (> (gi (g-dmg-flash)) 0) (hero-up?)) (vignette! (rgb 190 24 20) (* 9 (gi (g-dmg-flash)))))
     (when (< (now) (ri (rw-frost-until))) (vignette! (rgb 120 190 255) 70))
     (when (< (now) (ri (rw-rot-until))) (vignette! (rgb 110 200 60) 60))

@@ -94,11 +94,11 @@
 (defn mod-floor-y [(x : F32) (z : F32)] : F32 (gnd-y x z))
 (defn mod-floor-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (maxt : F32)] : F32 (gnd-ray ox oy oz dx dy dz maxt))
 (defn mod-floor-color [] : I32 (if (rw-on?) (tw-tint (rgb 104 104 110) 1) (rgb 196 190 180)))
-(defn mod-sky-top [] : I32 (rgb 74 126 190))
+(defn mod-sky-top [] : I32 (if (under?) (rgb 60 140 156) (rgb 74 126 190)))
 ;; in a run the air has the colour its kind of city has (rules/bigo_city_rules.prn, bigo-kind-tint-pm 6)
 (defn haze [] : I32 (let [k (ri (tw-kind))] (mix (tw-pm (bigo-kind-tint-pm k 6 0) (bigo-kind-tint-pm k 6 1) (bigo-kind-tint-pm k 6 2)) (rgb 250 240 226) 90)))
-(defn mod-sky-mid [] : I32 (if (rw-on?) (mix (rgb 158 192 220) (haze) 90) (rgb 158 192 220)))
-(defn mod-sky-horizon [] : I32 (if (rw-on?) (haze) (rgb 240 224 198)))
+(defn mod-sky-mid [] : I32 (if (under?) (sea-dark) (if (rw-on?) (mix (rgb 158 192 220) (haze) 90) (rgb 158 192 220))))
+(defn mod-sky-horizon [] : I32 (if (under?) (sea-dark) (if (rw-on?) (haze) (rgb 240 224 198))))
 (defn mod-draw-world! [] : Unit
   (if (rw-on?) (run-draw! (gf (g-arv-alpha)))
   ;; where you clicked to go
@@ -115,7 +115,7 @@
 (defn mod-title! [] : Bool true)
 (defn mod-end! [(alpha : F32)] : Bool true)
 (defn mod-atmo-tick! [] : Unit (ra-tick!))
-(defn mod-atmo-fog! [] : Unit (do (if (rw-on?) (do (gf! (g-fog-near) 170.0) (gf! (g-fog-far) 640.0) (gf! (g-fog-inv) (/ 1.0 470.0))) (do (gf! (g-fog-near) 150.0) (gf! (g-fog-far) 900.0) (gf! (g-fog-inv) (/ 1.0 750.0))))))
+(defn mod-atmo-fog! [] : Unit (do (if (under?) (do (gf! (g-fog-near) 2.0) (gf! (g-fog-far) 120.0) (gf! (g-fog-inv) (/ 1.0 118.0))) (if (rw-on?) (do (gf! (g-fog-near) 170.0) (gf! (g-fog-far) 640.0) (gf! (g-fog-inv) (/ 1.0 470.0))) (do (gf! (g-fog-near) 150.0) (gf! (g-fog-far) 900.0) (gf! (g-fog-inv) (/ 1.0 750.0)))))))
 (defn mod-atmo! [] : Unit (when (rw-on?) (run-over!)))
 
 ;; ---- what the page asks ------------------------------------------------------------------------------------------------------------------------------

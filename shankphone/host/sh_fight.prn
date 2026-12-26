@@ -39,6 +39,7 @@
 (defn city-name [(k : I32)] : String (case k 1 "Old Port" 2 "Sunbelt" 3 "Hill Town" 4 "City of Towers" 5 "Mill Town" 6 "Garden City" 7 "Neon Desert" 8 "Long Blocks" "Any city"))
 (defn killer [(k : I32)] : String
   (case k 1 "The horde got you." 2 "A giant bug got you." 4 "The Men silenced you." 5 "A scientist got you." 6 "BIG RIG stood on you." 7 "THE DUCK got you." 8 "The robot dogs got you." 9 "The raptors got you." 10 "A baby dragon got you." "You blew up."))
+(defn island-says [] : String (str (proper (text-of (js/call x "sp_text" 4 0))) ". " (proper (text-of (js/call x "sp_text" 5 0)))))
 (defn toast-says [(id : I32) (n : I32)] : String
   (cond
     (and (>= id 40) (< id 46)) (str (ult-name (- id 40)) ", " n)
@@ -49,7 +50,7 @@
                11 "The Men have come to silence you" 12 "More of The Men are coming" 13 "Giant bug down" 14 (str "An enemy scientist is in the city. Strain: " (strain-name n)) 15 "His notes: choose a power" 16 (str n " rise for you") 17 "Your horde is full"
                18 (str n " more biomatter. Take it from the dead") 19 "Biomatter: press Raise for a horde of your own" 20 "Frost is in you: your pack slows them" 21 "Rot is in you: your pack rots them" 22 "Jitter is in you: you run faster" 23 "Titan is in you: there is more of you"
                24 "Climber is in you: hold jump against a wall" 25 "BIG RIG lives here" 26 "BIG RIG is down. Take a part" 27 "Something heard your horde" 28 "THE DUCK. Do not step on the eggs" 29 "THE DUCK bows" 30 "Raptors. Not friends of yours" 31 "Robot dogs"
-               32 (str "They're in. " n " seconds") 33 (str "Thank you! +" n " XP") 34 "Too late: they got out" 35 "The car is on fire. Get out" 36 "Petrol. Get back" 37 "A bug molted. It's bigger" 38 (blade-name n) 50 "You moved: no tower" 51 "Stand still: a tower" "")))
+               32 (str "They're in. " n " seconds") 33 (str "Thank you! +" n " XP") 34 "Too late: they got out" 35 "The car is on fire. Get out" 36 "Petrol. Get back" 37 "A bug molted. It's bigger" 38 (blade-name n) 50 "You moved: no tower" 51 "Stand still: a tower" 52 (island-says) 53 "Buried treasure! Its crew wants it back" 54 "A map in a bottle. The X is on your map" 55 "Your car is in the water" 57 "A boat. Get in and make for an island" "")))
 
 ;; ---- writing on the page only what has changed ----------------------------------------------------------------------------------------------------------------
 (defn put! [(id : String) (v : Any)] : Unit (let [s (str v)] (when (!= (js/aget shown id) s) (do (js/aset! shown id s) (set-text! id s)))))
@@ -80,7 +81,7 @@
               (put! (str id "-costs") (if (< c 13) (card-costs c) ""))
               (mark! id "power" (< c 13)))))))
 (defn cards! [] : Unit
-  (do (put! "cards-title" (cond (= (h 0) 0) "Pick an ultimate" (= (h 25) 1) "A shrine" (= (h 25) 2) "His notes" (= (h 25) 3) "What's left of BIG RIG" :else (str "Level " (h 10))))
+  (do (put! "cards-title" (cond (= (h 0) 0) "Pick an ultimate" (= (h 25) 1) "A shrine" (= (h 25) 2) "His notes" (and (= (h 25) 3) (= (h 105) 1)) "Buried treasure" (= (h 25) 3) "What's left of BIG RIG" :else (str "Level " (h 10))))
       (put! "cards-sub" (if (= (h 0) 0) (str (proper (str (text-of (js/call x "sp_text" 0 0)) " " (text-of (js/call x "sp_text" 1 0)))) ". " (proper (text-of (js/call x "sp_text" 2 0))) ".") (if (= (h 25) 0) "Pick one." "A power changes how you play, and has a price.")))
       (dotimes [k 3] (card! k (h (+ 22 k))))))
 (defn on-card [(e : Any)] : Unit
@@ -95,7 +96,7 @@
       (let-go!) (set! view "play") (set! sheet "") (set! running true) (set! shown-phase -9)
       (set! seed (+ 1 (math/floor (* 1000000000.0 (js/call (js/global "Math") "random")))))
       (js/call x "sp_run_start" seed city best) (js/call x "sp_lock" 1) (js/call x "sp_pause" 0)
-      (set! hud (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_hud") 100))
+      (set! hud (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_hud") 120))
       (shell! "play" 1)
       (data! (body) "mode" "run")
       (set-hidden! "tip" true) (set! shown-toast (h 26))
@@ -137,14 +138,15 @@
                             (let [k "ring"] (when (!= (js/aget shown k) f) (do (js/aset! shown k f) (js/set! (js/get (el "ult-ring") "style") "strokeDashoffset" (str (- 100 (if (>= f 300) 100 (mod f 100))))))))))
         (put! "raise-word" (if (> (h 39) 0) (str "Raise " (h 39)) (str (h 15) " / 6"))) (mark! "btn-raise" "ready" (> (h 39) 0)) (show! "btn-raise" (or (> (h 15) 0) (> (h 97) 0)))
         (put! "horde-count" (if (> (h 16) 0) (str (h 16) " yours") ""))
-        (show! "btn-car" (> (h 19) 0)) (put! "car-word" (if (= (h 19) 2) "Get out" "Drive")) (show! "btn-rocket" (and (> (h 17) 0) (< (h 19) 2))) (mark! "btn-rocket" "ready" (> (h 90) 0))
+        (show! "btn-car" (> (h 19) 0)) (put! "car-word" (cond (= (h 19) 2) "Get out" (> (h 102) 1) "Digging" (= (h 102) 1) "Dig" (= (h 107) 1) "Boat" :else "Drive")) (show! "btn-rocket" (and (> (h 17) 0) (< (h 19) 2))) (mark! "btn-rocket" "ready" (> (h 90) 0))
         (show! "btn-special" (and (> (h 99) 0) (< (h 19) 2))) (when (> (h 99) 0) (put! "special-word" (special-name (h 4)))) (mark! "btn-special" "ready" (= (h 99) 1))
+        (let [k (cond (= (h 19) 2) (h 103) (> (h 102) 0) 2 :else (h 107))] (when (!= (js/aget shown "what") k) (do (js/aset! shown "what" k) (data! (el "btn-car") "what" k))))   ; a car, a boat, a spade
         (data! (body) "drive" (if (= (h 19) 2) 1 0))
-        (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str "Car " (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
+        (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str (if (= (h 103) 1) "Boat " "Car ") (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
         (show! "boss" (> (h 30) 0)) (when (> (h 30) 0) (do (put! "boss-name" (if (= (h 30) 7) "THE DUCK" "BIG RIG")) (bar! "bar-boss" (/ (h 31) 10.0))))
         (show! "fare" (= (h 40) 2)) (when (= (h 40) 2) (put! "fare" (str (math/max 0 (h 41)) " s, " (h 42) " m")))
-        (put! "place" (text-of (js/call x "sp_text" 3 (h 81))))
-        (put! "warn" (cond (> (h 85) 0) (str "Kill four. " (h 85)) (> (h 88) 0) "Afraid" (> (h 87) 0) "Untouchable" (> (h 84) 0) "Ambush" :else ""))
+        (put! "place" (if (> (h 101) 0) (proper (text-of (js/call x "sp_text" 4 0))) (text-of (js/call x "sp_text" 3 (h 81)))))
+        (put! "warn" (cond (> (h 85) 0) (str "Kill four. " (h 85)) (> (h 88) 0) "Afraid" (> (h 87) 0) "Untouchable" (> (h 84) 0) "Ambush" (>= (h 104) 0) (str "Treasure " (h 104) " m") :else ""))
         (let [a (h 44)] (do (show! "hurt" (>= a 0)) (when (>= a 0) (js/set! (js/get (el "hurt") "style") "transform" (str "rotate(" a "deg)")))))
         (when (= (mod pictures 4) 0)
           (do (js/call x "sp_map") (js/call map-pen "putImageData" map-image 0 0)))))))
@@ -251,6 +253,7 @@
       28 (do (tone! (* 110.0 pitch) 28.0 0.7 (* g 1.7) pan "sine" 0.0) (hiss! 0.5 (* g 1.3) pan 700.0 "lowpass"))
       29 (do (hiss! 0.09 (* g 0.7) pan 500.0 "lowpass") (tone! (* 130.0 pitch) 60.0 0.1 (* g 0.7) pan "triangle" 0.0))
       30 (do (hiss! 0.16 g pan 1100.0 "lowpass") (tone! (* 90.0 pitch) 40.0 0.2 g pan "sine" 0.0))
+      31 (do (hiss! 0.34 (* g 0.9) pan 1500.0 "lowpass") (hiss! 0.12 (* g 0.4) pan 4200.0 "highpass"))
       unit)))
 (defn sounds! [] : Unit
   (let [head (js/call x "sp_snd_head") base (js/call x "sp_snd_addr") v (js/new "DataView" (js/get mem "buffer"))]

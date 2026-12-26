@@ -113,6 +113,7 @@ body[data-mode="run"] #btn-jump { right: 128px; bottom: 0; width: 88px; height: 
 body[data-mode="run"] #btn-slide { right: 224px; bottom: 0; width: 68px; height: 68px; font-size: 15px; } body[data-mode="run"] #btn-slide .sign { width: 22px; height: 22px; }
 body[data-mode="run"] #btn-run { right: 110px; bottom: 98px; width: 72px; height: 72px; font-size: 15px; } body[data-mode="run"] #btn-run .sign { width: 22px; height: 22px; }
 #btn-ult { right: 12px; bottom: 128px; } #btn-ult #ult-ring { stroke: #7ce0ff; stroke-dasharray: 100 100; } #btn-ult.ready, #btn-raise.ready, #btn-rocket.ready, #btn-special.ready { background: var(--yellow); color: var(--slate); } #btn-ult.ready .breath circle { stroke: rgba(43, 48, 68, .25); } #btn-ult.ready #ult-ring { stroke: var(--slate); }
+#btn-car .w1, #btn-car .w2, #btn-car[data-what="1"] .w0, #btn-car[data-what="2"] .w0 { display: none; } #btn-car[data-what="1"] .w1, #btn-car[data-what="2"] .w2 { display: block; } #btn-car[data-what="2"] { background: var(--yellow); color: var(--slate); }
 #btn-raise { right: 196px; bottom: 84px; width: 74px; height: 74px; font-size: 16px; } #btn-car { right: 106px; bottom: 182px; width: 74px; height: 74px; font-size: 16px; } #btn-rocket { right: 18px; bottom: 222px; width: 74px; height: 74px; font-size: 15px; }
 #btn-special { right: 284px; bottom: 84px; width: 74px; height: 74px; font-size: 14px; }
 #btn-raise .sign, #btn-car .sign, #btn-rocket .sign, #btn-special .sign { width: 24px; height: 24px; }
