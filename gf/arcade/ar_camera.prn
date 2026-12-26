@@ -2,7 +2,7 @@
 ;;
 ;; The scheme and every number of its feel come from SURVIVAL's camera (PARENA stdlib/shankpit_survival/sv_camera.prn, over the shared camera
 ;; rules in shared/): the wheel's zoom and its easing, first person at the near end of it, the top-down view that swings in behind the hero,
-;; WASD against the camera, a click to walk somewhere, the drag that looks round, both buttons to run. What was about Hamr World's servers,
+;; W and S against the camera, A and D that turn him, Q and E that strafe, a click to walk somewhere, the drag that looks round, both buttons to run. What was about Hamr World's servers,
 ;; mobs, spells and menus stayed there.
 ;;
 ;; ARCADE's own:
@@ -41,7 +41,7 @@
 (defn arv-third-pitch [] : F32 -14.0)
 (defn arv-top-arm [] : I32 26000)
 (defn arv-top-pitch [] : F32 -55.0)
-(defn arv-turn [] : F32 2.6)          ; degrees a tick at full Q / E (top-down)
+(defn arv-turn [] : F32 2.6)          ; degrees a tick while A or D is down
 (defn arv-lag [] : F32 0.12)          ; top-down: the share of its lag behind the hero the camera makes up each tick
 (defn arv-pitch-min [] : F32 -85.0)
 (defn arv-pitch-max [] : F32 40.0)
@@ -219,17 +219,25 @@
 (defn mod-rclick! [(px : I32) (py : I32)] : Unit (arv-click! px py))
 
 ;; ---- what the hands say, each tick (the end of gather-cmd!) -----------------------------------------------------------------------------------------
-;; top-down: Q and E turn him, A and D step sideways (sv_camera.prn svc-td-cmd!)
-(defn arv-top-cmd! [] : Unit
-  (when (and (arv-top?) (arv-tp?))
-    (when (= (gi (g-arv-view)) 2)
-      (do (gi! (g-arv-view) 0) (gf! (g-arv-hyaw) (gf (g-cam-yaw))) (gf! (g-cam-pitch) (arv-top-pitch))))
-    (let [(turn : F32) (- (bool-f (key-down? (kc-e))) (bool-f (key-down? (kc-q))))]
-      (gi! (g-arv-moved) (b2i (!= turn 0.0)))
-      (when (!= turn 0.0)
-        (do (gi! (g-arv-turned) 1)
-            (gf! (g-arv-hyaw) (norm-yaw (- (gf (g-arv-hyaw)) (* turn (arv-turn)))))
-            (gi! (g-arv-dest) 0))))))
+;; World of Warcraft's keys (founder, 2026-12-25: "q and e strafe and a and d rotate the character and the camera just like world of warcraft"):
+;; A and D turn him, and the camera with him; Q and E step sideways, in every view. While the right button steers, behind cover and in first person
+;; A and D step sideways as well: there the mouse, or the wall, has the turning. A stick's x steps sideways too: the other thumb does the turning.
+(defn arv-keys-cmd! [] : Unit
+  (when (arv-live?)
+    (do
+      (when (and (= (gi (g-arv-view)) 2) (arv-tp?))
+        (do (gi! (g-arv-view) 0) (gf! (g-arv-hyaw) (gf (g-cam-yaw))) (gf! (g-cam-pitch) (arv-top-pitch))))
+      (let [(ad : F32) (- (bool-f (key-down? (kc-d))) (bool-f (key-down? (kc-a))))
+            (qe : F32) (- (bool-f (key-down? (kc-e))) (bool-f (key-down? (kc-q))))
+            aside (or (not (arv-tp?)) (or (covered?) (or (!= (gi (g-arv-steer)) 0) (!= (gi (g-arv-run)) 0))))
+            (turn : F32) (if (or aside (driving?)) 0.0 ad)]
+        (gf! (g-cmd-str) (clamp-f (+ (any-pad-axis 1) (+ qe (if aside ad 0.0))) -1.0 1.0))
+        (gi! (g-cmd-ability) (b2i (or (> (any-trigger 7) 0.25) (any-pad-btn? (pb-rb)))))      ; the engine has it on E
+        (gi! (g-arv-moved) (b2i (!= turn 0.0)))
+        (when (!= turn 0.0)
+          (do (gi! (g-arv-turned) 1) (gi! (g-arv-dest) 0)
+              (gf! (g-arv-hyaw) (norm-yaw (- (gf (g-arv-hyaw)) (* turn (arv-turn)))))
+              (when (not (arv-top?)) (gf! (g-cam-yaw) (norm-yaw (- (gf (g-cam-yaw)) (* turn (arv-turn))))))))))))      ; (top-down it eases round after him)
 ;; ... and the camera swings in behind him
 (defn arv-top-follow! [] : Unit
   (when (and (= (gi (g-arv-view)) 0) (arv-tp?))
@@ -279,6 +287,7 @@
   (do
     (when (key-hit? (kc-v)) (sp-view-next))
     (arv-run-key!)
+    (arv-keys-cmd!)
     ;; Shift runs here, it does not kneel; and there is nothing to shoot with yet (movement first)
     (gi! (g-cmd-crouch) (b2i (or (or (key-down? (kc-ctrl)) (key-hit? (kc-c))) (or (key-down? (kc-c)) (any-pad-btn? (pb-b))))))
     ;; (the square: no guns; in a run the page's button, the pad's trigger or the F key fires, and R and the shoulder buttons are the engine's)
@@ -286,7 +295,6 @@
         (do (gi! (g-cmd-fire) 0) (gi! (g-cmd-ability) 0) (gi! (g-cmd-reload) 0)))
     (when (!= (p-weapon 0) (w-katana)) (gi! (g-cmd-ability) 0))
     (gi! (g-zoom) 0)
-    (arv-top-cmd!)
     (arv-run-cmd!)
     (arv-steer-cmd!)
     (arv-walk-cmd!)

@@ -1,5 +1,11 @@
 ## 2026-12-25
 
+- **fix(gf): World of Warcraft's keys** (founder: "q and e strafe and a and d rotate the character and the camera just like world of warcraft"). A and D turn the raptor and
+  the camera with him, Q and E step sideways, in third person and top-down. While the right button steers, behind cover and in first person A and D step sideways too. A thumb
+  or a pad's stick is as it was. **The ultimate is on Z and raising your horde on B** (they were on Q and E), and E no longer swings the katana: T does.
+  Where it went wrong: SURVIVAL (Hamr World) had these keys until PARENA `8dabb1c` swapped them on 2026-12-03, and GF copied that. Fixed there too, on PARENA `hamr-wow-controls`.
+  The walk itself is untouched: `arcade_feel_test`'s 3,700 ticks are still the same bits.
+
 - **feat(gf): ARCADE goes to sea: SHANKPIT's boats and islands** (founder: "ok do boats and islands"; `gf/arcade/ar_isles.prn`, `gf/arcade/ar_sea.prn`). East of the Old Port:
   - **Islands**, SHANKPIT's own (`bigo_isles.c`, ported to PARENA; `arcade_isles_test` holds its answers for 175 of them, their ground nowhere more than 0.010 off): a village,
     an outpost of The Men, a wood, a wreck, a rock with a lighthouse, a crater, a sandbank. Each has a jetty. Clear the outpost and it stays cleared.

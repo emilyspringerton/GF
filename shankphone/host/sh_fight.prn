@@ -174,14 +174,14 @@
   (cond (= what "ult") (js/call x "sp_ult") (= what "raise") (js/call x "sp_raise") (= what "car") (js/call x "sp_use") (= what "rocket") (js/call x "sp_rocket")
         (= what "special") (js/call x "sp_special") (= what "gun") (next-gun!) :else 0))
 (defn next-gun! [] : I32 (do (js/call x "sp_weapon" (mod (+ (h 4) 1) 8)) 1))
-;; the keyboard's: Q the ultimate, E the horde, G a car, X the launcher, T the weapon's own, 1..8 the weapons, F fires (the wasm hears that one itself), 1 2 3 choose a card
+;; the keyboard's (Q, E, A and D move you: ar_camera.prn): Z the ultimate, B the horde, G a car, X the launcher, T the weapon's own, 1..8 the weapons, F fires (the wasm hears that one itself), 1 2 3 choose a card
 (defn fight-key! [(k : I32)] : Bool
   (let [ph (if running (h 0) -9)]
     (cond (not running) false
           (and (or (= ph 0) (= ph 2)) (and (>= k 49) (<= k 51))) (do (js/call x "sp_choose" (- k 49)) true)
           (and (= ph 3) (= k 13)) (do (go-run!) true)
-          (= k 81) (do (do-it! "ult") true)
-          (= k 69) (do (do-it! "raise") true)
+          (= k 90) (do (do-it! "ult") true)
+          (= k 66) (do (do-it! "raise") true)
           (= k 71) (do (do-it! "car") true)
           (= k 88) (do (do-it! "rocket") true)
           (= k 84) (do (do-it! "special") true)
