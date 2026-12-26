@@ -62,6 +62,10 @@ gf/arcade/ar_raptor.prn
 gf/arcade/ar_beings.prn
 gf/arcade/ar_rogue.prn
 gf/arcade/ar_fight.prn
+gf/arcade/ar_kit_rules.prn
+gf/arcade/ar_kit.prn
+gf/arcade/ar_frost.prn
+gf/arcade/ar_shark.prn
 gf/arcade/ar_foes.prn
 gf/arcade/ar_hide.prn
 gf/arcade/ar_cars.prn
@@ -70,6 +74,7 @@ gf/arcade/ar_bosses.prn
 gf/arcade/ar_carbody.prn
 gf/arcade/ar_show.prn
 gf/arcade/ar_tools.prn
+gf/arcade/ar_kit_show.prn
 gf/arcade/ar_page.prn
 gf/arcade/ar_mode.prn
 gf/engine/sp_main.prn

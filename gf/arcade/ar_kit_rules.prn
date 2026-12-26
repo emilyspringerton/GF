@@ -1,0 +1,63 @@
+;; gf/arcade/ar_kit_rules.prn -- the numbers of GF's characters: the raptor (frost) and the land shark (a warrior on a skateboard).
+;;
+;; They are the founder's, from his spec of 2026-12-26 (docs/GF_CHARACTERS.md, word for word); the names in brackets are its own. What the spec
+;; leaves open is marked OPEN: a first answer, to be played with and changed here. Nothing else in the game has a number of theirs in it.
+;; Milliseconds, units (a man is 6.5 high, the raptor 11 from nose to tail), degrees, percent.
+
+;; ---- whoever has a bar -------------------------------------------------------------------------------------------------------------------------------
+(defn kr-gcd-ms [] : I32 742)                 ; [MET-01] the global cooldown; it starts when you press [BEH-05]. OPEN for the shark: the same
+(defn kr-ahead-ms [] : I32 400)               ; a press this early waits its turn: World of Warcraft's spell queue
+(defn kr-front-deg [] : I32 90)               ; [BEH-07] in front of him: so far to either side of the way he faces, as in World of Warcraft
+(defn kr-half-pct [] : I32 50)                ; [MET-08, BEH-18, Thunderclap] half speed
+
+;; ---- the raptor --------------------------------------------------------------------------------------------------------------------------------------------
+(defn kr-reach-u [] : I32 100)                ; how far a bolt is thrown: 30 yards, where 10 are the cone's 33 units
+(defn kr-bolt-ms [] : I32 1442)               ; [MET-02] Frostbolt's cast
+(defn kr-bolt-dmg [] : I32 240)               ; OPEN
+(defn kr-bolt-slow-ms [] : I32 4000)          ; OPEN: it slows like the cone does. No cooldown of its own, and moving breaks the cast
+(defn kr-wand-dmg [] : I32 55)                ; OPEN; as often as the global cooldown lets it [BEH-04]
+(defn kr-nova-r [] : I32 44)                  ; [MET-04]
+(defn kr-nova-ms [] : I32 3000)               ; [MET-03]
+(defn kr-nova-cd [] : I32 9000)               ; [MET-05]
+(defn kr-cone-deg [] : I32 44)                ; [MET-06] from edge to edge
+(defn kr-cone-u [] : I32 33)                  ; [MET-07]
+(defn kr-cone-ms [] : I32 4000)               ; [MET-08]
+(defn kr-cone-cd [] : I32 6000)               ; [MET-09]
+(defn kr-cone-dmg [] : I32 90)                ; OPEN
+(defn kr-lance-dmg [] : I32 45)               ; OPEN: "small damage"
+(defn kr-lance-rooted [] : I32 3)             ; [BEH-13] times as much on somebody Frost Nova holds
+(defn kr-blink-u [] : I32 33)                 ; [BEH-15]
+(defn kr-blink-cd [] : I32 12000)             ; [MET-11]
+(defn kr-blink-over [] : F32 4.6)             ; OPEN: walls stop it; what is lower than this over his feet does not
+;; how fast they fly, units a tick
+(defn kr-bolt-v [] : F32 2.4) (defn kr-wand-v [] : F32 3.6) (defn kr-lance-v [] : F32 4.4)
+
+(defn kr-bz-r [] : I32 66)                    ; [MET-12]
+(defn kr-bz-ms [] : I32 8000)                 ; [MET-13]
+(defn kr-bz-every [] : I32 1000)              ; [BEH-18]
+(defn kr-bz-dmg [(tier : I32)] : I32 (case tier 1 60 2 90 130))             ; OPEN: a second, by how much Flow went into it
+(defn kr-block-ms [(tier : I32)] : I32 (case tier 1 4000 2 5000 6000))      ; OPEN: he cannot act in it; the same button lets him out. At 200 it heals, at 300 it ends in a Frost Nova
+(defn kr-block-heal [] : I32 40)              ; OPEN
+
+;; ---- the land shark ------------------------------------------------------------------------------------------------------------------------------------------------
+(defn kr-melee-u [] : I32 11)                 ; from his middle to somebody's skin: as far as the raptor's claws ever went
+(defn kr-charge-u [] : I32 46)
+(defn kr-charge-ms [] : I32 400)              ; the stun
+(defn kr-charge-cd [] : I32 12000)
+(defn kr-charge-v [] : F32 2.4)               ; units a tick: 150 a second
+(defn kr-swing-ms [] : I32 1242)              ; OPEN: auto-attack
+(defn kr-swing-dmg [] : I32 95)               ; OPEN
+(defn kr-ms-dmg [] : I32 320)                 ; OPEN: Mortal Strike
+(defn kr-ms-ms [] : I32 6000)                 ; nobody mends him for so long
+(defn kr-ms-cd [] : I32 7000)
+(defn kr-clap-r [] : I32 27)                  ; 44 divided by the golden ratio
+(defn kr-clap-ms [] : I32 4000)
+(defn kr-clap-cd [] : I32 7000)
+(defn kr-whirl-r [] : I32 27)
+(defn kr-whirl-ms [] : I32 2742)
+(defn kr-whirl-hits [] : I32 8)               ; OPEN: eight times round
+(defn kr-whirl-dmg [] : I32 45)               ; OPEN: each time
+(defn kr-whirl-cd [] : I32 8000)
+(defn kr-rage-ms [] : I32 10000)              ; Berserk
+(defn kr-rage-cd [] : I32 22000)
+(defn kr-rage-deals [] : I32 150) (defn kr-rage-takes [] : I32 140)         ; percent

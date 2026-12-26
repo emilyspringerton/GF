@@ -1,0 +1,194 @@
+;; gf/arcade/ar_kit.prn -- a character's action bar, as World of Warcraft has it (docs/GF_CHARACTERS.md; the numbers are ar_kit_rules.prn's).
+;;
+;; Whoever has one has no guns: he has buttons. A press starts the global cooldown the moment it is made; a spell with a cooldown of its own starts
+;; that too; a cast fills while you stand still. A press made a little too early is kept until it may go (kr-ahead-ms). A button held down is
+;; pressed again as soon as that is of use. There is no mana and nothing runs out [POL-01, POL-03].
+;; What the buttons do is ar_frost.prn's (the raptor) and ar_shark.prn's (the land shark). Whom they would hit is the game's own aim (ar_fight.prn
+;; aim-pick) and how a bolt flies the bow's own way (ar_tools.prn loose!) [INV-01]. How he moves is nobody's business here: that is the engine's.
+;;
+;; In a tick: kit-before! after the aim and before the moves (what you pressed, the cast); kit-let-go! after the moves (a bolt leaves from where the
+;; moves put him: round the end of a wall, over a car); kit-after! after the engine's step (what goes on by itself; which way he faces).
+
+;; ---- who -------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn g-who [] : I32 887)                ; G word: whom the page asked for. 0 the raptor with SHANKPIT's guns, 1 the raptor, 2 the land shark
+(defn kw-who [] : I32 840)               ; whose run this is
+(defn kit? [] : Bool (if (rw-on?) (!= (ri (kw-who)) 0) false))
+(defn frost? [] : Bool (if (rw-on?) (= (ri (kw-who)) 1) false))
+(defn shark? [] : Bool (if (rw-on?) (= (ri (kw-who)) 2) false))
+(defn who-shown [] : I32 (if (rw-on?) (ri (kw-who)) (gi (g-who))))
+(defn sp-who [(k : I32)] : Unit (gi! (g-who) (clamp-i k 0 2)))
+
+;; ---- the run's words ---------------------------------------------------------------------------------------------------------------------------------------------
+(defn kw-gcd [] : I32 841)               ; until when nothing on the bar can be pressed
+(defn kw-cast [] : I32 842)              ; the button being cast, + 1; 0 none
+(defn kw-cast-from [] : I32 843) (defn kw-cast-till [] : I32 844)
+(defn kw-queue [] : I32 845) (defn kw-queue-ms [] : I32 846)      ; the press that waits, + 1, and since when
+(defn kw-held [] : I32 847)              ; a bit for every button you hold
+(defn kw-ready [] : I32 848)             ; 848..855: from when each can be pressed again
+(defn kw-why [] : I32 856) (defn kw-why-ms [] : I32 857) (defn kw-why-k [] : I32 858) (defn kw-why-n [] : I32 859)     ; what was in the way of the last one that did not go; how many did not
+(defn kw-due [] : I32 861)               ; what leaves his hands this tick (ar_tools.prn's kinds: 4 a frostbolt, 5 the wand's, 6 an ice lance)
+(defn kw-shot [] : I32 862)              ; 1: something left them, or a blow fell
+(defn kw-last [] : I32 863)              ; when he last did anything of the sort
+(defn kw-broke-ms [] : I32 864)          ; when a cast was last broken
+(defn kw-n [] : I32 865)                 ; 865..872: how often each went off
+(defn kw-did [] : I32 920) (defn kw-did-ms [] : I32 921)      ; the button that went off last, + 1 (8: the bolt leaving him), and when: for the picture
+(defn kw-hand [] : I32 922)              ; 922..924 F32: where his right hand is drawn
+(defn kw-dealt [] : I32 860)             ; tests: what the bar has taken off anybody
+
+;; ---- the way he faces ------------------------------------------------------------------------------------------------------------------------------------------------
+;; "In front" is in front of the animal you see [BEH-07], so which way that is is worked out in the tick, by ar_raptor.prn's rules, and the picture
+;; shows it between one tick and the next. (Through its own eyes there is no animal to see: there it faces where you look.) Casting, it turns to
+;; the one it means; and it does so with the wand if it stands, though the wand does not ask for it.
+(defn g-face [] : I32 888) (defn g-face-was [] : I32 889)       ; G words, F32
+(defn g-face-to [] : I32 890)            ; F32: standing, the way he was last turned
+(defn g-face-aim [] : I32 891)           ; F32: the way you steered him, last tick
+(defn face-tick! [] : Unit
+  (let [(yaw : F32) (p-yaw 0) (speed : F32) (len2 (p-vx 0) (p-vz 0)) hid (covered?) busy (!= (abi 0 (ab-st)) (st-foot))
+        turned (> (fabs (arv-dyaw (gf (g-face-aim)) yaw)) 0.4)
+        (goal : F32) (cond (not (arv-tp?)) yaw
+                           (casting?) (rf (rw-aim-yaw))
+                           (and hid (> (ri (cv-shot)) 0)) yaw
+                           busy (yaw-to (- 0.0 (abf 0 (ab-nx))) (- 0.0 (abf 0 (ab-nz))))
+                           (> speed 0.05) (yaw-to (p-vx 0) (p-vz 0))
+                           turned yaw :else (gf (g-face-to)))]
+    (gf! (g-face-was) (gf (g-face)))
+    (gf! (g-face-to) goal)
+    (when (blocked?) (set! goal (gf (g-face))))      ; (in the ice nothing turns)
+    (when (or (> speed 0.05) turned) (gf! (g-face-aim) yaw))
+    (gf! (g-face) (norm-yaw (+ (gf (g-face)) (* (arv-dyaw (gf (g-face)) goal) (cond (not (arv-tp?)) 1.0 busy 0.36 (casting?) 0.30 :else 0.19)))))))
+(defn face-aim! [] : Unit (when (< (len2 (p-vx 0) (p-vz 0)) 0.05) (gf! (g-face-to) (rf (rw-aim-yaw)))))
+(defn face-set! [(yaw : F32)] : Unit (do (gf! (g-face) yaw) (gf! (g-face-was) yaw) (gf! (g-face-to) yaw) (gf! (g-face-aim) yaw)))
+(defn face-off [(yaw : F32)] : F32 (fabs (arv-dyaw (gf (g-face)) yaw)))
+;; the one it would hit, or with nobody there the line you look along: is that in front of him?
+(defn kit-front? [] : Bool
+  (let [i (ri (rw-aim)) (yaw : F32) (if (>= i 0) (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0))) (rf (rw-aim-yaw)))] (<= (face-off yaw) (f32 (kr-front-deg)))))
+
+;; ---- may he? ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn kit-n [] : I32 (if (= (ri (kw-who)) 2) 5 6))
+(defn kit-cd [(k : I32)] : I32
+  (if (= (ri (kw-who)) 2) (case k 0 (kr-charge-cd) 1 (kr-ms-cd) 2 (kr-clap-cd) 3 (kr-whirl-cd) (kr-rage-cd))
+      (case k 0 (kr-blink-cd) 2 (kr-cone-cd) 3 (kr-nova-cd) 0)))
+;; standing: no stick, no jump, something under him. (A and D only turn him; that is not moving)
+(defn kit-still? [] : Bool
+  (and (and (< (len2 (gf (g-cmd-fwd)) (gf (g-cmd-str))) 0.3) (= (gi (g-cmd-jump)) 0)) (or (covered?) (or (!= (p-on-ground 0) 0) (swimming?)))))
+;; what is in the way of button k: 0 nothing; 1 it is not in front of him, 2 he is moving, 3 there is nobody, 4 its cooldown, 5 he is casting,
+;; 6 the global cooldown, 7 his hands are full, 8 too far off, 9 no bar now
+(defn kit-why [(k : I32)] : I32
+  (cond
+    (or (or (not (kit?)) (not (hero-up?))) (or (!= (ri (rw-phase)) 1) (or (>= k (kit-n)) (driving?)))) 9
+    (or (blocked?) (or (kit-goes?) (not (or (= (abi 0 (ab-st)) (st-foot)) (covered?))))) 7
+    (< (now) (ri (+ (kw-ready) k))) 4
+    (and (> (ri (kw-cast)) 0) (not (and (frost?) (= k 0)))) 5            ; (Blink is a move, and moving breaks the cast)
+    (< (now) (ri (kw-gcd))) 6
+    (shark?) (shark-why k)
+    :else (frost-why k)))
+(defn kit-no! [(k : I32) (why : I32)] : Unit (do (ri! (kw-why) why) (ri! (kw-why-ms) (now)) (ri! (kw-why-k) k) (ri+! (kw-why-n) 1) (snd-ui! 45)))
+;; button k is pressed: 1 it goes, now or as soon as it may; 0 it does not (kw-why)
+(defn kit-press! [(k : I32)] : I32
+  (let [w (kit-why k) left (case w 4 (- (ri (+ (kw-ready) k)) (now)) 5 (- (ri (kw-cast-till)) (now)) 6 (- (ri (kw-gcd)) (now)) 0)]
+    (cond (= w 9) 0
+          (> left (kr-ahead-ms)) (do (kit-no! k w) 0)
+          :else (do (ri! (kw-queue) (+ k 1)) (ri! (kw-queue-ms) (now)) 1))))
+(defn sp-act [(k : I32)] : I32 (kit-press! k))
+(defn sp-hold [(k : I32) (on : I32)] : I32
+  (let [bit (shl 1 (clamp-i k 0 7)) was (ri (kw-held))]
+    (ri! (kw-held) (if (!= on 0) (bit-or was bit) (- was (bit-and was bit))))
+    (if (!= on 0) (kit-press! k) 0)))
+
+;; ---- it goes -------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; A tick is 16 ms and 742 is not a whole number of them. Whoever was waiting starts at the moment the way was free, not at the tick that saw it: so
+;; a button held down goes every 742 ms on the average, not every 752.
+(defn kit-start [] : I32
+  (let [g (max-i (ri (kw-gcd)) (ri (kw-cast-till))) d (- (now) g)] (if (and (and (> g 0) (>= d 0)) (and (< d 16) (<= (ri (kw-queue-ms)) g))) g (now))))
+(defn kit-go! [(k : I32)] : Unit
+  (let [t (kit-start)]
+    (ri! (kw-gcd) (+ t (kr-gcd-ms)))
+    (when (> (kit-cd k) 0) (ri! (+ (kw-ready) k) (+ t (kit-cd k))))
+    (ri! (kw-last) (now)) (ri+! (+ (kw-n) k) 1) (ri! (kw-did) (+ k 1)) (ri! (kw-did-ms) (now))
+    (if (shark?) (shark-go! k) (frost-go! k t))))
+(defn kit-dmg [(n : I32)] : I32 (pct n (bigo-growth-pct (ri (rw-level)))))
+(defn kit-hurt! [(i : I32) (n : I32)] : Unit
+  (let [was (be i (b-hp))] (ri! (kw-last) (now)) (gi! (g-hitmark) 12) (be-hurt! i n 0) (ri+! (kw-dealt) (- was (max-i 0 (be i (b-hp)))))))
+;; what THE DUCK leaves goes into his own hands: whatever the wand or his teeth touch
+(defn kit-blade! [(i : I32)] : Unit
+  (case (ri (rw-legend)) 1 (be! i (b-frost) (+ (now) 2500)) 2 (do (be! i (b-rot) (+ (now) 3000)) (be! i (b-rot-n) 60)) 3 (hero-heal! 2) unit))
+
+(defn cast-end! [] : Unit (do (ri! (kw-cast) 0) (ri! (kw-cast-till) (now))))
+(defn cast-break! [(why : I32)] : Unit (do (ri! (kw-broke-ms) (now)) (kit-no! (- (ri (kw-cast)) 1) why) (cast-end!)))
+(defn casting? [] : Bool (> (ri (kw-cast)) 0))
+
+;; the keys 1 to 6 are the bar's, from the left. A pad: the raptor LT Blink, RB Frostbolt, X Cone of Cold, Y Frost Nova, LB Ice Lance, RT the wand; the
+;; shark LB Charge, RT (or RB) Mortal Strike, X Thunderclap, Y Whirlwind, LT Berserk; up on the cross the ultimate. F, a mouse's button and the
+;; page's are kit-main
+(defn kit-main [] : I32 (if (= (ri (kw-who)) 2) 1 5))
+(defn kit-hands! [] : Unit
+  (do
+    (dotimes [k (kit-n)]
+      (let [b (if (= (ri (kw-who)) 2) (case k 0 4 1 5 2 2 3 3 6) (case k 0 6 1 5 2 2 3 3 4 4 7))]
+        (when (or (key-hit? (+ (kc-1) k)) (any-pad-hit? b)) (kit-press! k) unit)))
+    (when (any-pad-hit? (pb-up)) (ultimate!) unit)))
+(defn kit-held! [] : Unit
+  (dotimes [k (kit-n)]
+    (when (and (= (ri (kw-queue)) 0) (or (!= (bit-and (ri (kw-held)) (shl 1 k)) 0) (or (key-down? (+ (kc-1) k)) (and (= k (kit-main)) (!= (gi (g-cmd-fire)) 0)))))
+      (when (= (kit-why k) 0) (ri! (kw-queue) (+ k 1)) (ri! (kw-queue-ms) (- (now) 16))))))
+
+(defn kit-before! [] : Unit
+  (when (kit?)
+    (gi! (want-weapon) 0) (ri! (kw-shot) 0)      ; (no number key gives him a gun)
+    (kit-hands!)
+    (if (shark?) (shark-before!) (block-still!))
+    (when (casting?)
+      (cond (not (kit-still?)) (cast-break! 2)
+            (>= (now) (ri (kw-cast-till))) (if (kit-front?) (do (ri! (kw-due) 4) (ri! (kw-cast) 0)) (cast-break! 1))
+            :else unit))
+    (kit-held!)
+    (let [q (ri (kw-queue))]
+      (when (> q 0)
+        (let [k (- q 1) w (kit-why k)]
+          (cond (= w 0) (do (ri! (kw-queue) 0) (kit-go! k))
+                (> (- (now) (ri (kw-queue-ms))) (kr-ahead-ms)) (do (ri! (kw-queue) 0) (kit-no! k w))
+                :else unit))))
+    ;; behind something he comes out for it, as for a gun: cover asks the trigger, and the way you aim (ar_cover.prn)
+    (when (and (covered?) (or (casting?) (> (ri (kw-due)) 0))) (aim-turn! (rf (rw-aim-yaw)) (rf (rw-aim-pitch))))
+    (set-p-in-shoot! 0 (b2i (and (covered?) (or (> (ri (kw-due)) 0) (and (casting?) (< (- (ri (kw-cast-till)) (now)) 320))))))))
+;; after the moves. The engine has no trigger to look at: it would bite
+(defn kit-let-go! [] : Unit
+  (do
+    (when (> (ri (kw-due)) 0) (frost-throw! (ri (kw-due))) (ri! (kw-due) 0) (ri! (kw-shot) 1) (ri! (kw-last) (now)))
+    (set-p-in-shoot! 0 0) (set-p-in-reload! 0 0) (set-p-in-ability! 0 0)))
+(defn kit-after! [] : Unit
+  (when (kit?) (face-tick!) (cam-glide-tick!) (if (shark?) (shark-after!) (frost-after!))))
+;; is he at it? (the pack on his back fires with him: ar_rogue.prn pack-tick!)
+(defn kit-fights? [] : Bool (or (casting?) (and (> (ri (kw-last)) 0) (< (- (now) (ri (kw-last))) 1500))))
+;; a power that is about a magazine is of no use to him; nor, to somebody who does not shoot, is one about shots
+(defn kit-cannot? [(card : I32)] : Bool (if (kit?) (or (= card 0) (and (shark?) (= card 1))) false))
+
+(defn kit-begin! [] : Unit
+  (do (ri! (kw-who) (gi (g-who))) (zero-words! (bk-at 0 0) 384)
+      (ri! (rw-tool) (if (kit?) (+ 7 (ri (kw-who))) 0)) (face-set! 0.0)))
+
+;; ---- his ultimates ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; 6 Blizzard, 7 Glacial Prison as the raptor has it (an ice block); 2 Unbreakable Will and 8 Grand Slam (SHANKPIT's Monsoon) are the shark's
+(defn kit-ult [(k : I32)] : I32 (if (= (ri (kw-who)) 2) (case k 0 2 8) (case k 0 6 7)))
+
+;; ---- what the page is told: 0x32C400, 45 words ----------------------------------------------------------------------------------------------------------------------------------------
+;; 0 who, 1 how many buttons, 2 the global cooldown left, 3 of how much; 4 the button being cast + 1, 5 ms into it, 6 of how many; 7 when a cast last
+;; broke; 8 what was in the way of the last press that did not go, 9 of which button, 10 how many did not; 11 the press that waits + 1; 12 somebody is
+;; aimed at, 13 he is in front, 14 he is held by a Frost Nova; 15 ms left of what he does now (an ice block, a whirlwind), 44 of how many; 16 of
+;; Berserk, 17 of Blizzard; 18 auto-attack: ms till the next blow, 19 of how many (0: nobody in reach); 20..: ms left of each button's own cooldown,
+;; 26..: of how many, 32..: what is in the way of each now (kit-why), 38..: what of that has to do with whom it is for, whatever its clock says
+(defn bar-at [] : I32 3326976)
+(defn bar! [(k : I32) (v : I32)] : Unit (store32! (+ (bar-at) (shl k 2)) v))
+(defn sp-bar [] : I32
+  (let [i (ri (rw-aim)) t (now) c (ri (kw-cast))]
+    (bar! 0 (if (rw-on?) (ri (kw-who)) 0)) (bar! 1 (if (kit?) (kit-n) 0)) (bar! 2 (max-i 0 (- (ri (kw-gcd)) t))) (bar! 3 (kr-gcd-ms))
+    (bar! 4 c) (bar! 5 (if (> c 0) (- t (ri (kw-cast-from))) 0)) (bar! 6 (if (> c 0) (- (ri (kw-cast-till)) (ri (kw-cast-from))) 0)) (bar! 7 (ri (kw-broke-ms)))
+    (bar! 8 (ri (kw-why))) (bar! 9 (ri (kw-why-k))) (bar! 10 (ri (kw-why-n))) (bar! 11 (ri (kw-queue)))
+    (bar! 12 (b2i (>= i 0))) (bar! 13 (b2i (kit-front?))) (bar! 14 (if (>= i 0) (b2i (rooted? i)) 0))
+    (bar! 15 (max-i 0 (- (max-i (ri (kw-block-till)) (ri (kw-whirl-till))) t))) (bar! 16 (max-i 0 (- (ri (kw-rage-till)) t))) (bar! 17 (max-i 0 (- (ri (kw-bz-till)) t)))
+    (bar! 18 (max-i 0 (- (ri (kw-swing-next)) t))) (bar! 19 (if (shark?) (if (> (ri (kw-prey)) 0) (kr-swing-ms) 0) 0))
+    (bar! 44 (if (shark?) (kr-whirl-ms) (max-i 1 (- (ri (kw-block-till)) (ri (kw-block-from))))))
+    (dotimes [k 6]
+      (let [is (and (kit?) (< k (kit-n)))]
+        (bar! (+ 20 k) (max-i 0 (- (ri (+ (kw-ready) k)) t))) (bar! (+ 26 k) (if is (kit-cd k) 0)) (bar! (+ 32 k) (kit-why k)) (bar! (+ 38 k) (if is (if (shark?) (shark-why k) (frost-why k)) 0))))
+    (bar-at)))

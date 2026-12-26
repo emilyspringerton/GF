@@ -79,7 +79,7 @@
 
 ;; before the engine's step, before cover has its say: whom he could have, and the button
 (defn po-before! [] : Unit
-  (when (and (rw-on?) (= (ri (rw-phase)) 1))
+  (when (and (rw-on?) (and (not (kit?)) (= (ri (rw-phase)) 1)))      ; (the raptor with a bar has Blink instead: ar_kit.prn)
     (when (and (hero-up?) (not (driving?)))
       (when (= (mod (/ (now) 16) 4) 0)
         (ri! (rw-prey) (if (pounce-ready?) (aim-pick (f32 (ar-pounce-reach)) (f32 (ar-pounce-cone))) -1)))

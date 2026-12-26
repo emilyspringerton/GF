@@ -1,0 +1,125 @@
+;; gf/arcade/ar_frost.prn -- the raptor's bar: Blink, Frostbolt, Cone of Cold, Frost Nova, Ice Lance, Wand; and his two ultimates, Blizzard and
+;; Glacial Prison. (docs/GF_CHARACTERS.md; "modelled closely on the Frost Mage".) What a press is and when it may go is ar_kit.prn's.
+
+(defn kw-bz-till [] : I32 873) (defn kw-bz-from [] : I32 874) (defn kw-bz-next [] : I32 875) (defn kw-bz-dmg [] : I32 876)
+(defn kw-bz-x [] : I32 877) (defn kw-bz-y [] : I32 878) (defn kw-bz-z [] : I32 879)      ; F32
+(defn kw-block-till [] : I32 880) (defn kw-block-from [] : I32 881) (defn kw-block-tier [] : I32 882)
+(defn kw-nova-ms [] : I32 883) (defn kw-nova-x [] : I32 884) (defn kw-nova-y [] : I32 885) (defn kw-nova-z [] : I32 886)      ; F32: where he last did
+(defn kw-cone-ms [] : I32 887) (defn kw-cone-yaw [] : I32 888)
+(defn kw-blink-ms [] : I32 889) (defn kw-blink-x [] : I32 890) (defn kw-blink-y [] : I32 891) (defn kw-blink-z [] : I32 892)  ; F32: where he left
+
+;; what is in the way (1 not in front, 2 moving): the wand does not ask where he looks [BEH-08]; Blink, the cone and the nova go from him
+(defn frost-why [(k : I32)] : I32
+  (case k 1 (cond (not (kit-still?)) 2 (not (kit-front?)) 1 :else 0) 4 (if (kit-front?) 0 1) 0))
+(defn frost-go! [(k : I32) (t : I32)] : Unit
+  (case k
+    0 (do (when (casting?) (ri! (kw-broke-ms) (now)) (cast-end!)) (blink!))
+    1 (do (ri! (kw-cast) 2) (ri! (kw-cast-from) t) (ri! (kw-cast-till) (+ t (kr-bolt-ms))) (snd-ui! 34))
+    2 (cone!)
+    3 (nova!)
+    4 (ri! (kw-due) 6)
+    (ri! (kw-due) 5)))
+
+;; ---- bolts: they fly as the bow's arrows do, and lead whoever is walking [INV-01] --------------------------------------------------------------------------------
+(defn frost-throw! [(what : I32)] : Unit
+  (let [(v : F32) (case what 4 (kr-bolt-v) 5 (kr-wand-v) (kr-lance-v)) n (mod (ri (rw-ar-next)) 16)]
+    (when (= what 5) (face-aim!))
+    (when (= what 4) (ri! (kw-did) 8) (ri! (kw-did-ms) (now)))
+    (loose! what v 0.0 (kit-dmg (case what 4 (kr-bolt-dmg) 5 (kr-wand-dmg) (kr-lance-dmg))))
+    (ri! (aw n 8) (+ (now) (i32 (* 16.0 (/ (* 1.25 (f32 (kr-reach-u))) v)))))
+    (snd-ui! (case what 4 35 5 36 37))))
+;; one of them met somebody
+(defn frost-hit! [(what : I32) (i : I32) (n : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (let [held (rooted? i) thrice (and (= what 6) held)]
+    (case what
+      4 (do (be-halve! i (kr-bolt-slow-ms)) (flash! 16 x y z 0.0 0.0 0.0 1.6 420) (snd-at! 38 x y z))
+      5 (do (kit-blade! i) (flash! 17 x y z 0.0 0.0 0.0 1.0 260))
+      (do (flash! 16 x y z 0.0 0.0 0.0 (if thrice 2.4 0.9) (if thrice 520 300)) (snd-at! (if thrice 39 38) x y z)))
+    (when thrice (gi! (g-shake) (max-i (gi (g-shake)) 3)))
+    (kit-hurt! i (if thrice (* n (kr-lance-rooted)) n))
+    (when thrice (gi! (g-hitmark) 268))))
+(defn frost-stop! [(what : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (flash! (if (= what 5) 17 16) x y z 0.0 0.0 0.0 (if (= what 4) 1.2 0.7) 300))
+
+;; ---- Cone of Cold: out of his front [BEH-11] ---------------------------------------------------------------------------------------------------------------------------
+;; is somebody in it? It is asked of his whole width: whoever has a shoulder in it is in it. Not through a wall; through glass
+(defn in-cone? [(i : I32) (yaw : F32) (u : F32) (half : F32)] : Bool
+  (let [(d : F32) (be-hero i) (r : F32) (bf i (b-r)) (off : F32) (fabs (arv-dyaw yaw (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)))))]
+    (if (or (> (- d r) u) (> (fabs (- (bf i (b-y)) (p-y 0))) 11.0)) false
+        (if (> off (+ half (* (rad2deg) (atan2f r (fmax2 1.0 d))))) (and (< (- d r) 1.5) (< off 80.0))
+            (nu-clear? (p-x 0) (+ (p-y 0) 4.0) (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z)))))))
+(defn cone! [] : Unit
+  (let [(yaw : F32) (gf (g-face)) (u : F32) (f32 (kr-cone-u)) (x : F32) (p-x 0) (y : F32) (+ (p-y 0) 4.0) (z : F32) (p-z 0)]
+    (ri! (kw-cone-ms) (now)) (rf! (kw-cone-yaw) yaw)
+    (dotimes [k 5] (let [(a : F32) (+ yaw (* 0.22 (* (f32 (- k 2)) (f32 (kr-cone-deg)))))] (nu-shots! x y z (fwd-x a) 0.0 (fwd-z a) u) (when (= k 2) (cars-ray! x y z (fwd-x a) 0.0 (fwd-z a) u (kr-cone-dmg)))))
+    (dotimes [i (be-n)] (when (foe? i) (when (in-cone? i yaw u (* 0.5 (f32 (kr-cone-deg)))) (be-halve! i (kr-cone-ms)) (kit-hurt! i (kit-dmg (kr-cone-dmg))))))
+    (flash! 18 x (p-y 0) z yaw 0.0 0.0 u 620) (snd-ui! 40)))
+
+;; ---- Frost Nova: every enemy round him [BEH-09], through anything but a floor -----------------------------------------------------------------------------------------------
+(defn nova! [] : Unit
+  (let [(x : F32) (p-x 0) (y : F32) (p-y 0) (z : F32) (p-z 0) (r : F32) (f32 (kr-nova-r))]
+    (ri! (kw-nova-ms) (now)) (rf! (kw-nova-x) x) (rf! (kw-nova-y) y) (rf! (kw-nova-z) z)
+    (dotimes [i (be-n)] (when (foe? i) (when (and (< (- (be-hero i) (bf i (b-r))) r) (< (fabs (- (bf i (b-y)) y)) 13.0)) (be-root! i (kr-nova-ms)))))
+    (dotimes [c (ca-n)] (when (= (ci c (c-on)) 1) (when (and (= (ci c (c-who)) 2) (< (car-dist c x z) r)) (cf! c (c-v) 0.0) (ci! c (c-ice) (+ (now) (kr-nova-ms))))))
+    (flash! 19 x y z x y z r 700) (gi! (g-shake) (max-i (gi (g-shake)) 6)) (snd-ui! 41)))
+
+;; ---- Blink: that way, as far as there is a way [BEH-15] --------------------------------------------------------------------------------------------------------------------------
+;; Walls stop it. What is lower than his chest does not (a car, a barrier, a rail), nor does a hill, nor the edge of a roof: over that he falls. He
+;; goes to the farthest place he could stand.
+(defn blink-y [(x : F32) (z : F32)] : F32
+  (if (< (fabs (- (p-y 0) (gnd-y (p-x 0) (p-z 0)))) 1.2) (gnd-y x z) (fmax2 (p-y 0) (gnd-y x z))))
+(defn blink! [] : Unit
+  (let [(yaw : F32) (gf (g-face)) (dx : F32) (fwd-x yaw) (dz : F32) (fwd-z yaw) out (arw-outside! (p-x 0) (p-y 0) (p-z 0) (c-player-height)) (x0 : F32) (gf (g-aro-x)) (y0 : F32) (p-y 0) (z0 : F32) (gf (g-aro-z))
+        (far : F32) 0.0 (to : F32) 0.0 (ty : F32) y0 go true]
+    (loop [k 1]
+      (when (and go (<= k (kr-blink-u)))
+        (let [(t : F32) (f32 k) (x : F32) (+ x0 (* t dx)) (z : F32) (+ z0 (* t dz)) (y : F32) (blink-y x z) (over : F32) (kr-blink-over)]
+          (if (or (not (be-near-town? x z)) (> (be-box x (+ y (- over 0.35)) z 1.0 (- (c-player-height) (- over 0.4))) 0)) (set! go false)
+              (let [(f : F32) (be-ground x z (+ y over) 0.6) (fy : F32) (if (< f (- y 1.6)) y f)]
+                (when (= (be-box x fy z 1.1 (c-player-height)) 0) (set! to t) (set! ty fy)))))
+        (recur (+ k 1))))
+    (ri! (kw-blink-ms) (now)) (rf! (kw-blink-x) x0) (rf! (kw-blink-y) y0) (rf! (kw-blink-z) z0)
+    (when (> to 0.0)
+      (let [(x : F32) (+ x0 (* to dx)) (z : F32) (+ z0 (* to dz)) (y : F32) (+ ty 0.02)]
+        (cam-glide! (- (p-x 0) x) (- (p-y 0) y) (- (p-z 0) z))
+        (when (covered?) (arcv-let-go!))
+        (set-p-x! 0 x) (set-p-y! 0 y) (set-p-z! 0 z) (set-p-px! 0 x) (set-p-py! 0 y) (set-p-pz! 0 z) (set-p-vy! 0 0.0) (ri! (rw-grip-until) 0)      ; (whatever had its teeth in him has not)
+        (ar-let-go! 0) (town-follow! x z) (nu-follow! x y z)
+        (flash! 20 x0 y0 z0 x y z 2.0 480)))
+    (flash! 21 x0 y0 z0 0.0 0.0 0.0 2.2 420) (flash! 21 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 2.6 520) (snd-ui! 42)))
+
+;; ---- Blizzard: it stays where it was called up [BEH-17] ------------------------------------------------------------------------------------------------------------------------------
+(defn blizzard! [(tier : I32)] : Unit
+  (do (ri! (kw-bz-from) (now)) (ri! (kw-bz-till) (+ (now) (kr-bz-ms))) (ri! (kw-bz-next) (+ (now) (kr-bz-every))) (ri! (kw-bz-dmg) (kr-bz-dmg tier))
+      (rf! (kw-bz-x) (p-x 0)) (rf! (kw-bz-y) (p-y 0)) (rf! (kw-bz-z) (p-z 0))
+      (flash! 27 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 (f32 (kr-bz-r)) 900) (snd-ui! 43)))
+(defn in-blizzard? [(x : F32) (y : F32) (z : F32) (r : F32)] : Bool
+  (if (= (ri (kw-bz-till)) 0) false (and (< (- (len2 (- x (rf (kw-bz-x))) (- z (rf (kw-bz-z)))) r) (f32 (kr-bz-r))) (< (fabs (- y (rf (kw-bz-y)))) 15.0))))
+(defn blizzard-tick! [] : Unit
+  (when (> (ri (kw-bz-till)) 0)
+    (let [due (>= (now) (ri (kw-bz-next)))]
+      (when due (ri+! (kw-bz-next) (kr-bz-every)) (snd-at! 38 (rf (kw-bz-x)) (rf (kw-bz-y)) (rf (kw-bz-z))))
+      (dotimes [i (be-n)]
+        (when (foe? i)
+          (when (in-blizzard? (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) (bf i (b-r)))
+            (be-halve! i 120) (when due (flash! 16 (bf i (b-x)) (be-chest i) (bf i (b-z)) 0.0 0.0 0.0 1.0 300) (kit-hurt! i (kit-dmg (ri (kw-bz-dmg)))))))))
+    (when (>= (now) (ri (kw-bz-till))) (ri! (kw-bz-till) 0))))
+
+;; ---- Glacial Prison: he is the one in it [BEH-19] ----------------------------------------------------------------------------------------------------------------------------------------
+(defn blocked? [] : Bool (< (now) (ri (kw-block-till))))
+(defn block! [(tier : I32)] : Unit
+  (do (when (casting?) (cast-end!)) (ri! (kw-queue) 0) (ri! (kw-block-from) (now)) (ri! (kw-block-till) (+ (now) (kr-block-ms tier))) (ri! (kw-block-tier) tier)
+      (when (>= tier 2) (hero-heal! (kr-block-heal))) (flash! 21 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 3.4 600) (snd-ui! 44)))
+;; out: its time is over, or he has had enough of it
+(defn block-out! [] : Unit
+  (when (> (ri (kw-block-till)) 0)
+    (ri! (kw-block-till) 0) (flash! 22 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 3.4 700) (snd-ui! 39) (gi! (g-shake) (max-i (gi (g-shake)) 5))
+    (when (>= (ri (kw-block-tier)) 3) (nova!))))
+;; nothing moves him while he is in it but what he stands on, and a fall
+(defn block-still! [] : Unit
+  (when (blocked?)
+    (set-p-in-fwd! 0 0.0) (set-p-in-strafe! 0 0.0) (set-p-in-jump! 0 0) (set-p-in-shoot! 0 0) (set-p-vx! 0 0.0) (set-p-vz! 0 0.0)))
+
+(defn frost-after! [] : Unit
+  (do (blizzard-tick!)
+      (when (and (> (ri (kw-block-till)) 0) (>= (now) (ri (kw-block-till)))) (block-out!))))

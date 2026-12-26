@@ -11,6 +11,7 @@
 (defn c-on [] : I32 0) (defn c-x [] : I32 1) (defn c-y [] : I32 2) (defn c-z [] : I32 3) (defn c-yaw [] : I32 4) (defn c-v [] : I32 5) (defn c-side [] : I32 6)      ; on: 1 a car, 2 a wreck. F32: v along it, side across
 (defn c-hp [] : I32 7) (defn c-who [] : I32 8)                                 ; 0 nobody, 1 you, 2 one of The Men, 3 nobody any more: a bomb
 (defn c-burn [] : I32 9) (defn c-home [] : I32 10) (defn c-until [] : I32 11) (defn c-col [] : I32 12) (defn c-kind [] : I32 13) (defn c-ram [] : I32 14) (defn c-vy [] : I32 15)
+(defn c-ice [] : I32 12)        ; (c-col is a boat's paint. A car of The Men's, and they have no boats: till when a Frost Nova holds it)
 (defn c-stuck [] : I32 16) (defn c-back [] : I32 17) (defn c-yours [] : I32 18) (defn c-px [] : I32 20) (defn c-py [] : I32 21) (defn c-pz [] : I32 22) (defn c-pyaw [] : I32 23) (defn c-gx [] : I32 24) (defn c-gz [] : I32 25) (defn c-grab [] : I32 26)
 (defn kmh [(v : F32)] : F32 (* 112.5 (fabs v)))
 (defn rw-solid [] : I32 194)       ; the engine's boxes that are houses; after them come the parked cars
@@ -195,7 +196,8 @@
     (when (and (< n (bigo-men-cars lv)) (and (>= (now) (ri (rw-foecar-next))) (and (not (out-at-sea?)) (= (ri (rw-calm)) 0))))
       (ri! (rw-foecar-next) (+ (now) (bigo-men-car-gap-ms lv)))
       (when (street-spot! 180.0 40.0) (let [c (car-new! (rf (rw-sx)) (rf (rw-sz)) (norm-yaw (yaw-to (- (p-x 0) (rf (rw-sx))) (- (p-z 0) (rf (rw-sz))))) 9 0)] (when (>= c 0) (ci! c (c-who) 2)))))))
-(defn foecar-think! [(c : I32)] : Unit
+(defn foecar-think! [(c : I32)] : Unit (if (< (now) (ci c (c-ice))) (cf! c (c-v) 0.0) (foecar-goes! c)))      ; (its wheels in ice: a Frost Nova)
+(defn foecar-goes! [(c : I32)] : Unit
   (let [(x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (d : F32) (car-dist c (p-x 0) (p-z 0)) tmp (- (be-n) 1)]
     ;; the last row lends its feet: the way along the streets is asked once for everybody
     (bf! tmp (b-x) x) (bf! tmp (b-z) z) (be-route! tmp (p-x 0) (p-z 0))

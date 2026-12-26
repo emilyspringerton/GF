@@ -14,6 +14,7 @@
 
 (defn ra-scale [] : F32 5.6)          ; model units to ours: 5.4 high, 11 from nose to tail
 (defn ra-nose [] : F32 5.0)           ; from the middle of it to the nose
+(defn ra-hand [] : I32 22)            ; the joint of its right hand
 (defn g-ra-last [] : I32 834)         ; the clock at the last picture, ms
 (defn g-ra-dt [] : I32 848)           ; F32: ms since then
 
@@ -24,7 +25,7 @@
 (defn ra-tick! [] : Unit
   (let [now (gi (g-ticker)) d (- now (gi (g-ra-last)))]
     (gi! (g-ra-last) now)
-    (gf! (g-ra-dt) (if (!= (gi (g-paused)) 0) 0.0 (f32 (clamp-i d 0 50))))))
+    (gf! (g-ra-dt) (if (or (!= (gi (g-paused)) 0) (and (kit?) (blocked?))) 0.0 (f32 (clamp-i d 0 50))))))
 
 ;; clip c from now on, easing over from whatever it was doing
 (defn ra-play! [(p : I32) (c : I32)] : Unit
@@ -77,8 +78,14 @@
     (ra-to! p (ra-tip) tip 90.0)
     lift))
 
-;; the way it looks: where it is going; standing, where it was going, until you turn it
-(defn ra-heading! [(p : I32) (speed : F32)] : Unit
+;; the way it looks: where it is going; standing, where it was going, until you turn it. (Whoever has a bar is asked which way he faces before he
+;; may throw anything, so for him it is worked out in the tick, by these same rules: ar_kit.prn face-tick!. The picture is between two of them)
+(defn ra-heading! [(p : I32) (speed : F32)] : Unit (if (and (= p 0) (kit?)) (ra-faced! speed) (ra-turns! p speed)))
+(defn ra-faced! [(speed : F32)] : Unit
+  (do (apf! 0 (ra-yaw) (norm-yaw (+ (gf (g-face-was)) (* (gf (g-arv-alpha)) (arv-dyaw (gf (g-face-was)) (gf (g-face)))))))
+      (apf! 0 (ra-aim) (p-yaw 0))
+      (ra-to! 0 (ra-roll) (* (clamp-f (/ speed 0.8) 0.0 1.0) (clamp-f (* (arv-dyaw (gf (g-face)) (gf (g-face-to))) 0.012) -0.30 0.30)) 110.0)))
+(defn ra-turns! [(p : I32) (speed : F32)] : Unit
   (let [hid (and (= p 0) (covered?)) busy (!= (abi p (ab-st)) (st-foot))
         turned (> (fabs (arv-dyaw (apf p (ra-aim)) (p-yaw p))) 0.4)
         (want : F32) (cond (and hid (> (ri (cv-shot)) 0)) (p-yaw p)
@@ -96,7 +103,25 @@
 
 ;; Teeth and claws (ar_fight.prn bite!, and what follows a pounce). It hurts the moment you press, so the picture begins just before the jaws shut.
 ;; Standing, the whole animal does it; on the move the legs go on, and what is from the hips up bites. Returns how much of the bite there is.
-(defn ra-bite! [(p : I32) (speed : F32)] : F32
+(defn ra-bite! [(p : I32) (speed : F32)] : F32 (if (and (= p 0) (kit?)) (do (ra-spell! speed) 0.0) (ra-bites! p speed)))
+;; ... and with a bar he does not bite, he casts: he rears up for as long as it takes and throws his head at whom he means; Frost Nova is a stamp of
+;; both feet, Cone of Cold a breath (ar_frost.prn)
+(defn ra-spell! [(speed : F32)] : Unit
+  (let [did (ri (kw-did)) (sub : F32) (* 16.0 (gf (g-arv-alpha))) (ms : F32) (+ (f32 (- (now) (ri (kw-did-ms)))) sub) (len : F32) (case did 3 520.0 4 560.0 8 420.0 5 340.0 6 300.0 0.0)
+        still (and (< speed 0.12) (and (= (p-crouching 0) 0) (= (abi 0 (ab-st)) (st-foot))))]
+    (cond
+      (casting?)
+        (let [(e : F32) (+ (f32 (- (now) (ri (kw-cast-from)))) sub)]
+          (md-sample! 1 (rc-attack2) (+ 176.0 (* 30.0 (sinf (* 0.008 e))))) (md-lay! (arcl-smooth (clamp-f (/ e 240.0) 0.0 1.0)) still))
+      (< ms len)
+        (let [(w : F32) (* (clamp-f (/ ms 40.0) 0.0 1.0) (clamp-f (/ (- len ms) 200.0) 0.0 1.0))]
+          (case did
+            3 (md-sample! 1 (rc-attack1) (+ 390.0 (* 0.26 ms)))
+            4 (md-sample! 1 (rc-attack3) (+ 640.0 (* 1.05 ms)))
+            (md-sample! 1 (rc-attack1) (+ 330.0 (* 1.2 ms))))
+          (md-lay! (arcl-smooth w) still))
+      :else unit)))
+(defn ra-bites! [(p : I32) (speed : F32)] : F32
   (let [on (and (= p 0) (and (rw-on?) (= (ri (rw-phase)) 1))) bit (- (now) (ri (rw-bite-ms))) fell (- (now) (ri (rw-pn-land))) after (and on (and (> (ri (rw-pn-land)) 0) (and (< fell bit) (< fell 600))))
         age (if after fell bit) n (if after 0 (ri (rw-bites))) (ms : F32) (+ (f32 age) (* 16.0 (gf (g-arv-alpha))))
         (len : F32) (if after 560.0 (case n 2 640.0 500.0))]
@@ -145,6 +170,7 @@
             (bx1 : F32) (- x (* (fwd-x yaw) (apf p (ra-back)))) (bz1 : F32) (- z (* (fwd-z yaw) (apf p (ra-back))))]
         (ap-shadow! x y z)
         (md-place! bx1 (+ y lift) bz1 yaw (ra-scale) (apf p (ra-tip)) (apf p (ra-roll)) 0.45)
+        (when (= p 0) (md-spot! (ra-hand) (kw-hand) bx1 (+ y lift) bz1 yaw (ra-scale) (apf p (ra-tip)) (apf p (ra-roll)) 0.45))
         (md-draw!)))))
 
 ;; down for good: the engine draws nobody who is dead, so the run does (ar_show.prn). Where he fell, or under it if that was in the air

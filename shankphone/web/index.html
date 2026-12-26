@@ -10,7 +10,8 @@
 </head>
 <!-- What is on the screen is body's data-view: home, play, sheet (a pause or the settings, over whichever of the two). host.js is generated from
      shankphone/host/*.prn; there is no hand-written JavaScript. The game's picture is one canvas, alive from the first second. -->
-<body data-view="home" data-hands="touch" data-stick="left" data-mode="square" data-phase="1" data-drive="0">
+<body data-view="home" data-hands="touch" data-stick="left" data-mode="square" data-phase="1" data-drive="0" data-who="1">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ic-r0" viewBox="0 0 64 64"><path fill="#16305c" d="M0 0h64v64H0z"/><path fill="#1f4d8c" d="M64 0v64H26z"/><path fill="#3f86c9" opacity=".55" d="M8 16l10 16-10 16h7l10-16-10-16z"/><path fill="#7cc4f2" opacity=".8" d="M20 13l12 19-12 19h9l12-19-12-19z"/><path fill="#dff4ff" d="M34 9l15 23-15 23h11l15-23L45 9z"/><path fill="#fff" d="M50 5l1.6 4.4L56 11l-4.4 1.6L50 17l-1.6-4.4L44 11l4.4-1.6zM54 49l1.2 3.3 3.3 1.2-3.3 1.2L54 58l-1.2-3.3-3.3-1.2 3.3-1.2z"/></symbol><symbol id="ic-r1" viewBox="0 0 64 64"><path fill="#13284f" d="M0 0h64v64H0z"/><path fill="#1c3f78" d="M0 64L64 0v64z"/><path fill="#3d7fc4" opacity=".6" d="M3 61l25-34 9 9z"/><path fill="#79bdf0" opacity=".75" d="M8 56l24-27 5 5z"/><path fill="#a9dcff" d="M24 27l26-15-7 9z"/><path fill="#eefaff" d="M43 21l7-9 4 2-11 12z"/><path fill="#5da7e4" d="M24 27l19-6 0 5-6 14z"/><path fill="#c9ebff" d="M37 40l6-14 11-12-2 6-15 26z"/><path fill="#fff" d="M55 5l1.3 3.7L60 10l-3.7 1.3L55 15l-1.3-3.7L50 10l3.7-1.3z"/></symbol><symbol id="ic-r2" viewBox="0 0 64 64"><path fill="#132b55" d="M0 0h64v64H0z"/><path fill="#2a66a8" d="M8 58L20 8l38 34z"/><path fill="#5ea9e2" d="M8 58l22-41 19 17z"/><path fill="#b9e4ff" d="M8 58l28-31 5 5z"/><path fill="#fff" d="M31 11l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5zM49 24l1.7 4.3 4.3 1.7-4.3 1.7L49 36l-1.7-4.3L43 30l4.3-1.7zM43 13l1 2.9 2.9 1-2.9 1-1 2.9-1-2.9-2.9-1 2.9-1zM31 27l1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1zM57 44l.8 2.2 2.2.8-2.2.8L57 50l-.8-2.2L54 47l2.2-.8z"/></symbol><symbol id="ic-r3" viewBox="0 0 64 64"><path fill="#10264c" d="M0 0h64v64H0z"/><g fill="#8fd0ff"><path d="M32 3l5 17H27zM32 61l-5-17h10zM3 32l17-5v10zM61 32l-17 5V27z"/></g><g fill="#4f9bdc"><path d="M11 11l16 9-7 7zM53 11l-9 16-7-7zM53 53l-16-9 7-7zM11 53l9-16 7 7z"/></g><path fill="#e9f8ff" d="M32 18l12 7v14l-12 7-12-7V25z"/><path fill="#2a66a8" d="M32 23l8 4.6v9L32 41l-8-4.4v-9z"/><path fill="none" stroke="#fff" stroke-width="2.2" d="M32 25v14M26 28.5l12 7M38 28.5l-12 7"/></symbol><symbol id="ic-r4" viewBox="0 0 64 64"><path fill="#0f2348" d="M0 0h64v64H0z"/><path fill="#1a3a70" d="M0 38L38 0h26v26L26 64H0z"/><path fill="#6fb9ee" d="M4 60l21-27 6 6z"/><path fill="#d7f1ff" d="M25 33L61 3 31 39z"/><path fill="#fff" d="M25 33L61 3 28 36z"/><path fill="#3b7dc1" d="M4 60l21-27 3 3z"/><g fill="#eefaff"><path d="M44 34l10 1-8 4zM30 20l-1-10 4 8zM49 45l6 5-7-2zM19 15l-5-6 2 7z"/></g></symbol><symbol id="ic-r5" viewBox="0 0 64 64"><path fill="#2a1c4e" d="M0 0h64v64H0z"/><path fill="#43307a" d="M64 0v64L20 0z"/><path fill="#8a5a42" d="M8 60l-4-4 32-34 5 5z"/><path fill="#5d3a2c" d="M8 60l-2-2 32-33 3 2z"/><path fill="#e2be60" d="M31 27l6-7 7 7-6 6z"/><path fill="#c69aff" opacity=".45" d="M46 2l5 11 11 5-11 5-5 11-5-11-11-5 11-5z"/><path fill="#e6d2ff" d="M46 8l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><circle cx="46" cy="18" r="3.6" fill="#fff"/></symbol></svg>
 
 <canvas id="screen" width="1280" height="720" tabindex="-1" role="img" aria-label="The city, with a raptor running through it"></canvas>
 
@@ -21,13 +22,19 @@
   </header>
   <div class="wall">
     <h1>ARCADE</h1>
-    <p>You're the raptor, and everybody in the city wants you dead. Breed a horde of your own and see how long you last.</p>
+    <p id="home-says">Everybody in the city wants you dead. Breed a horde of your own and see how long you last.</p>
+    <!-- who you are: gf/arcade/ar_kit.prn. The one you pick is the one running behind this wall -->
+    <div class="who" role="group" aria-label="Who you play">
+      <button id="who-1" type="button" data-w="1"><img src="who-raptor.svg" alt=""><b>Raptor</b></button>
+      <button id="who-0" type="button" data-w="0"><img src="who-guns.svg" alt=""><b>With guns</b></button>
+    </div>
+    <p id="who-says"></p>
     <div class="start">
       <button id="btn-play" class="slab" type="button" disabled>Loading</button>
       <button id="btn-city" class="plain" type="button" aria-label="Which kind of city">Any city</button>
     </div>
     <div class="also"><button id="btn-square" class="small" type="button">Practice square</button><span id="home-best"></span></div>
-    <p class="keys">W and S walk, A and D turn, Q and E strafe, the arrow keys look round, Num Lock runs on by itself, Shift run, Space jump, C cover or slide. The mouse aims, its left button fires. Z ultimate, B raise your horde, G car, T pounce (or what the weapon has of its own), 1 to 8 weapons, V view. In a lift, Page Up and Page Down.</p>
+    <p class="keys">W and S walk, A and D turn, Q and E strafe, the arrow keys look round, Num Lock runs on by itself, Shift run, Space jump, C cover or slide. <span id="keys-own"></span> Z ultimate, B raise your horde, G car, V view. In a lift, Page Up and Page Down.</p>
   </div>
 </section>
 
@@ -64,6 +71,18 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14"/></svg>
     </button>
   </div>
+
+  <!-- the action bar: a press, or held to go again as soon as it may. What each cell shows is sp_bar's (gf/arcade/ar_kit.prn) -->
+  <div id="bar" class="run-only" role="group" aria-label="Action bar">
+    <button id="cell-0" class="cell" type="button" data-k="0" aria-label="Blink"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r0"/></svg><i></i><b id="cd-0"></b><kbd>1</kbd><span id="cell-word-0">Blink</span></button>
+    <button id="cell-1" class="cell" type="button" data-k="1" aria-label="Frostbolt"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r1"/></svg><i></i><b id="cd-1"></b><kbd>2</kbd><span id="cell-word-1">Frostbolt</span></button>
+    <button id="cell-2" class="cell" type="button" data-k="2" aria-label="Cone of Cold"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r2"/></svg><i></i><b id="cd-2"></b><kbd>3</kbd><span id="cell-word-2">Cone</span></button>
+    <button id="cell-3" class="cell" type="button" data-k="3" aria-label="Frost Nova"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r3"/></svg><i></i><b id="cd-3"></b><kbd>4</kbd><span id="cell-word-3">Nova</span></button>
+    <button id="cell-4" class="cell" type="button" data-k="4" aria-label="Ice Lance"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r4"/></svg><i></i><b id="cd-4"></b><kbd>5</kbd><span id="cell-word-4">Lance</span></button>
+    <button id="cell-5" class="cell" type="button" data-k="5" aria-label="Wand"><svg class="ic of1" viewBox="0 0 64 64" aria-hidden="true"><use href="#ic-r5"/></svg><i></i><b id="cd-5"></b><kbd>6</kbd><span id="cell-word-5">Wand</span></button>
+  </div>
+  <div id="cast" class="run-only" hidden><i id="cast-fill"></i><b id="cast-word">Frostbolt</b><span id="cast-left">1.4</span></div>
+  <p id="why" class="run-only" role="status"></p>
 
   <button id="btn-gun" class="gun run-only" type="button" data-do="gun" aria-label="Next weapon"><b id="gun-word">Magnum</b><span id="gun-ammo">6 / 6</span></button>
   <div class="thumb">

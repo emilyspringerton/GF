@@ -267,7 +267,7 @@
           (when (>= (now) (be i (b-bite)))
             (be! i (b-bite) (+ (now) 900)) (be! i (b-c) (now)) (bf! i (b-yaw) (norm-yaw (yaw-to (- tx (bf i (b-x))) (- tz (bf i (b-z))))))
             (if eat (do (be-hurt! t (if (= (be t (b-side)) 1) (bigo-bug-ally-bite in) 400) 2)
-                        (when (not (live? t)) (bf! i (b-fa) (+ (bf i (b-fa)) (* 0.01 (f32 (bigo-bug-meal-molt-pct))))) (be! i (b-hp) (min-i (be i (b-most)) (+ (be i (b-hp)) 80)))))
+                        (when (not (live? t)) (bf! i (b-fa) (+ (bf i (b-fa)) (* 0.01 (f32 (bigo-bug-meal-molt-pct))))) (when (not (hopeless? i)) (be! i (b-hp) (min-i (be i (b-most)) (+ (be i (b-hp)) 80))))))
                 (when (< (fabs (- (p-y 0) (bf i (b-y)))) 7.0) (hero-hurt! (be i (b-dmg)) (bf i (b-x)) (bf i (b-z)) 2 0))))
           (do (when (= (mod (+ i (/ (now) 16)) 12) 0) (be-route! i tx tz))
               (be-walk! i (if (< dd 50.0) tx (bf i (b-gx))) (if (< dd 50.0) tz (bf i (b-gz))) (* 0.34 (+ 1.0 (* 0.16 (f32 in)))) 1))))))
@@ -405,7 +405,7 @@
               ;; rot works by itself, once a second
               (when (and (< (now) (be i (b-rot))) (>= (now) (be i (b-rot-tick)))) (be! i (b-rot-tick) (+ (now) 1000)) (be-hurt! i (be i (b-rot-n)) 0))
               (when (live? i)
-                (when (and (> (now) (be i (b-frozen))) (and (not (be-flat? i)) (or (hero-up?) (< (be i (b-kind)) 6)))) (be-think! i))
-
+                (when (and (> (now) (be i (b-frozen))) (and (not (or (be-flat? i) (stunned? i))) (or (hero-up?) (< (be i (b-kind)) 6)))) (be-think! i))
+                (be-hold! i)
                 (when (and (!= (be i (b-kind)) 6) (and (!= (be i (b-kind)) 7) (and (= (be i (b-held)) 0) (not (and (= (be i (b-kind)) 1) (= (be i (b-act)) 3)))))) (be-body! i)))))))
     (be-apart!)))

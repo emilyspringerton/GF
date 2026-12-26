@@ -475,6 +475,8 @@ Claimed by GF:
 | G words 203, 204 | the engine's renderer: how much of the picture is left out at its edges while something is drawn (`cut!`) |
 | G words 207..209 | the engine's renderer: how much of a box is foot; how the ground lies to the sun; how high an island's ground is where it is being drawn |
 | G words 860..886 | ARCADE: what a ray met, the model's tint, the shoulder view, the drawing frame; 883..886 autorun and the arrow keys' look |
+| G words 887..891 | ARCADE: who you play, and the way he faces (`gf/arcade/ar_kit.prn`) |
+| `0x32C400`, `0x32C800` | in ARCADE's run: what the action bar shows (45 words), and until when each of the 96 beings is held, slowed, past mending or stunned |
 | `0x2E8000`..`0x2FAFFF` | ARCADE: the raptor, unpacked, its joints and its corners |
 | `0x500000`.. | ARCADE's build only: the wasm's own data and stack (`# global-base` in `gf/arcade.modules`) |
 | `0x090000`..`0x0BFFFF` | rigid bodies (P2) |

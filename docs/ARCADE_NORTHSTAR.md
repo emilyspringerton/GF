@@ -38,6 +38,8 @@
 
 > I want it on the scale of the llouvere in terms of square footage
 
+> *(2026-12-26, two files and no words: **GF raptor character spec v0** and the tiger shark's model. The spec stands word for word in [`GF_CHARACTERS.md`](GF_CHARACTERS.md), with where each line of it is in the game and how it is checked)*
+
 ## The rules that follow from it
 
 1. **Everything is published here and nowhere else.** SHANKPIT and PARENA are read, never written. What is needed from them is copied in
@@ -59,6 +61,7 @@
 | `ar_cover.prn` | hiding behind things and shooting from there |
 | `ar_pounce.prn` | the pounce: a move worked out whole before it is begun, like a climb |
 | `ar_hide.prn` | The Men hiding from you |
+| `ar_kit*.prn`, `ar_frost.prn`, `ar_shark.prn` | who you play, and an action bar instead of guns: [`GF_CHARACTERS.md`](GF_CHARACTERS.md) |
 | `ar_rules.prn`, `shared/cover_rules.prn` | the numbers: ARCADE's own, and those SHANKPIT and GF share |
 | `ar_world.prn` | the four questions a move may ask: what is in front, what is under, what would he stand on, is there room |
 | `ar_move.prn` | the machine: before the engine's step, after it. Also: heads bump on what is over them; nobody stands up without room |
@@ -106,7 +109,8 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ⬜ | the spray can, duels blade against blade | |
 | ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it |
 | ✅ | The Men take cover | `ar_hide.prn`: SHANKPIT's numbers and choices (`men-hide-*`). Three in four with a gun look for something between you and them, kneel behind it or step out round the end of a wall, shoot once to three times, go down again. In the streets of 27 cities half of those who look find something (one in four before the kerbs had as much along them as SHANKPIT's rule says); Garden City has the least. Not from SHANKPIT: a wall is found by asking every box, not by feeling for it |
-| GF's own | the raptor hunts | `ar_pounce.prn`, `ar_fight.prn`, `ar_raptor.prn`. **Pounce** (the button beside the thumb, T): onto whoever has the yellow ring, 34 units at the most, off a roof, over a car, out of cover; he goes down, whoever is beside him is thrown aside; kill with it and you may go again at once, else 2.6 s. Nobody there: a leap ahead. It is there with every weapon but the rifle, the katana and the hammer, which have a button of their own. **Teeth, claws, both feet**: the model's three attacks, on the run from the hips up. Dead, he falls and lies there |
+| GF's own | **the raptor casts frost** | the founder's character spec: Blink, Frostbolt, Cone of Cold, Frost Nova, Ice Lance, Wand on an action bar, Blizzard or Glacial Prison ([`GF_CHARACTERS.md`](GF_CHARACTERS.md)). The raptor with guns is still there to pick |
+| GF's own | the raptor hunts (with guns) | `ar_pounce.prn`, `ar_fight.prn`, `ar_raptor.prn`. **Pounce** (the button beside the thumb, T): onto whoever has the yellow ring, 34 units at the most, off a roof, over a car, out of cover; he goes down, whoever is beside him is thrown aside; kill with it and you may go again at once, else 2.6 s. Nobody there: a leap ahead. It is there with every weapon but the rifle, the katana and the hammer, which have a button of their own. **Teeth, claws, both feet**: the model's three attacks, on the run from the hips up. Dead, he falls and lies there |
 | ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
 | ✅ | the sea, piers, boats, islands | SHANKPIT's, island for island (`gf/arcade/ar_isles.prn`, `ar_sea.prn`; 175 islands of 12 cities checked against `bigo_isles.c`): seven kinds, each with its jetty; motorboats at the piers and jetties; swimming and diving; treasure and the crew that wants it back; maps in bottles; an outpost of The Men to clear. GF has no slopes, so where SHANKPIT has a ramp (the wreck, the wood) there is something to climb. Only you use boats |
 | ⬜ | offices and the people in them, day and night, weather, thirteen languages, runs recorded and played back | |

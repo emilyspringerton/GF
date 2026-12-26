@@ -1,5 +1,16 @@
 ## 2026-12-26
 
+- **feat(gf): the raptor casts frost** (founder: "GF raptor character spec v0", word for word in [`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md) with where each line of it is and how it is checked).
+  - **An action bar in the style of World of Warcraft**: Blink, Frostbolt, Cone of Cold, Frost Nova, Ice Lance, Wand. A global cooldown of 742 ms that starts when you press, a cooldown of its own for
+    whoever has one, a cast bar, no mana. Two rows of three under the thumb on a tablet, one row and the keys 1 to 6 with a keyboard, and a pad has them all. A button held down goes again as soon as it may.
+  - **In front means in front of the raptor**, the animal you see, not the camera: which way it faces is part of the game's own clock now, and the picture follows it.
+  - **Frost Nova holds everybody** within 44 units for 3 seconds, BIG RIG and THE DUCK too: they bite, shoot and cast, and do not take a step. Ice Lance does triple on them, and its button glows.
+  - **Two ultimates of its own**: Blizzard, which stays where it was called up, and Glacial Prison, a block of ice that nothing gets through.
+  - It rears up to cast, breathes the Cone, stamps the Nova; the wand is in its hand; ice grows round the feet of whoever is held.
+  - **You pick who you are on the first screen.** The raptor with guns is still there, unchanged.
+  - 123 checks, one or more for every line of the spec (`gf/tests/arcade_kit_test.mjs`).
+- **fix(gf): the help for a thumb's aim was never switched on.** The page only sent it when you changed from touch to a keyboard or back, so on a tablet a run began with none: now whoever is within 15 degrees of
+  where you look is taken to be who you meant, as was always intended.
 - **feat(gf): Newell University** (founder: "I want a big science facility … call it Newell University … like john wick 3 hotel crazy art level of facility with working elevators and offices and a
   gaming lounge … you can break it up into many city blocks … on the scale of the llouvere in terms of square footage").
   - **Twelve blocks at the end of the avenue you start on**, in every city: eleven buildings, eleven glass bridges over the streets, a lake with a bridge over it, and a tower that stands over the road.

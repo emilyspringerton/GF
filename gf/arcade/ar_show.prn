@@ -61,7 +61,7 @@
 (defn scarf! [] : Unit (do (fb! 0.0 6.42 0.1 0.62 0.2 0.62 (rgb 190 40 38)) (fb! 0.3 6.35 -0.6 0.2 0.3 0.12 (rgb 190 40 38)) (fb! -0.24 5.95 0.7 0.18 0.16 0.05 (rgb 20 20 22))))
 (defn cloth [(h : I32)] : I32 (case (mod (abs-i h) 9) 0 (rgb 92 104 134) 1 (rgb 156 84 72) 2 (rgb 118 126 90) 3 (rgb 178 160 126) 4 (rgb 88 80 96) 5 (rgb 70 120 124) 6 (rgb 196 176 80) 7 (rgb 150 100 130) (rgb 206 204 196)))
 (defn skins [(h : I32)] : I32 (case (mod (abs-i h) 4) 0 (rgb 232 190 156) 1 (rgb 196 146 108) 2 (rgb 140 96 70) (rgb 96 66 50)))
-(defn hit-tint [(i : I32) (c : I32)] : I32 (if (< (- (now) (be i (b-flash))) 90) (mix c (rgb 255 250 240) 170) (if (< (now) (be i (b-frozen))) (mix c (rgb 170 220 255) 190) (if (< (now) (be i (b-frost))) (mix c (rgb 130 190 250) 90) c))))
+(defn hit-tint [(i : I32) (c : I32)] : I32 (if (< (- (now) (be i (b-flash))) 90) (mix c (rgb 255 250 240) 170) (if (< (now) (be i (b-frozen))) (mix c (rgb 170 220 255) 190) (if (or (< (now) (be i (b-frost))) (halved? i)) (mix c (rgb 130 190 250) 90) c))))
 
 (defn bug! [(i : I32) (in : I32)] : Unit
   (let [c (hit-tint i (case in 1 (rgb 104 86 70) 2 (rgb 86 66 88) (rgb 116 46 50))) (s : F32) (* 0.5 (sinf (* 2.0 (bf i (b-step))))) (b : F32) (if (< (- (now) (be i (b-c))) 220) 0.7 0.0)]
@@ -187,7 +187,7 @@
           12 (do (gi! (g-pa) 150) (ground-ring! x 0.2 z r 0.9 (rgb 255 90 60)) (ground-ring! x 0.2 z (* r t) 0.6 (rgb 255 170 90)))
           13 (rod! (lerp x x1 (* 0.8 t)) (lerp y y1 (* 0.8 t)) (lerp z z1 (* 0.8 t)) (lerp x x1 (fmin2 1.0 (+ 0.2 t))) (lerp y y1 (fmin2 1.0 (+ 0.2 t))) (lerp z z1 (fmin2 1.0 (+ 0.2 t))) 0.4 (rgb 255 210 120))
           14 (do (gi! (g-pa) 255) (dotimes [k 9] (let [(e : F32) (* 0.698 (f32 k)) (o : F32) (* r (+ 0.5 (* 2.6 t))) (px : F32) (+ x (* o (cosf e))) (pz : F32) (+ z (* o (sinf e)))] (fr! px (+ y (* r (* 8.0 (* t (- 1.0 t))))) pz (* 60.0 (f32 k)) 0.0 (* r (- 0.55 (* 0.3 t)))) (fb! 0.0 0.0 0.0 0.5 0.9 0.5 (rgb 236 246 248)))) (gi! (g-pa) 170) (ground-ring! x (+ y 0.1) z (* r (+ 1.0 (* 5.0 t))) 0.5 (rgb 236 246 248)))
-          unit)))
+          (kit-flash! (load32 (fxa i 0)) x y z x1 y1 z1 r t a t0))))      ; (16 and up: ar_kit_show.prn)
     (gi! (g-pa) 255)))
 (defn things! [] : Unit
   (let [(spin : F32) (* 0.08 (f32 (bit-and (now) 1048575))) (bob : F32) (* 0.35 (sinf (* 0.004 (f32 (bit-and (now) 1048575)))))]
@@ -254,11 +254,11 @@
     (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (if (boat? c) (boat-draw! c alpha) (car-draw! c alpha))))
     (dotimes [i (be-n)] (when (!= (be i (b-kind)) 0) (be-draw! i alpha)))
     (when (not (hero-up?)) (ra-dead! alpha))
-    (prey-draw! alpha)
+    (prey-draw! alpha) (kit-draw! alpha)
     (sea-draw!) (things!) (tools-draw! alpha)
     (nu-moon!)
     (nu-lifts-draw! alpha true) (nu-draw! true)
-    (flashes!)
+    (flashes!) (block-draw! alpha)
     (when (under?) (sea-roof!))))
 
 ;; ---- over the picture: the sight, the ones you cannot see ------------------------------------------------------------------------------------------------------------------------------------------------------------------

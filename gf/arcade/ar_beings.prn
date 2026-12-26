@@ -49,12 +49,27 @@
   (let [n 0] (dotimes [i (be-n)] (when (and (is? i kind) (or (< side 0) (= (be i (b-side)) side))) (set! n (+ n 1)))) n))
 (defn be-chest [(i : I32)] : F32 (+ (bf i (b-y)) (* 0.55 (bf i (b-h)))))
 
+;; what the raptor's spells and the shark's blows do to somebody (ar_kit.prn): until when he is held where he is, goes at half his speed, cannot be
+;; mended, sees stars. 0x32C800, 96 x 16 bytes
+(defn bk-at [(i : I32) (k : I32)] : I32 (+ 3328000 (+ (shl i 4) (shl k 2))))
+(defn rooted? [(i : I32)] : Bool (< (now) (load32 (bk-at i 0))))
+(defn halved? [(i : I32)] : Bool (< (now) (load32 (bk-at i 1))))
+(defn hopeless? [(i : I32)] : Bool (< (now) (load32 (bk-at i 2))))
+(defn stunned? [(i : I32)] : Bool (< (now) (load32 (bk-at i 3))))
+(defn be-root! [(i : I32) (ms : I32)] : Unit (store32! (bk-at i 0) (max-i (load32 (bk-at i 0)) (+ (now) ms))))
+(defn be-halve! [(i : I32) (ms : I32)] : Unit (store32! (bk-at i 1) (max-i (load32 (bk-at i 1)) (+ (now) ms))))
+(defn be-wound! [(i : I32) (ms : I32)] : Unit (store32! (bk-at i 2) (max-i (load32 (bk-at i 2)) (+ (now) ms))))
+(defn be-stun! [(i : I32) (ms : I32)] : Unit (store32! (bk-at i 3) (max-i (load32 (bk-at i 3)) (+ (now) ms))))
+;; held: whatever he did this tick, he did it standing here
+(defn be-hold! [(i : I32)] : Unit
+  (when (rooted? i) (bf! i (b-x) (bf i (b-px))) (bf! i (b-z) (bf i (b-pz))) (bf! i (b-kx) 0.0) (bf! i (b-kz) 0.0)))
+
 ;; nobody comes up out of the ground: a height of 0 is wherever the ground is
 (defn be-new! [(kind : I32) (side : I32) (x : F32) (y0 : F32) (z : F32) (hp : I32) (r : F32) (h : F32) (speed : F32)] : I32
   (let [at -1 (y : F32) (fmax2 y0 (nu-floor-at x z))]
     (loop [i 0] (when (< i (be-n)) (if (= (be i (b-kind)) 0) (set! at i) (recur (+ i 1)))))
     (when (>= at 0)
-      (zero-words! (be-at at 0) 64)
+      (zero-words! (be-at at 0) 64) (zero-words! (bk-at at 0) 4)
       (be! at (b-kind) kind) (be! at (b-side) side) (be! at (b-hp) hp) (be! at (b-most) hp)
       (bf! at (b-x) x) (bf! at (b-y) y) (bf! at (b-z) z) (bf! at (b-px) x) (bf! at (b-py) y) (bf! at (b-pz) z)
       (bf! at (b-gx) x) (bf! at (b-gz) z)
@@ -101,7 +116,7 @@
   (let [(k : F32) 1.0]
     (when (< (now) (be i (b-frost))) (set! k (* k 0.55)))
     (when (< (now) (be i (b-chill))) (set! k (* k (- 1.0 (* 0.01 (f32 (bigo-cryo-slow-pct (part 10))))))))
-    k))
+    (if (halved? i) (fmin2 k (* 0.01 (f32 (kr-half-pct)))) k)))      ; (half is half: the slows do not add up)
 ;; one step towards (gx, gz), as fast as `speed`; it looks where it goes. climb: 0 low things, 1 anything
 (defn be-walk! [(i : I32) (gx : F32) (gz : F32) (speed0 : F32) (climb : I32)] : Unit
   (do (nu-way! i gx gz) (be-step! i (rf (nu-gx)) (rf (nu-gz)) speed0 climb)))      ; (inside, by the doors)
@@ -192,7 +207,7 @@
           (recur (+ j 1)))))))
 (defn be-shift! [(i : I32) (dx : F32) (dz : F32)] : Unit
   (let [(x : F32) (+ (bf i (b-x)) dx) (z : F32) (+ (bf i (b-z)) dz)]
-    (when (or (not (be-near-town? x z)) (= (be-box x (bf i (b-y)) z (bf i (b-r)) 4.0) 0)) (bf! i (b-x) x) (bf! i (b-z) z))))
+    (when (if (rooted? i) false (or (not (be-near-town? x z)) (= (be-box x (bf i (b-y)) z (bf i (b-r)) 4.0) 0))) (bf! i (b-x) x) (bf! i (b-z) z))))
 
 ;; ---- what a ray meets: its number, or -1; how far in rw-ray ---------------------------------------------------------------------------------------------------------------
 (defn g-ray-t [] : I32 860)       ; G word, F32

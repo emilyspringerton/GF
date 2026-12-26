@@ -133,7 +133,15 @@
           (set! hit true))
         (recur (+ i 1))))
     hit))
+;; A Blink puts him 33 units on between two ticks. The camera makes it up in a tenth of a second: 917..919 of the run's words, F32: how far behind it is
+(defn cam-behind [] : I32 917)
+(defn cam-keep [] : F32 0.70)
+(defn cam-glide! [(dx : F32) (dy : F32) (dz : F32)] : Unit (do (rf! 917 dx) (rf! 918 dy) (rf! 919 dz)))
+(defn cam-glide-tick! [] : Unit (dotimes [k 3] (let [(v : F32) (* (cam-keep) (rf (+ (cam-behind) k)))] (rf! (+ (cam-behind) k) (if (< (fabs v) 0.02) 0.0 v)))))
+(defn cam-off [(k : I32) (alpha : F32)] : F32 (let [(v : F32) (rf (+ (cam-behind) k))] (* v (lerp (/ 1.0 (cam-keep)) 1.0 alpha))))
 (defn arv-stand! [(alpha : F32)] : I32
+  (let [out (arv-stands! alpha)] (gf! (g-aro-x) (+ (gf (g-aro-x)) (cam-off 0 alpha))) (gf! (g-aro-z) (+ (gf (g-aro-z)) (cam-off 2 alpha))) out))
+(defn arv-stands! [(alpha : F32)] : I32
   (if (= (abi 0 (ab-st)) (st-foot))
       (arw-outside! (lerp-pos 0 0 alpha) (lerp-pos 0 1 alpha) (lerp-pos 0 2 alpha) (arw-tall 0))
       (do (gf! (g-aro-x) (lerp-pos 0 0 alpha)) (gf! (g-aro-z) (lerp-pos 0 2 alpha)) 0)))
@@ -145,7 +153,7 @@
       (gf! (g-fov) (gf (g-arv-fov)))
       (when (and (driving?) (not (in-boat?)))
         (let [c (ri (rw-car)) (e : F32) (car-eye-z c)] (gf! (g-aro-x) (+ (gf (g-aro-x)) (* e (fwd-x (cf c (c-yaw)))))) (gf! (g-aro-z) (+ (gf (g-aro-z)) (* e (fwd-z (cf c (c-yaw))))))))
-      (set-camera! (gf (g-aro-x)) (if (swimming?) (sea-eye (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z))) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye)))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
+      (set-camera! (gf (g-aro-x)) (if (swimming?) (sea-eye (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z))) (+ (+ (lerp-pos 0 1 alpha) (cam-off 1 alpha)) (gf (g-arv-eye)))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
       true))
 ;; with a gun out the view hangs over his right shoulder, so that he does not stand in front of what he shoots at; not into a wall
 (defn g-arv-side [] : I32 862)        ; F32
@@ -160,7 +168,7 @@
   (let [out (arv-stand! alpha)
         (side : F32) (arv-shoulder!)
         (hx : F32) (+ (gf (g-aro-x)) (* side (right-x (gf (g-cam-yaw)))))
-        (feet : F32) (lerp-pos 0 1 alpha)
+        (feet : F32) (+ (lerp-pos 0 1 alpha) (cam-off 1 alpha))
         (hz : F32) (+ (gf (g-aro-z)) (* side (right-z (gf (g-cam-yaw)))))
         (pitch : F32) (clamp-f (gf (g-cam-pitch)) (arv-pitch-min) (arv-pitch-max))
         (yaw : F32) (gf (g-cam-yaw))

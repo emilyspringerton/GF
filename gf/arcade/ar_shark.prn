@@ -1,0 +1,98 @@
+;; gf/arcade/ar_shark.prn -- the land shark's bar: Charge, Mortal Strike, Thunderclap, Whirlwind, Berserk; and his auto-attack, which is on no
+;; button. (docs/GF_CHARACTERS.md; a warrior of World of Warcraft's, on a skateboard, without the Rage [POL-03].) His ultimates are Unbreakable
+;; Will, as it is, and Grand Slam (SHANKPIT's Monsoon): both are ultimate!'s, in ar_rogue.prn.
+
+(defn kw-swing-next [] : I32 900) (defn kw-swing-ms [] : I32 901) (defn kw-swing-n [] : I32 902)
+(defn kw-prey [] : I32 903)              ; whom his teeth are for, + 1; 0 nobody in reach and in front
+(defn kw-ch-till [] : I32 904) (defn kw-ch-at [] : I32 905) (defn kw-ch-ms [] : I32 906) (defn kw-ch-stuck [] : I32 907) (defn kw-ch-n [] : I32 908)      ; Charge: till when at the most, at whom, since when, ticks it got nowhere, how many he got to
+(defn kw-whirl-till [] : I32 909) (defn kw-whirl-from [] : I32 910) (defn kw-whirl-k [] : I32 911)
+(defn kw-rage-till [] : I32 912) (defn kw-rage-from [] : I32 913)
+(defn kw-ms-ms [] : I32 914) (defn kw-clap-ms [] : I32 915)
+
+(defn kit-goes? [] : Bool (< (now) (ri (kw-ch-till))))           ; on his way, and nothing else till he is there
+(defn whirling? [] : Bool (< (now) (ri (kw-whirl-till))))
+(defn raging? [] : Bool (< (now) (ri (kw-rage-till))))
+
+;; within his reach and in front of him: the one you mean, else whoever is nearest of those who are
+(defn in-reach? [(i : I32)] : Bool (and (< (- (be-hero i) (bf i (b-r))) (f32 (kr-melee-u))) (< (fabs (- (bf i (b-y)) (p-y 0))) 8.0)))
+(defn before-him? [(i : I32)] : Bool (<= (face-off (yaw-to (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)))) (f32 (kr-front-deg))))
+(defn melee-pick [] : I32
+  (let [a (ri (rw-aim)) at -1 (best : F32) 1000.0]
+    (if (if (>= a 0) (if (foe? a) (and (in-reach? a) (before-him? a)) false) false) a
+        (do (dotimes [i (be-n)]
+              (when (foe? i)
+                (when (and (in-reach? i) (before-him? i))
+                  (when (and (< (be-hero i) best) (nu-clear? (p-x 0) (+ (p-y 0) 4.0) (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z)))) (set! best (be-hero i)) (set! at i)))))
+            at))))
+
+(defn shark-why [(k : I32)] : I32
+  (let [a (ri (rw-aim))]
+    (cond (kit-goes?) 7
+          (= k 0) (cond (< a 0) 3 (> (- (be-hero a) (bf a (b-r))) (f32 (kr-charge-u))) 8 (not (kit-front?)) 1 :else 0)
+          (= k 1) (cond (whirling?) 7 (>= (melee-pick) 0) 0 (< a 0) 3 (in-reach? a) 1 :else 8)
+          :else 0)))
+(defn shark-go! [(k : I32)] : Unit
+  (case k
+    0 (do (ri! (kw-ch-at) (ri (rw-aim))) (ri! (kw-ch-ms) (now)) (ri! (kw-ch-till) (+ (now) 900)) (ri! (kw-ch-stuck) 0) (snd-ui! 46))
+    1 (let [i (melee-pick)]
+        (ri! (kw-ms-ms) (now)) (ri! (kw-swing-next) (max-i (ri (kw-swing-next)) (+ (now) 500)))      ; (one blow at a time)
+        (when (>= i 0) (be-wound! i (kr-ms-ms)) (flash! 26 (bf i (b-x)) (be-chest i) (bf i (b-z)) (gf (g-face)) 0.0 0.0 3.2 320) (gi! (g-shake) (max-i (gi (g-shake)) 5))
+          (kit-blade! i) (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 0.5 0) (kit-hurt! i (kit-dmg (kr-ms-dmg)))) (snd-ui! 47))
+    2 (let [(r : F32) (f32 (kr-clap-r))]
+        (ri! (kw-clap-ms) (now))
+        (dotimes [i (be-n)] (when (foe? i) (when (and (< (- (be-hero i) (bf i (b-r))) r) (< (fabs (- (bf i (b-y)) (p-y 0))) 13.0)) (be-halve! i (kr-clap-ms)))))
+        (flash! 25 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 r 560) (gi! (g-shake) (max-i (gi (g-shake)) 8)) (snd-ui! 48))
+    3 (do (ri! (kw-whirl-from) (now)) (ri! (kw-whirl-till) (+ (now) (kr-whirl-ms))) (ri! (kw-whirl-k) 0) (snd-ui! 49))
+    (do (ri! (kw-rage-from) (now)) (ri! (kw-rage-till) (+ (now) (kr-rage-ms))) (ring! (p-x 0) (p-y 0) (p-z 0) 7.0 500) (snd-ui! 50))))
+
+;; ---- Charge: at him, as the board goes; whom he gets to sees stars ---------------------------------------------------------------------------------------------------
+;; The engine moves him, walls and kerbs as ever: he is only given the speed for it, every tick. What is lower than his chest he jumps.
+(defn shark-before! [] : Unit
+  (when (kit-goes?)
+    (let [i (ri (kw-ch-at))]
+      (if (not (foe? i)) (ri! (kw-ch-till) 0)
+          (let [(dx : F32) (- (bf i (b-x)) (p-x 0)) (dz : F32) (- (bf i (b-z)) (p-z 0)) (d : F32) (fmax2 0.1 (len2 dx dz)) (v : F32) (kr-charge-v) (ux : F32) (/ dx d) (uz : F32) (/ dz d)]
+            (when (covered?) (arcv-let-go!))
+            (set-p-in-fwd! 0 0.0) (set-p-in-strafe! 0 0.0) (set-p-crouching! 0 0)
+            (set-p-vx! 0 (* v ux)) (set-p-vz! 0 (* v uz))
+            (when (and (!= (p-on-ground 0) 0) (> (arw-face! (p-x 0) (+ (p-y 0) 1.8) (p-z 0) ux uz (fmin2 9.0 d)) 0))
+              (when (= (arw-face! (p-x 0) (+ (p-y 0) 6.2) (p-z 0) ux uz (fmin2 12.0 d)) 0) (set-p-vy! 0 0.95) (set-p-on-ground! 0 0)))
+            unit)))))
+(defn charge-tick! [] : Unit
+  (when (kit-goes?)
+    (let [i (ri (kw-ch-at)) (got : F32) (len2 (- (p-x 0) (p-px 0)) (- (p-z 0) (p-pz 0)))]
+      (ri! (kw-last) (now))
+      (cond
+        (not (foe? i)) (ri! (kw-ch-till) 0)
+        (< (- (be-hero i) (bf i (b-r))) 3.4)
+          (do (ri! (kw-ch-till) 0) (ri+! (kw-ch-n) 1) (set-p-vx! 0 (* 0.12 (p-vx 0))) (set-p-vz! 0 (* 0.12 (p-vz 0)))
+              (be-stun! i (kr-charge-ms)) (when (and (= (be i (b-kind)) 1) (= (be i (b-act)) 1)) (be! i (b-act) 0))      ; (a bite he had begun is off)
+              (flash! 24 (bf i (b-x)) (+ (bf i (b-y)) (bf i (b-h))) (bf i (b-z)) 0.0 0.0 0.0 1.6 (kr-charge-ms)) (gi! (g-hitmark) 12) (gi! (g-shake) (max-i (gi (g-shake)) 6)) (ri! (kw-swing-next) (min-i (ri (kw-swing-next)) (now))) (snd-ui! 30))
+        :else (do (ri! (kw-ch-stuck) (if (< got 0.5) (+ (ri (kw-ch-stuck)) 1) 0)) (when (> (ri (kw-ch-stuck)) 5) (ri! (kw-ch-till) 0)))))))
+
+;; ---- Whirlwind: eight times round, and he goes where he likes meanwhile -------------------------------------------------------------------------------------------------
+(defn whirl-tick! [] : Unit
+  (when (and (> (ri (kw-whirl-till)) 0) (< (ri (kw-whirl-k)) (kr-whirl-hits)))
+    (when (>= (now) (+ (ri (kw-whirl-from)) (/ (* (ri (kw-whirl-k)) (kr-whirl-ms)) (kr-whirl-hits))))
+      (let [(r : F32) (f32 (kr-whirl-r)) (y : F32) (+ (p-y 0) 3.4)]
+        (ri+! (kw-whirl-k) 1) (ri! (kw-last) (now))
+        (dotimes [i (be-n)]
+          (when (foe? i)
+            (when (and (< (- (be-hero i) (bf i (b-r))) r) (< (fabs (- (bf i (b-y)) (p-y 0))) 11.0))
+              (when (nu-clear? (p-x 0) y (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z))) (kit-hurt! i (kit-dmg (kr-whirl-dmg)))))))
+        (cars-ray! (p-x 0) (+ (p-y 0) 2.0) (p-z 0) (fwd-x (gf (g-face))) 0.0 (fwd-z (gf (g-face))) 8.0 (kr-whirl-dmg))
+        (nu-touch! (p-x 0) (p-y 0) (p-z 0) 6.0 5.0)
+        (flash! 23 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 r 360) (snd-ui! 6)))))
+
+;; ---- auto-attack [BEH-21]: on its own clock, while there is somebody in reach and in front ----------------------------------------------------------------------------------
+(defn swing-tick! [] : Unit
+  (let [i (if (or (whirling?) (or (kit-goes?) (or (driving?) (not (or (= (abi 0 (ab-st)) (st-foot)) (covered?)))))) -1 (melee-pick)) next (ri (kw-swing-next))]
+    (ri! (kw-prey) (+ i 1))
+    (when (and (>= i 0) (>= (now) next))
+      (ri! (kw-swing-next) (+ (if (< (- (now) next) 16) next (now)) (kr-swing-ms)))      ; (what is left over of a tick is not lost)
+      (ri! (kw-swing-ms) (now)) (ri+! (kw-swing-n) 1) (ri! (kw-shot) 1)
+      (flash! 26 (bf i (b-x)) (be-chest i) (bf i (b-z)) (gf (g-face)) 1.0 0.0 1.8 220)
+      (kit-blade! i) (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 0.25 0)
+      (kit-hurt! i (kit-dmg (kr-swing-dmg))) (snd-ui! 51))))
+
+(defn shark-after! [] : Unit (do (charge-tick!) (whirl-tick!) (swing-tick!)))

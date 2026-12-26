@@ -41,7 +41,7 @@
     (when (!= act 5) (bf! i (b-y) (gnd-y (bf i (b-x)) (bf i (b-z)))))
     (when (> gone 420.0) (ri! (rg 0) 0) (be-away! i))
     ;; you hid from him long enough: he mends
-    (when (and (> (- (now) (be i (b-last))) (rig-mend-after-ms)) (and (> gone (f32 (rig-lose-m))) (= (mod (now) 1024) 0))) (be! i (b-hp) (min-i (be i (b-most)) (+ (be i (b-hp)) (/ (* (be i (b-most)) (rig-mend-permille)) 1000)))))
+    (when (and (> (- (now) (be i (b-last))) (rig-mend-after-ms)) (and (> gone (f32 (rig-lose-m))) (and (not (hopeless? i)) (= (mod (now) 1024) 0)))) (be! i (b-hp) (min-i (be i (b-most)) (+ (be i (b-hp)) (/ (* (be i (b-most)) (rig-mend-permille)) 1000)))))
     (case act
       1 (when (>= (now) (be i (b-until))) (be! i (b-act) 0) (gi! (g-shake) 12))
       2 (do (when (< (abs-i (- (be i (b-until)) (now))) 300) unit)
@@ -82,7 +82,7 @@
           3 (do (be! i (b-act) 4) (be! i (b-until) (+ (now) (rig-leap-wind-ms))) (snd-ui! 26))
           ;; walk: he stays by his car park
           (let [back (> gone (f32 (rig-lose-m))) (gx : F32) (if back hx (p-x 0)) (gz : F32) (if back hz (p-z 0)) (w : F32) (yaw-to (- gx (bf i (b-x))) (- gz (bf i (b-z)))) (o : F32) (arv-dyaw yaw w) (l : F32) (len2 (- gx (bf i (b-x))) (- gz (bf i (b-z))))
-                (sp : F32) (* (/ (f32 (rig-step-m mad)) (f32 (rig-step-ms mad))) 16.0) (nx : F32) (+ (bf i (b-x)) (* sp (fwd-x yaw))) (nz : F32) (+ (bf i (b-z)) (* sp (fwd-z yaw)))]
+                (sp : F32) (* (if (halved? i) (* 0.01 (f32 (kr-half-pct))) 1.0) (* (/ (f32 (rig-step-m mad)) (f32 (rig-step-ms mad))) 16.0)) (nx : F32) (+ (bf i (b-x)) (* sp (fwd-x yaw))) (nz : F32) (+ (bf i (b-z)) (* sp (fwd-z yaw)))]
             (bf! i (b-yaw) (norm-yaw (+ yaw (clamp-f o (- 0.0 turn) turn))))
             (when (and (> l (f32 (rig-close-m))) (< (fabs o) 60.0))
               (when (< (fmax2 (fabs (- nx hx)) (fabs (- nz hz))) (+ 100.0 (f32 (rig-leash-m)))) (bf! i (b-x) nx) (bf! i (b-z) nz)
@@ -113,7 +113,7 @@
           (ri! (dk 3) (+ (now) 3000)) (ri! (dk 4) (+ (now) (duck-quack-first-ms))) (ri! (dk 5) (+ (now) 7000)) (ri! (dk 6) 0) (ri! (dk 7) (+ (now) 9000))))))))
 (defn duck-fell! [(i : I32) (yours : Bool)] : Unit
   (do (ri! (dk 2) 0) (ri! (rw-duck-down) 1) (ri! (rw-raptor-next) 0) (pay! (duck-xp (bigo-xp-to-next (ri (rw-level)))) (duck-flow)) (ri+! (rw-bosses) (duck-score)) (toast! 29 0)
-      (ri! (rw-legend) (duck-blade (rr 1000))) (toast! 38 (ri (rw-legend))) (gi! (want-weapon) (w-katana)) (gi! (g-cmd-weapon) (w-katana)) (set-p-weapon! 0 (w-katana))
+      (ri! (rw-legend) (duck-blade (rr 1000))) (toast! 38 (ri (rw-legend))) (when (not (kit?)) (gi! (want-weapon) (w-katana)) (gi! (g-cmd-weapon) (w-katana)) (set-p-weapon! 0 (w-katana)))      ; (with a bar, it is in his own hands: ar_kit.prn kit-blade!)
       (dotimes [j (be-n)] (when (or (= (be j (b-kind)) 11) (is? j 10)) (be-hurt! j 9999 2)))
       (dotimes [k (duck-packs)] (drop! 3 1 (+ (bf i (b-x)) (* 7.0 (cosf (* 1.6 (f32 k))))) (bf i (b-y)) (+ (bf i (b-z)) (* 7.0 (sinf (* 1.6 (f32 k)))))))))
 (defn egg! [(x : F32) (z : F32)] : Unit
@@ -159,7 +159,7 @@
       3 (when done (be! i (b-act) 0) (ri! (dk 5) (+ (now) (duck-yank-gap-ms ph)))
           (let [(a : F32) (bf i (b-yaw)) (ax : F32) (- (p-x 0) x) (az : F32) (- (p-z 0) z) (along : F32) (+ (* ax (fwd-x a)) (* az (fwd-z a))) (across : F32) (fabs (- (* ax (fwd-z a)) (* az (fwd-x a)))) hit (and (> along 0.0) (and (< along (f32 (duck-yank-m))) (< across (* 0.1 (f32 (duck-yank-wide-dm))))))]
             (flash! 4 x (+ (bf i (b-y)) 8.0) z (+ x (* (if hit along (f32 (duck-yank-m))) (fwd-x a))) (if hit (+ (p-y 0) 3.0) (+ (bf i (b-y)) 3.0)) (+ z (* (if hit along (f32 (duck-yank-m))) (fwd-z a))) 0.8 300)
-            (when (and hit (not (driving?))) (hero-hurt! (duck-yank-damage) x z 7 0) (let [(l : F32) (fmax2 1.0 d) (r : F32) (f32 (duck-yank-to-m)) (nx : F32) (+ x (* r (/ ax l))) (nz : F32) (+ z (* r (/ az l)))] (when (arw-free? nx (p-y 0) nz (c-player-height)) (set-p-x! 0 nx) (set-p-z! 0 nz))))))
+            (when (and hit (not (or (driving?) (blocked?)))) (hero-hurt! (duck-yank-damage) x z 7 0) (let [(l : F32) (fmax2 1.0 d) (r : F32) (f32 (duck-yank-to-m)) (nx : F32) (+ x (* r (/ ax l))) (nz : F32) (+ z (* r (/ az l)))] (when (arw-free? nx (p-y 0) nz (c-player-height)) (set-p-x! 0 nx) (set-p-z! 0 nz))))))
       4 (when done (be! i (b-act) 0) (ri! (dk 6) (+ (now) (duck-peck-gap-ms))) (gi! (g-shake) 5) (be! i (b-c) (now)) (when (and (< (- d 4.0) (f32 (duck-peck-m))) (< (- (p-y 0) (bf i (b-y))) 12.0)) (hero-hurt! (duck-peck-damage ph) x z 7 0))
           (dotimes [j (be-n)] (when (and (is? j 1) (and (= (be j (b-side)) 1) (< (be-dist j x z) 14.0))) (be-hurt! j (duck-peck-clone) 2))))
       5 (when done (be! i (b-act) 0) (ri! (dk 7) (+ (now) (duck-lift-gap-ms))) (dotimes [e (be-n)] (when (is? e 11) (when (< (be-hero e) 70.0) (hatch! e)))))

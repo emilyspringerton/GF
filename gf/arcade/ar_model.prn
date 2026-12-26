@@ -159,6 +159,12 @@
           (md-kf! o 1 (+ y (* scale sy)))
           (md-kf! o 2 (+ z (* scale (- (* s (- 0.0 sx)) (* c rz))))))))))
 
+;; where joint j has ended up, put down the same way: into the run's words k..k+2
+(defn md-spot! [(j : I32) (k : I32) (x : F32) (y : F32) (z : F32) (yaw : F32) (scale : F32) (pitch : F32) (roll : F32) (pivot : F32)] : Unit
+  (let [m (md-jm j) (r : F32) (* (- 0.0 yaw) 0.0174533) (c : F32) (cosf r) (s : F32) (sinf r) (cp : F32) (cosf pitch) (sp : F32) (sinf pitch) (cr : F32) (cosf roll) (sr : F32) (sinf roll)
+        (px : F32) (md-kf m 9) (qy : F32) (- (md-kf m 10) pivot) (pz : F32) (md-kf m 11) (ry : F32) (+ (* qy cp) (* pz sp)) (rz : F32) (- (* pz cp) (* qy sp)) (sx : F32) (- (* px cr) (* ry sr)) (sy : F32) (+ (+ (* px sr) (* ry cr)) pivot)]
+    (rf! k (+ x (* scale (+ (* c (- 0.0 sx)) (* s rz))))) (rf! (+ k 1) (+ y (* scale sy))) (rf! (+ k 2) (+ z (* scale (- (* s (- 0.0 sx)) (* c rz)))))))
+
 (defn g-md-tint [] : I32 861)          ; a colour laid over the animal's own, 0 none: the ones that are not you
 ;; (with a top byte of 254 the colour is all there is: a statue)
 (defn md-color [(k : I32)] : I32 (let [t (gi (g-md-tint))] (cond (= t 0) (rd-color k) (= (ushr t 24) 254) (shade (bit-or t (opaque)) (+ 200 (* 14 (bit-and k 3)))) :else (mix (rd-color k) t 150))))

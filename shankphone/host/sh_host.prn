@@ -74,7 +74,7 @@
   (do (set! stick-id -1) (set! lx 0.0) (set! ly 0.0) (knob!) (class! "stick" "live" false)
       (js/set! (js/get (el "stick") "style") "translate" "none")
       (set! look-id -1) (set! chord false) (set! held (js/obj))
-      (class! "btn-run" "down" false) (class! "btn-slide" "down" false) (class! "btn-jump" "down" false)
+      (class! "btn-run" "down" false) (class! "btn-slide" "down" false) (class! "btn-jump" "down" false) (cells-off!)
       (when (not (js/null? x))
         (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0) (fire! false)
             (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_steer" 0) (js/call x "sp_cam_run" 0)))))
@@ -367,7 +367,7 @@
   (do
     (set! x (js/get (js/get result "instance") "exports"))
     (set! mem (js/get x "memory"))
-    (js/call x "sp_init")
+    (js/call x "sp_init") (js/call x "sp_who" who)
     (set! image (js/new "ImageData" (js/new "Uint8ClampedArray" (js/get mem "buffer") (js/call x "sp_fb_addr") 921600) 640 360))
     (js/call x "sp_attract")
     (fight-ready!)

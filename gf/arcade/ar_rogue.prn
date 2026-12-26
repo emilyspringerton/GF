@@ -18,8 +18,9 @@
 (defn hero-heal! [(n : I32)] : Unit
   (when (and (hero-up?) (= (ri (rw-borrow-until)) 0)) (set-p-health! 0 (min-i (ri (rw-max-hp)) (+ (p-health 0) n)))))
 ;; everything that hurts you comes through here. through: 1 = the shield does not stop it (rot). by: a kind, for the last screen
-(defn hero-hurt! [(dmg0 : I32) (fx1 : F32) (fz1 : F32) (by : I32) (through : I32)] : Unit
-  (when (and (hero-up?) (and (= (ri (rw-phase)) 1) (= (ri (rw-god)) 0)))
+(defn hero-hurt! [(dmg1 : I32) (fx1 : F32) (fz1 : F32) (by : I32) (through : I32)] : Unit
+  (let [dmg0 (if (raging?) (pct dmg1 (kr-rage-takes)) dmg1)]      ; (Berserk: ar_shark.prn)
+  (when (and (hero-up?) (and (= (ri (rw-phase)) 1) (and (= (ri (rw-god)) 0) (not (blocked?)))))      ; (frozen solid: ar_frost.prn)
     (if (< (now) (ri (rw-will-until)))
         (when (>= (ri (rw-will-tier)) 3)
           (dotimes [i (be-n)] (when (and (foe? i) (< (be-hero i) 10.0)) (be-hurt! i 9999 0))))
@@ -38,7 +39,7 @@
           (when (<= (p-health 0) 0)
             (if (and (has? 4) (and (= (ri (rw-borrow-until)) 0) (> (ri (rw-max-hp)) (bigo-borrowed-cost))))
                 (do (ri! (rw-borrow-until) (+ (now) (bigo-borrowed-ms))) (ri! (rw-borrow-from) (ri (rw-kills))) (set-p-health! 0 1) (toast! 4 0))
-                (hero-die!)))))))
+                (hero-die!))))))))
 (defn borrowed-tick! [] : Unit
   (when (!= (ri (rw-borrow-until)) 0)
     (cond (>= (- (ri (rw-kills)) (ri (rw-borrow-from))) (bigo-borrowed-kills))
@@ -112,9 +113,9 @@
 
 ;; ---- somebody is hurt, somebody dies ----------------------------------------------------------------------------------------------------------------------------------------
 ;; by: 0 you, 1 yours, 2 the city itself (nobody is paid)
-(defn be-hurt! [(i : I32) (n0 : I32) (by : I32)] : Unit
+(defn be-hurt! [(i : I32) (n1 : I32) (by : I32)] : Unit
   (when (live? i)
-    (let [k (be i (b-kind)) n (cond (= k 6) (rig-takes i n0) (= k 7) (min-i n0 (duck-hit-cap)) :else n0)]
+    (let [n0 (if (= by 0) (if (raging?) (pct n1 (kr-rage-deals)) n1) n1) k (be i (b-kind)) n (cond (= k 6) (rig-takes i n0) (= k 7) (min-i n0 (duck-hit-cap)) :else n0)]
       (be! i (b-flash) (now)) (be! i (b-by) by) (be! i (b-last) (now))
       (when (and (= by 0) (= k 1)) (be! i (b-tgt) -1))
       (when (and (= k 7) (duck-shrugs? i)) (set! n 0))
@@ -279,8 +280,8 @@
         (when (>= b 0) (shell-at! b (f32 (bigo-cannon-radius lv)) (w-dmg 2)))))))
 (defn hero-speed [] : F32 (len2 (p-vx 0) (p-vz 0)))
 (defn pack-tick! [] : Unit
-  (let [drv (driving?) w (p-weapon 0) am (if (> (wpn-ammo-max w) 0) (ammo 0 w) 1) trig (or drv (and (hero-up?) (!= (gi (g-cmd-fire)) 0)))
-        shot (and (not drv) (and (> (p-is-shooting 0) 0) (= (ri (rw-was-shot)) 0))) last (and shot (and (= (ri (rw-last-ammo)) 1) (= am 0))) fight (fight-card) (range : F32) (w-range 0)]
+  (let [drv (driving?) w (p-weapon 0) am (if (> (wpn-ammo-max w) 0) (ammo 0 w) 1) bar (kit?) trig (or drv (if bar (kit-fights?) (and (hero-up?) (!= (gi (g-cmd-fire)) 0))))
+        shot (and (not drv) (if bar (> (ri (kw-shot)) 0) (and (> (p-is-shooting 0) 0) (= (ri (rw-was-shot)) 0)))) last (and shot (and (= (ri (rw-last-ammo)) 1) (= am 0))) fight (fight-card) (range : F32) (w-range 0)]
     (ri! (rw-was-shot) (p-is-shooting 0)) (ri! (rw-last-ammo) am)
     (if (has? 7)
         (if trig
@@ -383,10 +384,10 @@
   (let [kinds 0]
     (dotimes [n most]
       (let [m 0 got -1]
-        (dotimes [c 13] (when (and (not (has? c)) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (set! m (+ m 1))))
+        (dotimes [c 13] (when (and (not (or (has? c) (kit-cannot? c))) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (set! m (+ m 1))))
         (when (> m 0)
           (let [pick (rr m)]
-            (dotimes [c 13] (when (and (not (has? c)) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (when (= pick 0) (set! got c)) (set! pick (- pick 1))))
+            (dotimes [c 13] (when (and (not (or (has? c) (kit-cannot? c))) (and (not (choice-has? c)) (= (bit-and (ushr kinds (bigo-card-kind c)) 1) 0))) (when (= pick 0) (set! got c)) (set! pick (- pick 1))))
             (when (>= got 0) (set! kinds (bit-or kinds (shl 1 (bigo-card-kind got)))) (choice! got))))))))
 (defn offer! [(from : I32)] : Unit
   (do
@@ -416,8 +417,9 @@
             (ri! (rw-phase) 1) (pause-set!) (snd-ui! 18) (offers-tick!) 1))))
 
 ;; ---- the ultimate ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn ultimate! [] : I32
-  (let [u (ri (rw-ult)) tier0 (min-i 3 (/ (ri (rw-flow)) 100))
+(defn ultimate! [] : I32 (if (blocked?) (do (block-out!) 1) (ultimate-go!)))      ; (in the ice, the same button lets him out)
+(defn ultimate-go! [] : I32
+  (let [ult (ri (rw-ult)) u (if (= ult 8) 5 ult) tier0 (min-i 3 (/ (ri (rw-flow)) 100))
         tier (if (> tier0 0) tier0
                  (if (or (not (has? 6)) (or (!= (ri (rw-borrow-until)) 0) (< (- (now) (ri (rw-blood-ms))) (bigo-blood-gap-ms)))) 0
                      (if (<= (p-health 0) (bigo-blood-price)) (do (toast! 6 0) 0) (do (set-p-health! 0 (- (p-health 0) (bigo-blood-price))) (ri! (rw-blood-ms) (now)) 1))))
@@ -438,11 +440,12 @@
             2 (do (ri! (rw-will-until) (+ (now) ms)) (ri! (rw-will-tier) tier) (when (>= tier 2) (hero-heal! 40)) (ring! x y z 8.0 900))
             3 (do (dotimes [i (be-n)] (when (and (foe? i) (< (be-hero i) r)) (be-hurt! i dmg 0))) (ring! x y z r 900))
             4 (do (hero-heal! (/ (* dmg (ri (rw-max-hp))) 100)) (ring! x y z 14.0 900))
+            6 (blizzard! tier) 7 (block! tier)      ; (the raptor's own two: ar_frost.prn; the shark's Grand Slam is SHANKPIT's Monsoon, 5)
             (do (dotimes [i (be-n)]
                   (when (and (foe? i) (< (be-hero i) r))
                     (be-knock! i (- (bf i (b-x)) x) (- (bf i (b-z)) z) (+ 1.4 (* 0.09 (- r (be-hero i)))) 900) (be-hurt! i dmg 0)))
                 (ring! x y z r 600)))
-          (toast! (+ 40 u) (* tier 100)) (snd-ui! 22) (gi! (g-shake) 10)
+          (toast! (+ 40 ult) (* tier 100)) (snd-ui! 22) (gi! (g-shake) 10)
           tier))))
 (defn freeze-tick! [] : Unit
   (when (and (!= (ri (rw-freeze-until)) 0) (>= (now) (ri (rw-freeze-until))))
@@ -465,11 +468,13 @@
     (arv-third!)
     (dotimes [w 6] (set-ammo! 0 w (wpn-ammo-max w)))
     (set-p-weapon! 0 (w-magnum)) (gi! (want-weapon) (w-magnum))
+    (kit-begin!) (when (kit?) (set-p-weapon! 0 (w-knife)) (gi! (want-weapon) (w-knife)))      ; (whoever has a bar has no guns: ar_kit.prn)
     (ri! (rw-z-next) 400) (ri! (rw-cit-next) 0) (ri! (rw-hound-next) 60000) (ri! (rw-raptor-next) 0)
     (foes-begin!) (cars-begin!)
-    ;; three ultimates of the six
+    ;; three ultimates of the six; whoever has a bar has two of his own
     (ri! (rw-choice-n) 0) (dotimes [k 3] (ri! (+ (rw-choice) k) -1))
-    (loop [g 0] (when (and (< (ri (rw-choice-n)) 3) (< g 200)) (let [u (+ 100 (rr 6))] (when (not (choice-has? u)) (choice! u))) (recur (+ g 1))))
+    (when (kit?) (choice! (+ 100 (kit-ult 0))) (choice! (+ 100 (kit-ult 1))))
+    (loop [g (if (kit?) 200 0)] (when (and (< (ri (rw-choice-n)) 3) (< g 200)) (let [u (+ 100 (rr 6))] (when (not (choice-has? u)) (choice! u))) (recur (+ g 1))))
     (ri! (rw-phase) 0) (pause-set!)))
 (defn bigo-hero-hp [] : I32 100)
 (defn run-end! [] : Unit
@@ -486,7 +491,7 @@
   (when (= (ri (rw-phase)) 1)
     (cars-drive!) (nu-lifts!) (nu-lands!)
     (when (hero-up?)
-      (aim-tick!) (jets-tick!) (wallclimb-tick!)
+      (aim-tick!) (kit-before!) (jets-tick!) (wallclimb-tick!)
       ;; empty: it loads itself
       (when (and (> (wpn-ammo-max (p-weapon 0)) 0) (and (<= (ammo 0 (p-weapon 0)) 0) (= (p-reload-timer 0) 0))) (set-p-in-reload! 0 1)))))
 (defn run-after! [] : Unit
@@ -496,7 +501,7 @@
     (when (= (ri (rw-phase)) 1)
       (swim-tick!) (stride-tick!) (isles-tick!)
       (nu-crash!) (town-follow! (p-x 0) (p-z 0)) (nu-follow! (p-x 0) (p-y 0) (p-z 0)) (nu-people!)
-      (beat-tick!) (claws-tick!) (arrows-tick!) (towers-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
+      (beat-tick!) (claws-tick!) (kit-after!) (arrows-tick!) (towers-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
     (cars-tick!) (foes-tick!)
     (when (= (ri (rw-phase)) 1)
       (freeze-tick!) (body-tick!)
