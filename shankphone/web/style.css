@@ -114,8 +114,10 @@ body[data-mode="run"] #btn-slide { right: 224px; bottom: 0; width: 68px; height:
 body[data-mode="run"] #btn-run { right: 110px; bottom: 98px; width: 72px; height: 72px; font-size: 15px; } body[data-mode="run"] #btn-run .sign { width: 22px; height: 22px; }
 #btn-ult { right: 12px; bottom: 128px; } #btn-ult #ult-ring { stroke: #7ce0ff; stroke-dasharray: 100 100; } #btn-ult.ready, #btn-raise.ready, #btn-rocket.ready, #btn-special.ready { background: var(--yellow); color: var(--slate); } #btn-ult.ready .breath circle { stroke: rgba(43, 48, 68, .25); } #btn-ult.ready #ult-ring { stroke: var(--slate); }
 #btn-car .w1, #btn-car .w2, #btn-car[data-what="1"] .w0, #btn-car[data-what="2"] .w0 { display: none; } #btn-car[data-what="1"] .w1, #btn-car[data-what="2"] .w2 { display: block; } #btn-car[data-what="2"] { background: var(--yellow); color: var(--slate); }
-#btn-raise { right: 196px; bottom: 84px; width: 74px; height: 74px; font-size: 16px; } #btn-car { right: 106px; bottom: 182px; width: 74px; height: 74px; font-size: 16px; } #btn-rocket { right: 18px; bottom: 222px; width: 74px; height: 74px; font-size: 15px; }
-#btn-special { right: 284px; bottom: 84px; width: 74px; height: 74px; font-size: 14px; }
+#btn-raise { right: 282px; bottom: 78px; width: 74px; height: 74px; font-size: 16px; } #btn-car { right: 106px; bottom: 182px; width: 74px; height: 74px; font-size: 16px; } #btn-rocket { right: 18px; bottom: 222px; width: 74px; height: 74px; font-size: 15px; }
+/* the raptor's own button, next to the thumb: it is what he does best */
+#btn-special { right: 190px; bottom: 80px; width: 82px; height: 82px; font-size: 16px; } #btn-special.wait { opacity: .55; }
+#btn-special .w1, #btn-special[data-what="1"] .w0 { display: none; } #btn-special[data-what="1"] .w1 { display: block; }
 #btn-raise .sign, #btn-car .sign, #btn-rocket .sign, #btn-special .sign { width: 24px; height: 24px; }
 /* at the wheel: the stick is the wheel and the pedals, and most of the rest has nothing to do */
 body[data-drive="1"] :is(#btn-fire, #btn-jump, #btn-slide, #btn-run, #btn-raise) { display: none; }
@@ -179,7 +181,7 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   .hand { grid-template-columns: minmax(0, 420px); gap: 12px; } .card { min-height: 0; padding: 20px 18px 14px; } #cards { align-content: center; } #cards-sub { margin-bottom: 14px; }
   .gun { bottom: calc(var(--foot) + 21vh + 148px); left: 24%; } #stick { left: 14px; } #boss { bottom: 52vh; width: 60vw; } body[data-mode="run"] #tip { top: calc(var(--top) + 116px); left: 18px; right: 18px; max-width: none; }
   body[data-mode="run"] .corner { top: calc(50vh - 62px); } .bars { width: min(178px, 44vw); }
-  body[data-mode="run"] #btn-slide { right: 196px; bottom: 188px; } #btn-raise { right: 106px; bottom: 182px; } #btn-car { right: 18px; bottom: 306px; } #btn-special { right: 106px; bottom: 266px; } body[data-drive="1"] #btn-car { bottom: 0; }
+  body[data-mode="run"] #btn-slide { right: 196px; bottom: 188px; } #btn-raise { right: 106px; bottom: 272px; } #btn-car { right: 18px; bottom: 306px; } #btn-special { right: 104px; bottom: 182px; } body[data-drive="1"] #btn-car { bottom: 0; }
   #hurt { top: 25vh; } #warn { top: 17vh; } #fare { top: 42vh; } dl { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

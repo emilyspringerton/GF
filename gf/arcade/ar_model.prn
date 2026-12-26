@@ -80,6 +80,19 @@
         (md-q! pb (+ (* g (md-kf pa 0)) (* w (md-kf pb 0))) (+ (* g (md-kf pa 1)) (* w (md-kf pb 1)))
                   (+ (* g (md-kf pa 2)) (* w (md-kf pb 2))) (+ (* g (md-kf pa 3)) (* w (md-kf pb 3))))))))
 
+;; slot 1 laid over slot 0, w of it: every joint, or only from the hips up (what bites and claws, while the legs go on running)
+(defn md-upper? [(j : I32)] : Bool (or (and (>= j 2) (<= j 7)) (or (and (>= j 11) (<= j 14)) (and (>= j 20) (<= j 23)))))
+(defn md-lay! [(w : F32) (all : Bool)] : Unit
+  (let [a (md-slot 1) b (md-slot 0) (h : F32) (- 1.0 w)]
+    (when all (dotimes [i 3] (md-kf! b i (+ (* w (md-kf a i)) (* h (md-kf b i))))))
+    (dotimes [j (rd-joints)]
+      (when (or all (md-upper? j))
+        (let [pa (+ a (+ 16 (* j 16))) pb (+ b (+ 16 (* j 16)))
+              (d : F32) (+ (+ (* (md-kf pa 0) (md-kf pb 0)) (* (md-kf pa 1) (md-kf pb 1))) (+ (* (md-kf pa 2) (md-kf pb 2)) (* (md-kf pa 3) (md-kf pb 3))))
+              (g : F32) (if (< d 0.0) (- 0.0 w) w)]
+          (md-q! pb (+ (* g (md-kf pa 0)) (* h (md-kf pb 0))) (+ (* g (md-kf pa 1)) (* h (md-kf pb 1)))
+                    (+ (* g (md-kf pa 2)) (* h (md-kf pb 2))) (+ (* g (md-kf pa 3)) (* h (md-kf pb 3)))))))))
+
 ;; a turn more for one joint, about its own up (y) and side (x) axes, radians: the head that looks where you look
 (defn md-turn! [(j : I32) (yaw : F32) (pitch : F32)] : Unit
   (let [q (+ (md-slot 0) (+ 16 (* j 16)))

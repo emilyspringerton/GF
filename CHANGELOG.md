@@ -1,3 +1,17 @@
+## 2026-12-26
+
+- **feat(gf): the raptor hunts, and The Men hide** (founder: "ok", to: The Men with guns, against "cover and the raptor's claws, teeth and pounce, which your model already has animations for").
+  - **Pounce** (`gf/arcade/ar_pounce.prn`; the button beside the thumb, or T). Whoever has the yellow ring under him is the one: up to 34 units, off a roof, over a car, out of cover, and he comes
+    down where that one will be. He goes down, whoever stands beside him is thrown aside, and citizens are left alone. Kill with it and you may go again at once; else it takes 2.6 seconds.
+    Nobody there: a leap ahead. It is there with every weapon except the rifle, the katana and the hammer, whose button is their own.
+  - **Teeth, claws and both feet are to be seen now**: the model's three attacks, laid over his legs when he is running. He snarls when he goes.
+  - **Dead, he falls down**, and you look down at him. He used to vanish, and the view dropped into the road: the engine draws nobody who is dead.
+  - **The Men take cover** (`gf/arcade/ar_hide.prn`), SHANKPIT's `men-hide` rules: a car, a barrier, a planter, crates, the end of a wall. They kneel, come up, shoot once to three times and go down.
+    Go round them, or over: a pounce does not mind the car.
+  - **More along the kerbs**: as much to a block as SHANKPIT's rule says; it was half of that, and only one in four of The Men who looked found anything. Half of them do now.
+  - Fixed on the way: sliding into cover up a bank, his feet stayed at the height he came from.
+  - On foot nothing changed (`arcade_feel_test`: 3,700 ticks, the same bits). Not tried on a real tablet.
+
 ## 2026-12-25
 
 - **fix(gf): cars you can drive, and look at** (founder: "the cars like reverse enhance the geometry decimates as you get closer and you cant drive").

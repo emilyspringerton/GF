@@ -4,7 +4,9 @@
 ;;     standing      idle_stand, and every so often idle_check_behind       walking, running   walk, run, as fast as the ground goes by
 ;;     kneeling      sneak1; sliding is the same, tipped back               in the air         jump, by how fast it rises or falls
 ;;     over          hop                                                    up                 climb, then the landing of jump
-;; (sneak2, attack1..3 and death are in the wasm too, waiting for somebody to hunt.)
+;;     biting        attack1, attack2, attack3, laid over whatever the legs do    pouncing          attack3, then teeth
+;;     dead          death, once
+;; (sneak2 is in the wasm too.)
 ;; Drawing only: the body the engine moves is the same body as before, and the same tests hold.
 ;;
 ;; Two things a raptor needs that a man does not. It looks where it goes: walk sideways and the animal turns that way, while the steering
@@ -52,6 +54,8 @@
         (if (< t (* (ar-up-rise) 0.86))
             (ra-hold! p (rc-climb) (* t 1500.0))
             (ra-hold! p (rc-jump) (+ 1050.0 (* 450.0 (clamp-f (/ (- t 0.6) 0.4) 0.0 1.0)))))
+      (= st (st-pounce))      ; off both feet, claws first; nose up on the way up, down on the way down
+        (do (ra-hold! p (rc-attack3) (+ 330.0 (* 590.0 t))) (set! tip (* 0.42 (- 0.5 t))))
       (> (abi p (ab-air)) 2)
         (let [(v : F32) (p-vy p)]
           (ra-hold! p (rc-jump) (if (> v 0.0) (- 760.0 (* 260.0 (clamp-f (/ v 0.95) 0.0 1.0))) (+ 760.0 (* 230.0 (clamp-f (/ v -1.4) 0.0 1.0)))))
@@ -78,6 +82,7 @@
   (let [hid (and (= p 0) (covered?)) busy (!= (abi p (ab-st)) (st-foot))
         turned (> (fabs (arv-dyaw (apf p (ra-aim)) (p-yaw p))) 0.4)
         (want : F32) (cond (and hid (> (ri (cv-shot)) 0)) (p-yaw p)
+                           (and (= p 0) (and (rw-on?) (< (- (now) (ri (rw-bite-ms))) 300))) (p-yaw p)
                            busy (yaw-to (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz))))
                            (> speed 0.05) (yaw-to (p-vx p) (p-vz p))
                            turned (p-yaw p)
@@ -88,6 +93,21 @@
     (apf! p (ra-yaw) (norm-yaw (+ (apf p (ra-yaw)) turn)))
     ;; it leans into a turn
     (ra-to! p (ra-roll) (* (clamp-f (/ speed 0.8) 0.0 1.0) (clamp-f (* d 0.012) -0.30 0.30)) 110.0)))
+
+;; Teeth and claws (ar_fight.prn bite!, and what follows a pounce). It hurts the moment you press, so the picture begins just before the jaws shut.
+;; Standing, the whole animal does it; on the move the legs go on, and what is from the hips up bites. Returns how much of the bite there is.
+(defn ra-bite! [(p : I32) (speed : F32)] : F32
+  (let [on (and (= p 0) (and (rw-on?) (= (ri (rw-phase)) 1))) bit (- (now) (ri (rw-bite-ms))) fell (- (now) (ri (rw-pn-land))) after (and on (and (> (ri (rw-pn-land)) 0) (and (< fell bit) (< fell 600))))
+        age (if after fell bit) n (if after 0 (ri (rw-bites))) (ms : F32) (+ (f32 age) (* 16.0 (gf (g-arv-alpha))))
+        (len : F32) (if after 560.0 (case n 2 640.0 500.0))]
+    (if (or (not on) (or (= (ri (rw-bite-ms)) 0) (or (< age 0) (>= ms len)))) (if (and after (< ms len)) 1.0 0.0)
+        (let [(w : F32) (* (clamp-f (/ ms 45.0) 0.0 1.0) (clamp-f (/ (- len ms) 190.0) 0.0 1.0))
+              still (and (< speed 0.12) (and (= (p-crouching p) 0) (= (abi p (ab-st)) (st-foot))))]
+          (case n 1 (md-sample! 1 (rc-attack2) (+ 400.0 (* 1.05 ms)))
+                  2 (md-sample! 1 (rc-attack3) (+ 400.0 (* 1.40 ms)))
+                  (md-sample! 1 (rc-attack1) (+ 290.0 (* 1.05 ms))))
+          (md-lay! (arcl-smooth w) still)
+          (if still w 0.0)))))
 
 ;; how far its nose would be in a wall
 (defn ra-crowded [(p : I32) (x : F32) (y : F32) (z : F32)] : F32
@@ -118,11 +138,22 @@
       (md-sample! 0 c (apf p (ra-t)))
       (when (< (apf p (ra-mix)) 1.0)
         (do (md-sample! 1 (i32 (apf p (ra-was))) (apf p (ra-was-t))) (md-blend! (arcl-smooth (apf p (ra-mix))))))
-      ;; jump and hop lift the hips themselves; here the body is really up there, so they only bend
-      (md-kf! (md-slot 0) 1 (fmin2 0.60 (md-kf (md-slot 0) 1)))
+      ;; jump and hop lift the hips themselves; here the body is really up there, so they only bend (the third bite is a hop on the spot)
+      (let [(hop : F32) (ra-bite! p speed)] (md-kf! (md-slot 0) 1 (fmin2 (+ 0.60 (if (= (ri (rw-bites)) 2) (* 0.35 hop) 0.0)) (md-kf (md-slot 0) 1))))
       (md-build!)
       (let [(yaw : F32) (apf p (ra-yaw))
             (bx1 : F32) (- x (* (fwd-x yaw) (apf p (ra-back)))) (bz1 : F32) (- z (* (fwd-z yaw) (apf p (ra-back))))]
         (ap-shadow! x y z)
         (md-place! bx1 (+ y lift) bz1 yaw (ra-scale) (apf p (ra-tip)) (apf p (ra-roll)) 0.45)
         (md-draw!)))))
+
+;; down for good: the engine draws nobody who is dead, so the run does (ar_show.prn). Where he fell, or under it if that was in the air
+(defn ra-dead! [(alpha : F32)] : Unit
+  (let [ms (- (now) (ri (rw-end-ms))) (t : F32) (+ (f32 ms) (* 16.0 alpha)) (x : F32) (p-x 0) (z : F32) (p-z 0) (floor : F32) (arw-floor x z (+ (p-y 0) 0.8)) (y : F32) (fmax2 floor (- (p-y 0) (* 0.00007 (* t t))))]
+    (when (not (driving?))
+      (md-sample! 0 (rc-death) (fmin2 t (- (f32 (rc-ms (rc-death))) 20.0)))
+      (md-kf! (md-slot 0) 1 (fmin2 0.60 (md-kf (md-slot 0) 1)))
+      (md-build!)
+      (ap-shadow! x floor z)
+      (md-place! x y z (apf 0 (ra-yaw)) (ra-scale) 0.0 0.0 0.45)
+      (md-draw!))))

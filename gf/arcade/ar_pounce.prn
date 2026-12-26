@@ -1,0 +1,124 @@
+;; gf/arcade/ar_pounce.prn -- the pounce: from a standstill or a run, off a roof or out of cover, onto somebody.
+;;
+;; (Founder 2026-12-26, "ok" to: you have cover "and the raptor's claws, teeth and pounce, which your model already has animations for".)
+;;
+;; It is a move like a climb (ar_climb.prn): worked out whole before it is begun, every tick of it, and begun only if there is room for him at every
+;; one. Somebody in reach of the line you look along: he comes down on him, where he will be by then. Nobody: he leaps ahead, as far as there is
+;; room, over a car or onto it, from one roof to the next. A low leap first; if something stands in the way, a higher one.
+;; What he lands on goes down under him; who stands beside it is thrown aside. Kill with it and he may go again at once: that is how he hunts.
+;; The button is the weapon's own (ar_tools.prn special!), for every weapon that has nothing of its own there; the numbers are in ar_rules.prn.
+
+(defn rw-pn-ms [] : I32 380)          ; from when he may again
+(defn rw-pn-want [] : I32 381)        ; ticks the button is still remembered
+(defn rw-prey [] : I32 382)           ; whom he would come down on, -1 nobody
+(defn rw-pn-on [] : I32 383)          ; ... and whom he is on his way to
+(defn rw-pn-n [] : I32 384)           ; how many times
+(defn rw-pn-hits [] : I32 385)        ; how many of them came down on somebody
+(defn rw-pn-land [] : I32 386)        ; when he last came down on somebody (for the picture)
+
+(defn pouncing? [] : Bool (= (abi 0 (ab-st)) (st-pounce)))
+(defn pounce-ready? [] : Bool (and (>= (now) (ri (rw-pn-ms))) (and (not (pouncing?)) (not (swimming?)))))
+
+;; from f to t in a bow: straight over the ground, and `top` higher in the middle than the line between the two. With something right in front of
+;; him (the car he hides behind) he goes straight up first, `ab-ox` high, and then over it
+(defn po-up [] : F32 0.24)
+(defn po-at! [(r : I32) (t0 : F32)] : Unit
+  (let [(h : F32) (abf r (ab-ox)) (t : F32) (if (> h 0.0) (clamp-f (/ (- t0 (po-up)) (- 1.0 (po-up))) 0.0 1.0) t0) (y : F32) (+ (abf r (ab-fy)) (if (> h 0.0) (* h (arcl-soft (clamp-f (/ t0 (po-up)) 0.0 1.0))) 0.0))]
+    (gf! (g-arc-x) (arcl-mix (abf r (ab-fx)) (abf r (ab-tx)) t))
+    (gf! (g-arc-z) (arcl-mix (abf r (ab-fz)) (abf r (ab-tz)) t))
+    (gf! (g-arc-y) (+ (arcl-mix y (abf r (ab-ty)) t) (* (* 4.0 (abf r (ab-top))) (* t (- 1.0 t)))))))
+
+;; how long, for so far and so far down
+(defn po-ms [(d : F32) (down : F32)] : I32
+  (min-i (ar-pounce-most-ms) (+ (clamp-i (i32 (* 1000.0 (/ d (f32 (ar-pounce-us))))) (ar-pounce-least-ms) 600) (i32 (* 9.0 (fmax2 0.0 (- down 4.0)))))))
+
+;; into the row a move is worked out in: from where he stands to (tx, ty, tz), low, else higher. Is there room?
+(defn po-plan? [(tx : F32) (ty : F32) (tz : F32) (ms : I32)] : Bool
+  (let [r (ab-cand) out (arw-outside! (p-x 0) (p-y 0) (p-z 0) (c-player-height)) (fx : F32) (gf (g-aro-x)) (fz : F32) (gf (g-aro-z)) (dx : F32) (- tx fx) (dz : F32) (- tz fz) (d : F32) (len2 dx dz) ok false]
+    (when (and (> d 1.0) (and (arw-free? tx ty tz (c-player-height)) (not (be-deep? tx ty tz))))
+      (ab-clear! r)
+      (abi! r (ab-st) (st-pounce)) (abi! r (ab-n) (ticks-of ms))
+      (abf! r (ab-fx) fx) (abf! r (ab-fy) (p-y 0)) (abf! r (ab-fz) fz)
+      (abf! r (ab-tx) tx) (abf! r (ab-ty) ty) (abf! r (ab-tz) tz)
+      (abf! r (ab-nx) (/ (- 0.0 dx) d)) (abf! r (ab-nz) (/ (- 0.0 dz) d))
+      (dotimes [k 5]
+        (when (not ok)
+          (abf! r (ab-top) (+ (+ 1.5 (* 0.09 d)) (case k 1 3.4 2 6.8 0.0)))
+          (when (> k 2) (abf! r (ab-ox) (if (= k 3) 4.6 7.6)) (abi! r (ab-n) (ticks-of (+ ms 130))))
+          (when (arcl-room? r) (set! ok true)))))
+    ok))
+
+;; onto being i, where he will be by then: past him, so that it is his chest and not his shoes; or right there; or in front of him
+(defn po-onto? [(i : I32)] : Bool
+  (let [ok false (d0 : F32) (be-hero i) ms (po-ms d0 (- (p-y 0) (bf i (b-y)))) (n : F32) (f32 (ticks-of ms))
+        ;; (nobody walks through him: who comes at him will be in front of him still)
+        (vx : F32) (/ (- (bf i (b-x)) (p-x 0)) (fmax2 0.5 d0)) (vz : F32) (/ (- (bf i (b-z)) (p-z 0)) (fmax2 0.5 d0)) (x1 : F32) (+ (bf i (b-x)) (* n (- (bf i (b-x)) (bf i (b-px))))) (z1 : F32) (+ (bf i (b-z)) (* n (- (bf i (b-z)) (bf i (b-pz)))))
+        (short : F32) (fmax2 0.0 (- (fmin2 d0 (+ 3.0 (bf i (b-r)))) (+ (* vx (- x1 (p-x 0))) (* vz (- z1 (p-z 0)))))) (x : F32) (+ x1 (* short vx)) (z : F32) (+ z1 (* short vz))
+        (dx : F32) (- x (p-x 0)) (dz : F32) (- z (p-z 0)) (l : F32) (fmax2 0.5 (len2 dx dz)) (ux : F32) (/ dx l) (uz : F32) (/ dz l) big (> (bf i (b-r)) 2.4)]
+    (dotimes [k 4]
+      (when (not ok)
+        (let [(o : F32) (if big (- 0.0 (+ (bf i (b-r)) (+ 1.6 (* 1.5 (f32 k))))) (case k 0 1.7 1 0.0 2 -2.4 -4.6)) (tx : F32) (+ x (* o ux)) (tz : F32) (+ z (* o uz)) (ty : F32) (+ 0.02 (arw-floor tx tz (+ (fmax2 (bf i (b-y)) (gnd-y tx tz)) 1.2)))]
+          (when (< (fabs (- ty (bf i (b-y)))) (if big 8.0 3.5)) (set! ok (po-plan? tx ty tz ms))))))
+    ok))
+;; nobody there: that way, as far as there is room
+(defn po-ahead? [(ux : F32) (uz : F32)] : Bool
+  (let [ok false]
+    (dotimes [k 5]
+      (when (not ok)
+        (let [(d : F32) (* (f32 (ar-pounce-ahead)) (case k 0 1.0 1 0.84 2 0.68 3 0.52 0.36)) (tx : F32) (+ (p-x 0) (* d ux)) (tz : F32) (+ (p-z 0) (* d uz)) (ty : F32) (+ 0.02 (arw-floor tx tz (+ (p-y 0) 4.2)))]
+          (when (< (- (p-y 0) ty) 60.0) (set! ok (po-plan? tx ty tz (po-ms d (- (p-y 0) ty))))))))
+    ok))
+
+(defn po-begin! [(i : I32)] : Unit
+  (do (arcl-begin! 0 (st-pounce))
+      (set-p-crouching! 0 0) (set-p-on-ground! 0 0)
+      (ri! (rw-pn-on) i) (ri! (rw-pn-want) 0) (ri! (rw-pn-ms) (+ (now) (ar-pounce-rest-ms))) (ri+! (rw-pn-n) 1)
+      (snd-ui! 32)))
+
+;; before the engine's step, before cover has its say: whom he could have, and the button
+(defn po-before! [] : Unit
+  (when (and (rw-on?) (= (ri (rw-phase)) 1))
+    (when (and (hero-up?) (not (driving?)))
+      (when (= (mod (/ (now) 16) 4) 0)
+        (ri! (rw-prey) (if (pounce-ready?) (aim-pick (f32 (ar-pounce-reach)) (f32 (ar-pounce-cone))) -1)))
+      (when (> (ri (rw-pn-want)) 0)
+        (ri+! (rw-pn-want) -1)
+        (when (and (pounce-ready?) (or (= (abi 0 (ab-st)) (st-foot)) (covered?)))
+          (let [i (ri (rw-prey)) hid (covered?) (x : F32) (ar-way-x 0) (z : F32) (ar-way-z 0) (l : F32) (len2 x z) (yaw : F32) (if (arv-top?) (gf (g-arv-hyaw)) (gf (g-cam-yaw)))]
+            (when hid (arcv-let-go!))
+            (cond
+              (and (and (>= i 0) (foe? i)) (po-onto? i)) (po-begin! i)
+              (if (> l 0.3) (po-ahead? (/ x l) (/ z l)) (po-ahead? (fwd-x yaw) (fwd-z yaw))) (po-begin! -1)
+              :else unit)))))))
+
+;; he is down again
+(defn po-land! [(p : I32)] : Unit
+  (do
+    (set-p-vx! p (* (- 0.0 (abf p (ab-nx))) 0.30)) (set-p-vz! p (* (- 0.0 (abf p (ab-nz))) 0.30)) (set-p-vy! p 0.0) (set-p-on-ground! p 1)
+    (abi! p (ab-st) (st-foot)) (abi! p (ab-rest) 0) (abf! p (ab-land) 0.9)
+    (let [on (ri (rw-pn-on)) hit 0 kills (ri (rw-kills)) grown (bigo-growth-pct (ri (rw-level)))]
+      ;; the one he meant, or whoever is under him instead
+      (when (not (and (>= on 0) (and (foe? on) (< (- (be-hero on) (bf on (b-r))) 6.5))))
+        (set! on -1)
+        (let [(best : F32) 4.0] (dotimes [i (be-n)] (when (and (foe? i) (< (fabs (- (bf i (b-y)) (p-y p))) 5.0)) (when (< (- (be-hero i) (bf i (b-r))) best) (set! best (- (be-hero i) (bf i (b-r)))) (set! on i))))))
+      (dotimes [i (be-n)]
+        (when (and (foe? i) (and (or (= i on) (< (- (be-hero i) (bf i (b-r))) (f32 (ar-pounce-wide)))) (< (fabs (- (bf i (b-y)) (p-y p))) 7.0)))
+          (if (= i on) (be-knock! i (- 0.0 (abf p (ab-nx))) (- 0.0 (abf p (ab-nz))) 0.12 (ar-pounce-down-ms))
+              (be-knock! i (- (bf i (b-x)) (p-x p)) (- (bf i (b-z)) (p-z p)) 1.0 (/ (ar-pounce-down-ms) 2)))
+          (be-hurt! i (pct (if (= i on) (ar-pounce-dmg) (ar-pounce-dmg-wide)) grown) 0) (set! hit (+ hit 1))))
+      (if (> hit 0)
+          (do (ri+! (rw-pn-hits) 1) (ri! (rw-pn-land) (now)) (gi! (g-hitmark) 14) (gi! (g-shake) 8) (snd-ui! 30)
+              (when (> (ri (rw-kills)) kills) (ri! (rw-pn-ms) (+ (now) (ar-pounce-again-ms)))))
+          (do (gi! (g-shake) 3) (snd-ui! 29))))))
+
+;; ---- the button's face -------------------------------------------------------------------------------------------------------------------------------------
+;; 0 not here, 1 he may, 2 not yet
+(defn pounce-is [] : I32 (cond (or (driving?) (swimming?)) 0 (pounce-ready?) 1 :else 2))
+;; ... and the one he would have, ringed. Yellow is what you can take hold of, here as on the page
+(defn prey-draw! [(alpha : F32)] : Unit
+  (let [i (ri (rw-prey))]
+    (when (and (>= i 0) (and (hero-up?) (and (not (driving?)) (= (ri (rw-phase)) 1))))
+      (when (and (foe? i) (and (pounce-ready?) (> (- (be-hero i) (bf i (b-r))) 9.0)))
+        (gi! (g-pa) 200)
+        (ground-ring! (lerp (bf i (b-px)) (bf i (b-x)) alpha) (+ (bf i (b-y)) 0.12) (lerp (bf i (b-pz)) (bf i (b-z)) alpha) (+ 2.3 (bf i (b-r))) 0.55 (rgb 246 196 58))
+        (gi! (g-pa) 255)))))

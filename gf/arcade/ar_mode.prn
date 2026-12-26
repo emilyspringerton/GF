@@ -3,8 +3,7 @@
 ;; ARCADE is a build of its own (gf/arcade.modules -> arcade.wasm), one game for one page, so it fills the hooks itself instead of going
 ;; through the router. The page draws the HUD: this file only says what there is to show.
 ;;
-;; First slice (2026-12-25): moving. Walk, jump, slide, run, over, up. Nobody shoots at you yet and you have nothing to shoot with; the next
-;; ones are cover and The Men.
+;; The title and the practice square are here; a run is ar_rogue.prn's.
 
 (defn ar-start! [(demo : I32)] : Unit
   (do

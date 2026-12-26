@@ -34,7 +34,8 @@
           7 "Every shot wakes the whole street." 8 "Every squad of The Men has one more." 9 "The Men come now, and twice as often." 10 "On foot you bleed." 11 "Every car you leave goes up." "The pack is silent in the air."))
 (defn strain-name [(s : I32)] : String (case s 1 "Frost" 2 "Rot" 3 "Jitter" 4 "Titan" 5 "Climber" "plain"))
 (defn gun-name [(w : I32)] : String (case w 0 "Claws" 1 "Magnum" 2 "Rifle" 3 "Shotgun" 4 "Sniper" 5 "Katana" 6 "Bow" "Hammer"))
-(defn special-name [(w : I32)] : String (case w 2 "Grenade" 5 "Dash" "Tower"))
+(defn special-name [(w : I32)] : String (case w 2 "Grenade" 5 "Dash" 7 "Tower" "Pounce"))
+(defn pounces? [(w : I32)] : Bool (not (or (= w 2) (or (= w 5) (= w 7)))))
 (defn blade-name [(b : I32)] : String (case b 1 "Winter's blade: what it cuts slows down" 2 "The rotting blade: the cut goes on" "The thirsty blade: it heals you"))
 (defn city-name [(k : I32)] : String (case k 1 "Old Port" 2 "Sunbelt" 3 "Hill Town" 4 "City of Towers" 5 "Mill Town" 6 "Garden City" 7 "Neon Desert" 8 "Long Blocks" "Any city"))
 (defn killer [(k : I32)] : String
@@ -139,7 +140,10 @@
         (put! "raise-word" (if (> (h 39) 0) (str "Raise " (h 39)) (str (h 15) " / 6"))) (mark! "btn-raise" "ready" (> (h 39) 0)) (show! "btn-raise" (or (> (h 15) 0) (> (h 97) 0)))
         (put! "horde-count" (if (> (h 16) 0) (str (h 16) " yours") ""))
         (show! "btn-car" (> (h 19) 0)) (put! "car-word" (cond (= (h 19) 2) "Get out" (> (h 102) 1) "Digging" (= (h 102) 1) "Dig" (= (h 107) 1) "Boat" :else "Drive")) (show! "btn-rocket" (and (> (h 17) 0) (< (h 19) 2))) (mark! "btn-rocket" "ready" (> (h 90) 0))
-        (show! "btn-special" (and (> (h 99) 0) (< (h 19) 2))) (when (> (h 99) 0) (put! "special-word" (special-name (h 4)))) (mark! "btn-special" "ready" (= (h 99) 1))
+        (show! "btn-special" (and (> (h 99) 0) (< (h 19) 2))) (when (> (h 99) 0) (put! "special-word" (special-name (h 4))))
+        ;; yellow is what you can take hold of: the pounce is when somebody is there to come down on, and a leap ahead otherwise
+        (mark! "btn-special" "ready" (and (= (h 99) 1) (or (not (pounces? (h 4))) (> (h 108) 0)))) (mark! "btn-special" "wait" (= (h 99) 2))
+        (let [k (if (pounces? (h 4)) 1 0)] (when (!= (js/aget shown "own") k) (do (js/aset! shown "own" k) (data! (el "btn-special") "what" k))))
         (let [k (cond (= (h 19) 2) (h 103) (> (h 102) 0) 2 :else (h 107))] (when (!= (js/aget shown "what") k) (do (js/aset! shown "what" k) (data! (el "btn-car") "what" k))))   ; a car, a boat, a spade
         (data! (body) "drive" (if (= (h 19) 2) 1 0))
         (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str (if (= (h 103) 1) "Boat " "Car ") (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
@@ -253,6 +257,7 @@
       28 (do (tone! (* 110.0 pitch) 28.0 0.7 (* g 1.7) pan "sine" 0.0) (hiss! 0.5 (* g 1.3) pan 700.0 "lowpass"))
       29 (do (hiss! 0.09 (* g 0.7) pan 500.0 "lowpass") (tone! (* 130.0 pitch) 60.0 0.1 (* g 0.7) pan "triangle" 0.0))
       30 (do (hiss! 0.16 g pan 1100.0 "lowpass") (tone! (* 90.0 pitch) 40.0 0.2 g pan "sine" 0.0))
+      32 (do (tone! (* 210.0 pitch) 96.0 0.24 (* g 0.7) pan "sawtooth" 0.0) (hiss! 0.2 (* g 0.7) pan 1600.0 "bandpass"))
       31 (do (hiss! 0.34 (* g 0.9) pan 1500.0 "lowpass") (hiss! 0.12 (* g 0.4) pan 4200.0 "highpass"))
       unit)))
 (defn sounds! [] : Unit

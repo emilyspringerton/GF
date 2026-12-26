@@ -82,7 +82,7 @@
     (abi! p (ab-air) (if (!= (p-on-ground p) 0) 0 (min-i 1000 (+ (abi p (ab-air)) 1))))
     (abi! p (ab-rest) (min-i 1000 (+ (abi p (ab-rest)) 1)))
     (if (= (abi p (ab-st)) (st-foot)) (ar-stay-low! p) (abi! p (ab-low) 0))
-    (when (= p 0) (arcv-before! key (!= jump 0)))
+    (when (= p 0) (po-before!) (arcv-before! key (!= jump 0)))
     (when (= (abi p (ab-st)) (st-foot))
       (do (ar-prompt! p)
           (ar-try-climb! p)))

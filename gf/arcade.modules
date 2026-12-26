@@ -45,6 +45,7 @@ gf/arcade/ar_isles.prn
 gf/arcade/ar_town.prn
 gf/arcade/ar_run.prn
 gf/arcade/ar_climb.prn
+gf/arcade/ar_pounce.prn
 gf/arcade/ar_cover.prn
 gf/arcade/ar_move.prn
 gf/arcade/ar_camera.prn
@@ -56,6 +57,7 @@ gf/arcade/ar_beings.prn
 gf/arcade/ar_rogue.prn
 gf/arcade/ar_fight.prn
 gf/arcade/ar_foes.prn
+gf/arcade/ar_hide.prn
 gf/arcade/ar_cars.prn
 gf/arcade/ar_sea.prn
 gf/arcade/ar_bosses.prn

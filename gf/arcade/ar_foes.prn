@@ -212,11 +212,13 @@
       (be! i (b-think) (+ (now) 260))
       (be! i (b-a) (b2i (and (hero-up?) (and (< d (f32 (bigo-men-sight-m))) (sees? i (p-x 0) (hero-mid) (p-z 0))))))
       (let [t (prey-of-man i)] (be! i (b-tgt) t)))
+    (bf! i (b-low) (+ (bf i (b-low)) (clamp-f (- (if (kneels? i) 2.6 0.0) (bf i (b-low))) -0.28 0.28)))
     (let [t (be i (b-tgt)) near (and (>= t 0) (live? t)) see (= (be i (b-a)) 1) (range : F32) (if blade 9.0 (f32 (bigo-men-range-m)))]
       (cond
         near        ; one of the dead is on him: he deals with it
           (do (bf! i (b-yaw) (norm-yaw (yaw-to (- (bf t (b-x)) (bf i (b-x))) (- (bf t (b-z)) (bf i (b-z))))))
               (when (>= (now) (be i (b-bite))) (be! i (b-bite) (+ (now) 420)) (man-shot! i (bf t (b-x)) (be-chest t) (bf t (b-z))) (be-hurt! t 45 2)))
+        (if blade false (man-hides! i d see lv)) unit      ; behind something (ar_hide.prn)
         (and see (< d range))
           (do (bf! i (b-yaw) (norm-yaw (yaw-to (- (p-x 0) (bf i (b-x))) (- (p-z 0) (bf i (b-z))))))
               (when (= (be i (b-act)) 0) (be! i (b-act) 1) (be! i (b-bite) (max-i (be i (b-bite)) (+ (now) (if blade 420 (bigo-men-react-ms))))))
@@ -224,12 +226,15 @@
               (when (>= (now) (be i (b-bite)))
                 (be! i (b-bite) (+ (now) (if blade 1150 (bigo-men-cooldown-ms lv))))
                 (if blade (do (be! i (b-c) (now)) (when (< d 9.5) (hero-hurt! (+ 14 (* 3 lv)) (bf i (b-x)) (bf i (b-z)) 4 0)))
-                    (let [miss (>= (rr 100) (cond (> (hero-speed) 0.7) (- (bigo-men-hit-pct) 22) (covered?) (pct (bigo-men-hit-pct) (cover-hit-pct)) :else (bigo-men-hit-pct))) (o : F32) (if miss (* 5.0 (- (rrf) 0.5)) 0.0)]
-                      (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (hero-mid) (+ (p-z 0) o))
-                      (when (not miss) (hero-hurt! (bigo-men-damage lv) (bf i (b-x)) (bf i (b-z)) 4 0))))))
+                    (man-fires! i lv))))
         :else
           (do (be! i (b-act) 0) (when (= (mod (+ i (/ (now) 16)) 12) 0) (be-route! i (p-x 0) (p-z 0)))
               (be-walk! i (if (< d 50.0) (p-x 0) (bf i (b-gx))) (if (< d 50.0) (p-z 0) (bf i (b-gz))) (if blade 0.52 (if (> d 120.0) 0.55 0.40)) 0))))))
+;; at you. Somebody at a run, or in the middle of a leap, is harder to hit; so is somebody of whom only a shoulder is out
+(defn man-fires! [(i : I32) (lv : I32)] : Unit
+  (let [miss (>= (rr 100) (cond (or (pouncing?) (> (hero-speed) 0.7)) (- (bigo-men-hit-pct) 22) (covered?) (pct (bigo-men-hit-pct) (cover-hit-pct)) :else (bigo-men-hit-pct))) (o : F32) (if miss (* 5.0 (- (rrf) 0.5)) 0.0)]
+    (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (hero-mid) (+ (p-z 0) o))
+    (when (not miss) (hero-hurt! (bigo-men-damage lv) (bf i (b-x)) (bf i (b-z)) 4 0))))
 (defn man-shot! [(i : I32) (x : F32) (y : F32) (z : F32)] : Unit
   (do (flash! 9 (bf i (b-x)) (+ (bf i (b-y)) 4.0) (bf i (b-z)) x y z 0.2 130) (be! i (b-c) (now)) (snd-at! 1 (bf i (b-x)) (bf i (b-y)) (bf i (b-z)))))
 (defn prey-of-man [(i : I32)] : I32

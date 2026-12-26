@@ -26,6 +26,7 @@
 (defn st-cover [] : I32 3)            ; behind something (ar_cover.prn)
 (defn st-swim [] : I32 4)             ; (later)
 (defn st-ride [] : I32 5)             ; (later)
+(defn st-pounce [] : I32 6)           ; in the air, onto somebody (ar_pounce.prn)
 
 (defn ab-k [] : I32 1)                ; ticks into the move
 (defn ab-n [] : I32 2)                ; ... of this many

@@ -457,7 +457,7 @@
     (zero-words! (be-at 0 0) (* 96 64)) (zero-words! (fxa 0 0) (* 96 12)) (zero-words! 3317760 512) (zero-words! 3321856 768)
     (zero-words! (rw-base) 1024)
     (ri! (rw-rng) (bit-xor seed 1540483477))
-    (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-touch) 1)
+    (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-prey) -1) (ri! (rw-touch) 1)
     (ri! (rw-part) 1) (ri! (rw-arrows) (quiver))
     (town-begin! seed kind)
     (respawn-at! 0 0.0 (gnd-y 0.0 0.0) 0.0) (set-p-y! 0 (gnd-y 0.0 0.0)) (set-p-py! 0 (gnd-y 0.0 0.0)) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-shield! 0 100) (set-p-yaw! 0 0.0) (gf! (g-cam-yaw) 0.0) (gf! (g-arv-hyaw) 0.0)

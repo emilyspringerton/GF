@@ -19,6 +19,9 @@
 
 > can we make the player character a raptor?
 
+> ok *(2026-12-26, to: The Men with guns next, against "just cover and the raptor's claws, teeth and pounce, which your model already has
+> animations for". The guns came in the same night, from the other session, on his word that he wants "literally all of the arcade mode", so they stay)*
+
 ## The rules that follow from it
 
 1. **Everything is published here and nowhere else.** SHANKPIT and PARENA are read, never written. What is needed from them is copied in
@@ -38,14 +41,16 @@
 | `ar_mem.prn` | where everything is kept: G words 800..899, a row for every body |
 | `ar_tools.prn` | the weapons the engine does not have: the bow, the hammer, the grenade |
 | `ar_cover.prn` | hiding behind things and shooting from there |
+| `ar_pounce.prn` | the pounce: a move worked out whole before it is begun, like a climb |
+| `ar_hide.prn` | The Men hiding from you |
 | `ar_rules.prn`, `shared/cover_rules.prn` | the numbers: ARCADE's own, and those SHANKPIT and GF share |
 | `ar_world.prn` | the four questions a move may ask: what is in front, what is under, what would he stand on, is there room |
 | `ar_move.prn` | the machine: before the engine's step, after it. Also: heads bump on what is over them; nobody stands up without room |
 | `ar_run.prn`, `ar_climb.prn` | running and breath; over things and up things |
 | `ar_city.prn` | SURVIVAL's city, and the square in the middle with every height there for a reason |
 | `ar_camera.prn` | SURVIVAL's camera and controls (its numbers), three views, a thumb that steers, and it stays out of houses |
-| `ar_model.prn`, `raptor_data.prn`, `ar_raptor.prn` | a skeleton player; the raptor, packed; which of its animations is which move |
-| `ar_body.prn` | a man, drawn (The Men, when they come) |
+| `ar_model.prn`, `raptor_data.prn`, `ar_raptor.prn` | a skeleton player; the raptor, packed; which of its animations is which move, bite or death |
+| `ar_body.prn` | a man, drawn |
 | `ar_mode.prn` | the title's picture (the raptor doing the course by itself), the engine's hooks |
 | `rules/` | SHANKPIT's rule files, copied by `gf/tools/rules_sync.py`; never edited here |
 | `ar_store.prn` | where a run keeps its things, its words, its dice and hashes |
@@ -82,7 +87,9 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ✅ | six guns, the katana and the three legendary ones, the rocket launcher and its jets | the engine's, `ar_fight.prn`; and claws |
 | ✅ | the bow, the hammer and its tower, the rifle's grenade | `ar_tools.prn`; the bow's rules are PARENA's. One button more, the weapon's own: Grenade, Dash, Tower |
 | ⬜ | the spray can, duels blade against blade | |
-| ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it. The Men do not take cover themselves yet |
+| ✅ | cover | `ar_cover.prn`: SHANKPIT's `cover.c` on GF's world. The crouch key snaps to it; a tap is a blind shot, held you come out over it or round its end; the stick walks along it; jump goes over it |
+| ✅ | The Men take cover | `ar_hide.prn`: SHANKPIT's numbers and choices (`men-hide-*`). Three in four with a gun look for something between you and them, kneel behind it or step out round the end of a wall, shoot once to three times, go down again. In the streets of 27 cities half of those who look find something (one in four before the kerbs had as much along them as SHANKPIT's rule says); Garden City has the least. Not from SHANKPIT: a wall is found by asking every box, not by feeling for it |
+| GF's own | the raptor hunts | `ar_pounce.prn`, `ar_fight.prn`, `ar_raptor.prn`. **Pounce** (the button beside the thumb, T): onto whoever has the yellow ring, 34 units at the most, off a roof, over a car, out of cover; he goes down, whoever is beside him is thrown aside; kill with it and you may go again at once, else 2.6 s. Nobody there: a leap ahead. It is there with every weapon but the rifle, the katana and the hammer, which have a button of their own. **Teeth, claws, both feet**: the model's three attacks, on the run from the hips up. Dead, he falls and lies there |
 | ✅ | music | Meadow, then Zombie Night with its drums, when SHANKPIT's rules say so: the same PARENA soundtrack, a wasm of its own (`gf/music.modules`, `shankphone/host/sh_beat.prn`) |
 | ✅ | the sea, piers, boats, islands | SHANKPIT's, island for island (`gf/arcade/ar_isles.prn`, `ar_sea.prn`; 175 islands of 12 cities checked against `bigo_isles.c`): seven kinds, each with its jetty; motorboats at the piers and jetties; swimming and diving; treasure and the crew that wants it back; maps in bottles; an outpost of The Men to clear. GF has no slopes, so where SHANKPIT has a ramp (the wreck, the wood) there is something to climb. Only you use boats |
 | ⬜ | offices and the people in them, day and night, weather, thirteen languages, runs recorded and played back | |
@@ -93,6 +100,6 @@ Next, in the order a player would miss them: rooms to walk into; the sunk highwa
 
 ## What it is tested on
 
-`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_hills_test` (its heights for 30, and runs on them), `arcade_isles_test` (its islands and piers for 12; then across in a boat, ashore, dig, swim, dive, and 18,000 ticks of random keys out there), `arcade_run_test` (every rule once, whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
+`scripts/gf_test.sh`, the last suites: `arcade_town_test` (SHANKPIT's own answers for 48 cities), `arcade_hills_test` (its heights for 30, and runs on them), `arcade_isles_test` (its islands and piers for 12; then across in a boat, ashore, dig, swim, dive, and 18,000 ticks of random keys out there), `arcade_run_test` (every rule once; 1,600 pounces from streets and roofs, never inside anything; The Men in 27 cities; whole runs by a machine), `arcade_feel_test` (3,700 ticks, the same bits), `arcade_test` (148 checks; 2,000 random runs by
 default, 20,000 when it was written: never inside anything, never stuck, the camera never in a wall), `shankphone/tools/verify.mjs`.
 Not tested here: a real tablet. The page was played in Chrome with simulated thumbs at tablet and phone sizes, under the app's own security header.

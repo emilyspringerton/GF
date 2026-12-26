@@ -39,7 +39,7 @@
   (let [(dx : F32) (- x (gf (g-cam-x))) (dz : F32) (- z (gf (g-cam-z))) (f : F32) (+ (* dx (* (gf (g-cam-sy)) (gf (g-cam-cp)))) (+ (* (- y (gf (g-cam-y))) (gf (g-cam-sp))) (* dz (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp)))))) (s : F32) (fabs (+ (* dx (gf (g-cam-cy))) (* dz (gf (g-cam-sy)))))]
     (and (> (+ f r) 0.0) (and (< (- f r) (gf (g-fog-far))) (< s (+ (* (fmax2 0.0 f) (/ 330.0 (gf (g-proj-scale)))) (* 2.0 r)))))))
 
-;; somebody on two legs. arms: 0 at his sides, 1 out in front (the dead), 2 one hand up with a gun, 3 overhead
+;; somebody on two legs. arms: 0 at his sides, 1 out in front (the dead), 2 one hand up with a gun, 3 overhead, 4 the gun up by his face, waiting
 (defn man! [(skin : I32) (shirt : I32) (legs : I32) (step : F32) (move : F32) (arms : I32) (far : Bool)] : Unit
   (let [(sw : F32) (* (fmin2 0.85 (* move 3.2)) (sinf (* step 1.5)))]
     (if far (do (fb! 0.0 1.7 0.0 0.7 1.7 0.45 legs) (fb! 0.0 4.6 0.0 0.95 1.3 0.55 shirt) (fb! 0.0 6.0 0.0 0.5 0.5 0.5 skin))
@@ -51,7 +51,12 @@
             1 (do (fb! -0.95 4.7 1.05 0.24 0.24 1.15 shirt) (fb! 0.95 4.5 1.05 0.24 0.24 1.15 shirt) (fb! -0.95 4.7 2.35 0.24 0.22 0.26 skin) (fb! 0.95 4.5 2.35 0.24 0.22 0.26 skin))
             2 (do (fb! -1.1 3.9 0.0 0.24 1.05 0.26 shirt) (fb! 0.9 4.7 0.95 0.24 0.24 1.0 shirt) (fb! 0.9 4.85 2.2 0.14 0.24 0.55 (rgb 34 34 40)))
             3 (do (fb! -0.95 6.5 0.2 0.24 1.2 0.24 shirt) (fb! 0.95 6.5 0.2 0.24 1.2 0.24 shirt))
+            4 (do (fb! -0.9 4.3 0.6 0.24 0.26 0.75 shirt) (fb! 0.9 4.3 0.6 0.24 0.26 0.75 shirt) (fb! 0.45 4.9 1.25 0.14 0.75 0.22 (rgb 34 34 40)) (fb! 0.45 4.35 1.2 0.4 0.22 0.24 skin))
             (do (fb! -1.15 3.9 (* -0.6 sw) 0.24 1.05 0.26 shirt) (fb! 1.15 3.9 (* 0.6 sw) 0.24 1.05 0.26 shirt)))))))
+;; ... and down on one knee, the frame sunk by `low`: his legs are in the ground, and these are the ones you see
+(defn man-knees! [(legs : I32) (low : F32)] : Unit
+  (do (fb! 0.52 (+ low 0.85) 1.25 0.34 0.85 0.36 legs) (fb! 0.52 (+ low 1.55) 0.6 0.34 0.32 0.85 legs)
+      (fb! -0.52 (+ low 0.75) 0.1 0.34 0.75 0.38 legs) (fb! -0.52 (+ low 0.28) -0.8 0.30 0.28 0.95 legs)))
 ;; a red cloth round the head, and a patch: who lives on the islands, and who is buried there
 (defn scarf! [] : Unit (do (fb! 0.0 6.42 0.1 0.62 0.2 0.62 (rgb 190 40 38)) (fb! 0.3 6.35 -0.6 0.2 0.3 0.12 (rgb 190 40 38)) (fb! -0.24 5.95 0.7 0.18 0.16 0.05 (rgb 20 20 22))))
 (defn cloth [(h : I32)] : I32 (case (mod (abs-i h) 9) 0 (rgb 92 104 134) 1 (rgb 156 84 72) 2 (rgb 118 126 90) 3 (rgb 178 160 126) 4 (rgb 88 80 96) 5 (rgb 70 120 124) 6 (rgb 196 176 80) 7 (rgb 150 100 130) (rgb 206 204 196)))
@@ -117,8 +122,9 @@
         2 (do (fr! x (- y sink) z yaw (* 2.1 tip) (bf i (b-size))) (bug! i (be i (b-cls))))
         3 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 0.97) (man! (skins h) (cloth h) (cloth (+ h 5)) (bf i (b-step)) move (if (or (= (be i (b-act)) 1) (= (be i (b-ally)) 9)) 3 0) far) (when (and (sea? x) (not far)) (scarf!))
               (when (and (= (be i (b-ally)) 9) (not dead)) (ground-ring! x 0.12 z (cu (taxi-ring-cu)) 1.1 (tw-pm (taxi-tier-pm (ri (tx 2)) 0) (taxi-tier-pm (ri (tx 2)) 1) (taxi-tier-pm (ri (tx 2)) 2)))))
-        4 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 1.02)
-              (man! (rgb 226 196 172) (hit-tint i (rgb 26 26 32)) (rgb 22 22 28) (bf i (b-step)) move (if (= (be i (b-cls)) 1) 0 2) far)
+        4 (do (fr! x (- (+ y (if (= tip 0.0) (- 0.0 (bf i (b-low))) 0.6)) sink) z yaw tip 1.02)
+              (when (and (= tip 0.0) (> (bf i (b-low)) 0.6)) (man-knees! (rgb 22 22 28) (bf i (b-low))))
+              (man! (rgb 226 196 172) (hit-tint i (rgb 26 26 32)) (rgb 22 22 28) (bf i (b-step)) move (if (= (be i (b-cls)) 1) 0 (if (= (be i (b-hide)) 2) 4 2)) far)
               (when (not far) (fb! 0.0 4.4 0.55 0.24 0.7 0.05 (rgb 240 240 236)) (fb! 0.0 6.0 0.62 0.5 0.14 0.08 (rgb 10 10 12))
                 (when (= (be i (b-cls)) 1) (let [(sw : F32) (if (< (- (now) (be i (b-c))) 260) 2.2 0.6)] (fb! 1.2 (+ 3.4 sw) 1.6 0.05 0.12 1.7 (rgb 220 230 240))))))
         5 (do (fr! x (- (+ y (if (= tip 0.0) 0.0 0.6)) sink) z yaw tip 1.03) (man! (skins h) (hit-tint i (rgb 236 236 230)) (rgb 220 220 214) (bf i (b-step)) move 2 far)
@@ -241,6 +247,8 @@
     (gnd-draw! (mod-floor-reach))
     (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (if (boat? c) (boat-draw! c alpha) (car-draw! c alpha))))
     (dotimes [i (be-n)] (when (!= (be i (b-kind)) 0) (be-draw! i alpha)))
+    (when (not (hero-up?)) (ra-dead! alpha))
+    (prey-draw! alpha)
     (sea-draw!) (things!) (tools-draw! alpha)
     (flashes!)
     (when (under?) (sea-roof!))))

@@ -326,18 +326,23 @@
     (when (tw-near?) (tw-loose! (- x1 70.0) (- z1 20.0)) (tw-loot! 75 (- x1 70.0) 1.0 (- z1 20.0) 2))))
 
 ;; ---- along the kerbs: things to get behind, and go over ----------------------------------------------------------------------------------------------------------
+;; as many to a block as SHANKPIT's rule says (bigo-low-most), and as far from each other as there (26). They were half as many till The Men wanted
+;; them too: one in four of those who looked for something found it
+(defn tw-lows [] : I32 360)           ; 360..375, F32: where this block's stand, x and z
+(defn tw-low-room? [(n : I32) (x : F32) (z : F32)] : Bool
+  (let [ok true] (dotimes [i n] (when (< (+ (fabs (- (rf (+ (tw-lows) (* 2 i))) x)) (fabs (- (rf (+ (tw-lows) (+ (* 2 i) 1))) z))) 26.0) (set! ok false))) ok))
 (defn tw-low! [(d : I32) (x0 : F32) (z0 : F32) (x1 : F32) (z1 : F32) (h : I32)] : Unit
-  (let [n (/ (+ 1 (bigo-low-most d)) 2)]
-    (dotimes [k n]
+  (let [had 0]
+    (dotimes [k (min-i 8 (bigo-low-most d))]
       (let [u (h32 (+ h (* 77 (+ k 1)))) kind (bigo-low-kind d (umod u 100)) run (bigo-low-run (umod (ushr u 7) 100))
             (t : F32) (+ 0.14 (/ (f32 (umod (ushr u 9) 720)) 1000.0)) side (bit-and (ushr u 20) 3) (l : F32) (case kind 0 (* 6.2 (f32 run)) 1 9.0 2 4.6 5.0)
             (ht : F32) (case kind 0 3.4 1 3.6 2 4.4 3.0) (th : F32) (case kind 0 1.6 1 2.6 2 4.4 4.0) c (case kind 0 (rgb 196 190 180) 1 (rgb 176 160 140) 2 (ac-wood) (rgb 178 96 76))
             (in : F32) (+ 0.6 (* 0.5 th))]
         (if (< side 2)
             (let [(x : F32) (+ x0 (* t (- x1 x0))) (z : F32) (if (= side 0) (+ z0 in) (- z1 in))]
-              (tw-kerb! x z l th 1.0 0.0 kind run ht c))
+              (when (tw-low-room? had x z) (rf! (+ (tw-lows) (* 2 had)) x) (rf! (+ (tw-lows) (+ (* 2 had) 1)) z) (set! had (+ had 1)) (tw-kerb! x z l th 1.0 0.0 kind run ht c)))
             (let [(z : F32) (+ z0 (* t (- z1 z0))) (x : F32) (if (= side 2) (+ x0 in) (- x1 in))]
-              (tw-kerb! x z l th 0.0 1.0 kind run ht c)))))))
+              (when (tw-low-room? had x z) (rf! (+ (tw-lows) (* 2 had)) x) (rf! (+ (tw-lows) (+ (* 2 had) 1)) z) (set! had (+ had 1)) (tw-kerb! x z l th 0.0 1.0 kind run ht c))))))))
 ;; one of them, l long along (ux, uz). A long low wall on a hill goes down it in steps
 (defn tw-kerb! [(x : F32) (z : F32) (l : F32) (th : F32) (ux : F32) (uz : F32) (kind : I32) (run : I32) (ht : F32) (c : I32)] : Unit
   (when (= (ri (gr-mode)) 0)

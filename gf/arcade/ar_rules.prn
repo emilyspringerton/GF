@@ -16,3 +16,14 @@
 (defn ar-up-hop [] : F32 0.42)
 ;; how often what the jump key would do is looked at (ticks)
 (defn ar-look-every [] : I32 3)
+;; ---- the pounce (ar_pounce.prn). SHANKPIT's own raptors leap 27 units at 56 a second (rules/bigo_raptor_rules.prn); this is the one with you in it
+(defn ar-pounce-reach [] : I32 34)
+(defn ar-pounce-cone [] : I32 20)              ; degrees either side of the line you look along, more for somebody near
+(defn ar-pounce-ahead [] : I32 25)             ; nobody there: so far
+(defn ar-pounce-us [] : I32 62)                ; units a second
+(defn ar-pounce-least-ms [] : I32 270) (defn ar-pounce-most-ms [] : I32 900)
+(defn ar-pounce-rest-ms [] : I32 2600)         ; before he can again
+(defn ar-pounce-again-ms [] : I32 350)         ; ... after a kill with it
+(defn ar-pounce-dmg [] : I32 210)              ; the one under him; the hammer does 140 to everybody in front
+(defn ar-pounce-dmg-wide [] : I32 80) (defn ar-pounce-wide [] : I32 5)       ; whoever stands so near
+(defn ar-pounce-down-ms [] : I32 1100)

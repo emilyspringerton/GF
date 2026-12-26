@@ -43,7 +43,7 @@
 
 (defn arcl-at! [(r : I32) (k : I32)] : Unit
   (let [(t : F32) (clamp-f (/ (f32 k) (f32 (max-i 1 (abi r (ab-n))))) 0.0 1.0)]
-    (if (= (abi r (ab-st)) (st-over)) (arcl-at-over! r t) (arcl-at-up! r t))))
+    (cond (= (abi r (ab-st)) (st-over)) (arcl-at-over! r t) (= (abi r (ab-st)) (st-pounce)) (po-at! r t) :else (arcl-at-up! r t))))
 
 ;; is there room for him all the way?
 (defn arcl-room? [(r : I32)] : Bool
@@ -156,8 +156,8 @@
     (abi! p (ab-st) kind)
     (abi! p (ab-k) 0)
     (abf! p (ab-lx) (p-x p)) (abf! p (ab-ly) (p-y p)) (abf! p (ab-lz) (p-z p))
-    (if (= kind (st-over)) (abi! p (ab-overs) (+ (abi p (ab-overs)) 1)) (abi! p (ab-ups) (+ (abi p (ab-ups)) 1)))
-    (snd-ui! 15)))
+    (cond (= kind (st-over)) (abi! p (ab-overs) (+ (abi p (ab-overs)) 1)) (= kind (st-up)) (abi! p (ab-ups) (+ (abi p (ab-ups)) 1)) :else unit)
+    (when (!= kind (st-pounce)) (snd-ui! 15))))
 
 (defn arcl-end! [(p : I32)] : Unit
   (let [(ix : F32) (- 0.0 (abf p (ab-nx)))
@@ -179,4 +179,4 @@
     (set-p-vx! p 0.0) (set-p-vy! p 0.0) (set-p-vz! p 0.0)
     (set-p-on-ground! p 0)
     (abf! p (ab-lx) (p-x p)) (abf! p (ab-ly) (p-y p)) (abf! p (ab-lz) (p-z p))
-    (when (>= k (abi p (ab-n))) (arcl-end! p))))
+    (when (>= k (abi p (ab-n))) (if (= (abi p (ab-st)) (st-pounce)) (po-land! p) (arcl-end! p)))))

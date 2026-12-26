@@ -178,6 +178,7 @@
                   ;; round a corner of it, not over it: one way first, if the straight way is through it
                   (let [(x : F32) (rf (cv-x)) (z : F32) (rf (cv-z)) (y : F32) (+ (rf (cv-y)) 0.3) (h : F32) (* 0.4 (c-player-height)) (nx : F32) (+ x (* v (/ dx d))) (nz : F32) (+ z (* v (/ dz1 d))) straight (arw-free? nx y nz h) (ax : F32) (+ x (clamp-f dx (- 0.0 v) v)) go-x (and (> (fabs dx) 0.001) (arw-free? ax y z h))]
                     (rf! (cv-x) (cond straight nx go-x ax :else x)) (rf! (cv-z) (cond straight nz go-x z :else (+ z (clamp-f dz1 (- 0.0 v) v))))))
+              (when (gnd-on?) (rf! (cv-y) (arw-floor (rf (cv-x)) (rf (cv-z)) (+ (rf (cv-y)) 0.8))))      ; up the bank it stands on, or down it
               (rf! (cv-go) v) (set-p-in-shoot! 0 0) (set-p-crouching! 0 (b2i (= (ri (cv-kind)) 1)))
               (when (> (ri (cv-t)) 44) (arcv-let-go!)))
           key-now (do (arcv-let-go!) (set-p-crouching! 0 0))

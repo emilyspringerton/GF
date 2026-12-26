@@ -7,9 +7,10 @@
 > `.github/workflows/pages.yml` on every push that changes the game).
 >
 > **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**
-> It is **ARCADE**: a raptor with a backpack that shoots, in an endless city where everybody wants you dead. Pick an ultimate, level up, take parts and
+> It is **ARCADE**: a raptor in an endless city where everybody wants you dead. It pounces, bites and claws, and has a
+> backpack that shoots. Pick an ultimate, level up, take parts and
 > powers, splice the horde's DNA into yourself, raise a horde of your own, drive cars, carry fares, and meet The Men, BIG RIG and THE DUCK. A seed is the
-> same city as in SHANKPIT. Offline, 670 KB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does
+> same city as in SHANKPIT. Offline, 880 KB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does
 > (tested to the bit). The streets climb SHANKPIT's hills, crossing for crossing. East of the Old Port is SHANKPIT's sea: piers, motorboats, seven kinds of island, treasure to dig up, a sea bed to dive to. Not in it yet: rooms you can walk into, the sunk highway and canals, other players. [`docs/ARCADE_NORTHSTAR.md`](docs/ARCADE_NORTHSTAR.md) · [`shankphone/`](shankphone/README.md)
 
 # SHANKPIT Game Architecture Document

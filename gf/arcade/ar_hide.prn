@@ -1,0 +1,119 @@
+;; gf/arcade/ar_hide.prn -- The Men take cover too: SHANKPIT's men-hide (packages/simulation/witness_ai.c wai_man_hide, cover.c cover_hide), its numbers and
+;; its choices (shared/cover_rules.prn men-hide-*), asked of GF's world.
+;;
+;; One of them with a gun who has you in sight runs to something that stands between you and him: something low he kneels behind and comes up over, a
+;; wall he stands behind and steps out round the end of. He shoots once, twice or three times and goes back down. It ends when you come round it, when
+;; you are too near, and when he has come up twice and you were not there: then he comes to look for you. Three in four do; the rest stand in the street.
+;;
+;; How it is done here: SHANKPIT feels for a wall in seven directions from four places. Here the world is boxes that stand square, so every side of every
+;; box near him is asked: are you behind it? would he be hidden there, and see you when he comes out? The nearest that says yes to both is it.
+
+;; what one of them remembers of it (a being's row, ar_beings.prn): 60..63 are nobody else's; 40, 45, 48 and 50..53 have a name
+;; there too, for others who are not of The Men
+(defn b-hide [] : I32 40)             ; 0 no, 1 running to it, 2 behind it, 3 up, or out, and shooting
+(defn b-hide-ms [] : I32 60) (defn b-hide-look [] : I32 61) (defn b-hide-shots [] : I32 62) (defn b-hide-none [] : I32 63)
+(defn b-hide-face [] : I32 45)        ; which way its back is turned: 0 +x, 1 -x, 2 +z, 3 -z
+(defn b-hide-hp [] : I32 48)
+(defn b-hx [] : I32 50) (defn b-hz [] : I32 51)      ; F32: where he hides
+(defn b-hout [] : I32 52)             ; F32: how far he steps to come out, along it; 0 = he gets up
+(defn b-low [] : I32 53)              ; F32: how far down he is, for the picture
+(defn face-nx [(f : I32)] : F32 (case f 0 1.0 1 -1.0 0.0))
+(defn face-nz [(f : I32)] : F32 (case f 2 1.0 3 -1.0 0.0))
+(defn man-tall [] : F32 6.5) (defn man-kneeling [] : F32 3.3) (defn man-eye [] : F32 5.2)
+
+(defn hides? [(i : I32)] : Bool (and (live? i) (!= (be i (b-hide)) 0)))
+(defn kneels? [(i : I32)] : Bool (and (= (be i (b-kind)) 4) (< (bf i (b-h)) 4.0)))
+(defn hide-end! [(i : I32) (again : I32)] : Bool (do (be! i (b-hide) 0) (be! i (b-hide-look) (+ (now) again)) (bf! i (b-h) (man-tall)) false))
+;; two of them do not kneel in one place
+(defn hide-taken? [(i : I32) (x : F32) (z : F32)] : Bool
+  (let [hit false (r : F32) (cu (men-hide-apart-cu))]
+    (dotimes [j (be-n)] (when (and (!= i j) (and (is? j 4) (!= (be j (b-hide)) 0))) (when (< (+ (fabs (- (bf j (b-hx)) x)) (fabs (- (bf j (b-hz)) z))) r) (set! hit true))))
+    hit))
+;; can somebody whose eyes are there see you? (the middle of you, and your head)
+(defn hide-open? [(x : F32) (y : F32) (z : F32)] : Bool (or (line-clear? x y z (p-x 0) (hero-mid) (p-z 0)) (line-clear? x y z (p-x 0) (+ (p-y 0) 5.4) (p-z 0))))
+
+;; the best place for being i, into its row: is there one?
+(defn hide-find! [(i : I32)] : Bool
+  (let [(x : F32) (bf i (b-x)) (y : F32) (bf i (b-y)) (z : F32) (bf i (b-z)) (r : F32) (bf i (b-r)) (gap : F32) (+ r 0.35) (reach : F32) (cu (men-hide-reach-cu)) (best : F32) 1000000.0 got false]
+    (loop [k 1]
+      (when (< k (map-count))
+        (let [(x0 : F32) (arw-x0 k) (x1 : F32) (arw-x1 k) (z0 : F32) (arw-z0 k) (z1 : F32) (arw-z1 k) (top : F32) (arw-y1 k)]
+          (when (and (and (> (+ x reach) x0) (< (- x reach) x1)) (and (and (> (+ z reach) z0) (< (- z reach) z1)) (and (> top (+ y 1.0)) (< (arw-y0 k) (+ y 1.5)))))
+            (dotimes [f 4]
+              (let [(nx : F32) (face-nx f) (nz : F32) (face-nz f) across (< f 2)                                  ; the side looks along x: he may stand anywhere along z
+                    (lo : F32) (if across z0 x0) (hi : F32) (if across z1 x1) (mine : F32) (if across z x) (face : F32) (case f 0 x1 1 x0 2 z1 z0)
+                    (off : F32) (+ face (* gap (+ nx nz))) (yours : F32) (if across (p-z 0) (p-x 0))
+                    (hx0 : F32) (- (p-x 0) (if across off mine)) (hz0 : F32) (- (p-z 0) (if across mine off))]
+                ;; it has its back to you at all
+                (when (< (+ (* nx hx0) (* nz hz0)) -2.0)
+                  (let [(sy : F32) (gnd-y (if across off (* 0.5 (+ lo hi))) (if across (* 0.5 (+ lo hi)) off)) kind (cover-kind (to-cu (- top sy)))]
+                    (cond
+                      (= kind 1)
+                        (let [(edge : F32) (fmin2 1.4 (* 0.5 (- hi lo))) (at : F32) (clamp-f mine (+ lo edge) (- hi edge)) (sx : F32) (if across off at) (sz : F32) (if across at off) (fy : F32) (arw-under sx sz (+ y 1.6) (* 0.8 r))
+                              (dx : F32) (- (p-x 0) sx) (dz : F32) (- (p-z 0) sz) (l : F32) (fmax2 1.0 (len2 dx dz)) (far : F32) (len2 (- sx x) (- sz z)) (cost : F32) (+ far (if (< (+ (* nx (- x sx)) (* nz (- z sz))) (- 0.0 gap)) 7.0 0.0))]      ; on your side of it: he has to get over it first
+                          (when (and (and (< cost best) (< far reach)) (and (< (+ (* nx dx) (* nz dz)) (* -0.55 l)) (and (>= (- top fy) 2.6) (< (fabs (- fy y)) 3.0))))
+                            (when (and (= (be-box sx (+ fy 0.05) sz r 3.0) 0) (and (not (be-deep? sx fy sz)) (not (hide-taken? i sx sz))))
+                              (when (and (not (hide-open? sx (+ fy 2.6) sz)) (hide-open? sx (+ fy (man-eye)) sz))
+                                (set! best cost) (set! got true) (bf! i (b-hx) sx) (bf! i (b-hz) sz) (bf! i (b-hout) 0.0) (be! i (b-hide-face) f)))))
+                      (= kind 2)      ; a wall: round the end of it that is nearer to you
+                        (let [way-hi (> yours (* 0.5 (+ lo hi))) (at : F32) (if way-hi (- hi 1.2) (+ lo 1.2)) (step : F32) (* (if way-hi 0.75 -0.75) (cu (men-hide-most-out-cu))) (sx : F32) (if across off at) (sz : F32) (if across at off)
+                              (ox : F32) (if across off (+ at step)) (oz : F32) (if across (+ at step) off) (fy : F32) (arw-under sx sz (+ y 1.6) (* 0.8 r)) (dx : F32) (- (p-x 0) sx) (dz : F32) (- (p-z 0) sz) (l : F32) (fmax2 1.0 (len2 dx dz))
+                              (far : F32) (len2 (- sx x) (- sz z)) (cost : F32) (* (* 0.01 (f32 (men-hide-tall-pct))) (+ far (if (< (+ (* nx (- x sx)) (* nz (- z sz))) (- 0.0 gap)) 12.0 0.0)))]
+                          (when (and (and (< cost best) (< far reach)) (and (> (- hi lo) 3.0) (and (< (+ (* nx dx) (* nz dz)) (* -0.35 l)) (< (fabs (- fy y)) 3.0))))
+                            (when (and (= (be-box sx (+ fy 0.05) sz r (man-tall)) 0) (and (= (be-box ox (+ fy 0.05) oz r (man-tall)) 0) (and (= (be-box (* 0.5 (+ sx ox)) (+ fy 0.05) (* 0.5 (+ sz oz)) r (man-tall)) 0) (and (not (be-deep? sx fy sz)) (not (hide-taken? i sx sz))))))
+                              (when (and (not (hide-open? sx (+ fy 4.5) sz)) (hide-open? ox (+ fy (man-eye)) oz))
+                                (set! best cost) (set! got true) (bf! i (b-hx) sx) (bf! i (b-hz) sz) (bf! i (b-hout) step) (be! i (b-hide-face) f)))))
+                      :else unit))))))
+          (recur (+ k 1)))))
+    got))
+
+;; one tick of one of them: is he busy with it? d: how far you are, see: he sees you, lv: how good they are by now
+(defn man-hides! [(i : I32) (d : F32) (see : Bool) (lv : I32)] : Bool
+  (do
+    (when (and (= (be i (b-hide)) 0) (and see (>= (now) (be i (b-hide-look)))))
+      (when (and (and (> d (cu (men-hide-near-cu))) (< d (f32 (bigo-men-range-m)))) (< (mod (* (+ i 1) 37) 100) (men-hide-pct)))
+        (be! i (b-hide-look) (+ (now) (+ (men-hide-again-ms) (rr 400))))
+        (when (hide-find! i) (be! i (b-hide) 1) (be! i (b-hide-ms) (+ (now) (men-hide-run-ms))) (be! i (b-hide-none) 0) (be! i (b-act) 0))))
+    (if (= (be i (b-hide)) 0) false
+        (let [f (be i (b-hide-face)) (nx : F32) (face-nx f) (nz : F32) (face-nz f) low (= (bf i (b-hout)) 0.0) (ux : F32) (- (p-x 0) (bf i (b-hx))) (uz : F32) (- (p-z 0) (bf i (b-hz))) (ul : F32) (len2 ux uz)]
+          (if (or (not (hero-up?)) (or (< ul (* 0.6 (cu (men-hide-near-cu)))) (or (> ul (* 1.3 (f32 (bigo-men-range-m)))) (> (+ (* nx ux) (* nz uz)) (* -0.15 ul)))))
+              (hide-end! i 500)      ; you have come round it, or right up to it, or are gone
+              (if (= (be i (b-hide)) 1) (hide-run! i) (hide-stay! i nx nz low see lv)))))))
+;; down, for so long. What he saw standing up is not what he sees from there: he looks again in a moment
+(defn hide-down! [(i : I32) (ms : I32)] : Bool
+  (do (be! i (b-hide) 2) (be! i (b-hide-ms) (+ (now) ms)) (be! i (b-a) 0) (be! i (b-think) (+ (now) 220)) true))
+(defn hide-run! [(i : I32)] : Bool
+  (let [(l : F32) (len2 (- (bf i (b-hx)) (bf i (b-x))) (- (bf i (b-hz)) (bf i (b-z))))]
+    (cond
+      (< l 1.0) (do (be! i (b-hide-hp) (be i (b-hp))) (hide-down! i (men-hide-down-ms (rr 60))))
+      (> (now) (be i (b-hide-ms))) (hide-end! i 2500)
+      :else (do (be-walk! i (bf i (b-hx)) (bf i (b-hz)) (if (> l 3.0) 0.55 0.34) 0) true))))
+(defn hide-stay! [(i : I32) (nx : F32) (nz : F32) (low : Bool) (see : Bool) (lv : I32)] : Bool
+  (let [hp (be i (b-hp)) hurt (< hp (be i (b-hide-hp))) up (= (be i (b-hide)) 3)
+        (o : F32) (if up (bf i (b-hout)) 0.0) (gx : F32) (- (+ (bf i (b-hx)) (* o (fabs nz))) (bf i (b-x))) (gz : F32) (- (+ (bf i (b-hz)) (* o (fabs nx))) (bf i (b-z))) (gl : F32) (len2 gx gz) (v : F32) (fmin2 gl 0.26)]
+    (be! i (b-hide-hp) hp)
+    (bf! i (b-h) (if (and low (not up)) (man-kneeling) (man-tall)))
+    ;; he watches where you are; with a wall in front of him, over his shoulder
+    (bf! i (b-yaw) (norm-yaw (yaw-to (- (p-x 0) (bf i (b-x))) (- (p-z 0) (bf i (b-z))))))
+    (if (> gl 4.8) (hide-end! i 800)      ; thrown out of it
+        (do
+          (when (> gl 0.05) (let [(x1 : F32) (+ (bf i (b-x)) (* v (/ gx gl))) (z1 : F32) (+ (bf i (b-z)) (* v (/ gz gl)))] (when (= (be-box x1 (+ (bf i (b-y)) 0.3) z1 (* 0.9 (bf i (b-r))) 3.0) 0) (bf! i (b-x) x1) (bf! i (b-z) z1))))
+          (if (not up)
+              (do
+                (when (and hurt (< (- (be i (b-hide-ms)) (now)) (men-hide-hurt-ms))) (be! i (b-hide-ms) (+ (now) (men-hide-hurt-ms))))
+                (cond
+                  (and (and low see) (and (< gl 0.4) (not (covered?)))) (hide-end! i 200)      ; down on his knee and he sees you: then you see him. It is no use any more
+                  (>= (now) (be i (b-hide-ms))) (do (be! i (b-hide) 3) (be! i (b-hide-ms) (now)) (be! i (b-hide-shots) (men-hide-shots (rr 100))) (be! i (b-a) 0) (be! i (b-think) (+ (now) 120)) (be! i (b-bite) (max-i (be i (b-bite)) (+ (now) (men-hide-react-ms)))) true)
+                  :else true))
+              (let [there (< gl 0.8) ready (and there (and (>= (now) (be i (b-bite))) (> (be i (b-hide-shots)) 0))) spent false]
+                (cond
+                  (and see ready) (do (man-fires! i lv) (be! i (b-bite) (+ (now) (/ (bigo-men-cooldown-ms lv) 2))) (be! i (b-hide-none) 0) (be! i (b-hide-shots) (- (be i (b-hide-shots)) 1)) (when (<= (be i (b-hide-shots)) 0) (set! spent true)))
+                  ;; he saw where you went: at the edge of it, to keep you there
+                  (and ready (covered?)) (do (man-shot! i (+ (p-x 0) (* 3.0 (- (rrf) 0.5))) (+ (rf (cv-top)) (* 0.8 (rrf))) (+ (p-z 0) (* 3.0 (- (rrf) 0.5)))) (be! i (b-bite) (+ (now) (cover-pin-gap-ms))) (be! i (b-hide-shots) (- (be i (b-hide-shots)) 1)))
+                  :else unit)
+                (let [waited (and (not see) (> (- (now) (be i (b-hide-ms))) (if there 1500 2300)))]
+                  (when waited (be! i (b-hide-none) (+ (be i (b-hide-none)) 1)))
+                  (cond
+                    (>= (be i (b-hide-none)) (men-hide-blind-ups)) (hide-end! i 4000)      ; he comes to look for you
+                    (or spent (or waited hurt)) (hide-down! i (+ (men-hide-down-ms (rr 100)) (if hurt (men-hide-hurt-ms) 0)))
+                    :else true))))))))

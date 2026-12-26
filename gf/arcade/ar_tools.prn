@@ -3,7 +3,8 @@
 ;; The engine knows weapons 0..5. The bow is 6 and the hammer 7: while one is out the engine thinks he has his claws, and the trigger is taken from it
 ;; before it can use them (tools-tick!, after cover has had its say about the trigger). The bow's rules are PARENA's (rules/bow_rules.prn); the hammer's and
 ;; the grenade's numbers are SHANKPIT's packages/common/protocol.h and packages/simulation/hammer_tower.h.
-;; The second button (sp-special) is the weapon's own: the rifle throws a grenade, the katana dashes, the hammer builds.
+;; The second button (sp-special) is the weapon's own: the rifle throws a grenade, the katana dashes, the hammer builds. With any other he pounces
+;; (ar_pounce.prn).
 
 (defn rw-tool [] : I32 450) (defn rw-draw [] : I32 451) (defn rw-pulled [] : I32 452) (defn rw-arrows [] : I32 453) (defn rw-nock [] : I32 454) (defn rw-quiver [] : I32 455)
 (defn rw-swing [] : I32 456) (defn rw-cast [] : I32 457) (defn rw-special [] : I32 458) (defn rw-gren-ms [] : I32 459) (defn rw-cast-ms [] : I32 460) (defn rw-ar-next [] : I32 461) (defn rw-stuck [] : I32 462)
@@ -106,10 +107,10 @@
         (cond (= h 2) (if (< (now) (ri (rw-gren-ms))) 0 (do (ri! (rw-gren-ms) (+ (now) 4160)) (loose! 2 8.8 0.22 75) (snd-ui! 2) 1))
               (= h 5) (do (ri! (rw-special) 1) 1)
               (= h 7) (if (or (> (ri (rw-cast)) 0) (< (now) (ri (rw-cast-ms)))) 0 (do (ri! (rw-cast) 180) (ri! (rw-cast-ms) (+ (now) 9600)) (set-p-vx! 0 0.0) (set-p-vz! 0 0.0) (toast! 51 0) 1))
-              :else 0))))
+              :else (if (and (pounce-ready?) (or (= (abi 0 (ab-st)) (st-foot)) (covered?))) (do (ri! (rw-pn-want) 8) 1) 0)))))
 ;; 0 this weapon has none, 1 ready, 2 not yet
 (defn special-is [] : I32
-  (case (hand) 2 (if (< (now) (ri (rw-gren-ms))) 2 1) 5 (if (> (p-ability-cooldown 0) 0) 2 1) 7 (if (or (> (ri (rw-cast)) 0) (< (now) (ri (rw-cast-ms)))) 2 1) 0))
+  (case (hand) 2 (if (< (now) (ri (rw-gren-ms))) 2 1) 5 (if (> (p-ability-cooldown 0) 0) 2 1) 7 (if (or (> (ri (rw-cast)) 0) (< (now) (ri (rw-cast-ms)))) 2 1) (pounce-is)))
 
 ;; before the engine's step, and after the moves: what the engine does not know
 (defn tools-tick! [] : Unit

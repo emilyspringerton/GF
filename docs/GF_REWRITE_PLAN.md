@@ -412,7 +412,7 @@ Milestone 6, **the construct, portals and voxworld**:
 
 Milestone 0, **ARCADE on the phone** (founder 2026-12-25; before everything else. `docs/ARCADE_NORTHSTAR.md`):
 - [x] R1 movement: run, over, up, slide, on SURVIVAL's feet (`2d192e8`) · [x] R2 the raptor (`876acaf`) · [x] R3 SHANKPHONE GF (`7eeac92`)
-- [x] R4 cover · [ ] R5 The Men, and the raptor's attacks · [ ] R6 sound in the app · [ ] R7 swimming · [ ] R8 cars and boats
+- [x] R4 cover · [x] R5 The Men, their cover, and the raptor's attacks and pounce (2026-12-26) · [x] R6 sound in the app (`5b1072c`) · [x] R7 swimming (`df95e2c`) · [x] R8 cars and boats (`df95e2c`, `b1ad98a`)
 
 Milestone 7, **ships and water** (the tanker off the Osaka garage):
 - [x] W1 (`608cb5f`) · [x] W2 (`79a3477`) · [x] W3 (`6943a6e`)

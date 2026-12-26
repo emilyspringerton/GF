@@ -191,6 +191,12 @@
 ;; the eye is over the water while his is, and under it with him
 (defn sea-eye [(x : F32) (y : F32) (z : F32)] : F32
   (if (not (sea? x)) y (let [(w : F32) (water-y x z)] (cond (< w -900.0) y (under?) (fmin2 y (- w 0.8)) :else (fmax2 y (+ w 0.9))))))
+;; down: from behind and above, whatever view he had, going slowly round him
+(defn arv-fallen! [(alpha : F32)] : Bool
+  (if (not (rw-on?)) false
+      (do (gi! (g-arv-fp) 0) (gi! (g-arv-arm) (+ (gi (g-arv-arm)) (/ (- 17000 (gi (g-arv-arm))) 24)))
+          (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) 0.16))) (gf! (g-cam-pitch) (+ (gf (g-cam-pitch)) (* 0.04 (- -24.0 (gf (g-cam-pitch))))))
+          (arv-behind! alpha))))
 (defn arv-camera! [(alpha : F32)] : Bool
   (if (not (arv-live?))
       false
@@ -203,7 +209,7 @@
           (do (gf! (g-arv-hyaw) (gf (g-cam-yaw)))
               (when (> (gf (g-cam-pitch)) -10.0) (gf! (g-cam-pitch) (arv-third-pitch)))))
         (when (and (= was 0) (= (gi (g-arv-fp)) 1)) (gi! (g-arv-dest) 0))
-        (cond (not (alive? 0)) false (= (gi (g-arv-fp)) 1) (arv-eyes! alpha) :else (arv-behind! alpha)))))
+        (cond (not (alive? 0)) (arv-fallen! alpha) (= (gi (g-arv-fp)) 1) (arv-eyes! alpha) :else (arv-behind! alpha)))))
 
 ;; ---- a click on the picture: walk there ----------------------------------------------------------------------------------------------------------
 (defn arv-click! [(px : I32) (py : I32)] : Unit

@@ -20,6 +20,7 @@
     (hw! 100 (if (under?) 2 (b2i (swimming?)))) (hw! 101 (+ 1 (isle-kind-here))) (hw! 102 (cond (= (ri (is-onx)) 0) 0 (= (ri (is-dig)) 0) 1 :else (clamp-i (/ (* 1000 (- (now) (ri (is-dig)))) (isle-dig-ms)) 2 1000)))
     (hw! 103 (b2i (in-boat?))) (hw! 104 (if (= (ri (is-map)) 0) -1 (i32 (len2 (- (rf (is-mx)) (p-x 0)) (- (rf (is-mz)) (p-z 0)))))) (hw! 105 (ri (is-gave))) (hw! 106 (ri (is-dug-n)))
     (hw! 107 (let [n (if (>= c 0) -1 (car-near))] (if (>= n 0) (b2i (boat? n)) 0)))      ; 107 the thing you could get into is a boat
+    (hw! 108 (b2i (>= (ri (rw-prey)) 0)))      ; 108 there is somebody to pounce on
     (hud-at)))
 (defn district-here [] : I32 (if (sea? (p-x 0)) (if (out-at-sea?) 14 13) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0)))))
 
