@@ -26,10 +26,10 @@
 (defn lift-note! [(step : I32) (delay : F64)] : Unit
   (let [bar (math/floor (/ step 8.0)) q (mod step 8) late (> q 3) m (- (js/call (lift-line) "charCodeAt" step) 5) root (lift-root bar late)]
     (do
-      (when (> m 50) (do (tone! (hertz m) (* 0.999 (hertz m)) 0.75 0.034 0.12 "sine" delay) (tone! (* 4.0 (hertz m)) (* 4.0 (hertz m)) 0.13 0.007 0.12 "sine" delay)))
-      (when (or (= q 0) (or (= q 3) (or (= q 4) (= q 7)))) (let [b (if (or (= q 0) (= q 7)) root (+ root 7))] (tone! (hertz b) (hertz b) (if (= q 0) 0.5 0.26) 0.034 -0.1 "triangle" delay)))
-      (when (if (= (mod bar 2) 0) (or (= q 0) (or (= q 3) (= q 6))) (or (= q 2) (= q 5))) (dotimes [k 3] (let [c (hertz (lift-chord bar late k))] (tone! c c 0.24 0.011 -0.3 "triangle" delay))))
-      (when (= (mod q 2) 1) (tone! 7200.0 6400.0 0.025 0.004 0.4 "square" delay)))))
+      (when (> m 50) (do (tone! (hertz m) (* 0.999 (hertz m)) 0.75 0.11 0.12 "sine" delay) (tone! (* 4.0 (hertz m)) (* 4.0 (hertz m)) 0.13 0.022 0.12 "sine" delay)))
+      (when (or (= q 0) (or (= q 3) (or (= q 4) (= q 7)))) (let [b (if (or (= q 0) (= q 7)) root (+ root 7))] (tone! (hertz b) (hertz b) (if (= q 0) 0.5 0.26) 0.11 -0.1 "triangle" delay)))
+      (when (if (= (mod bar 2) 0) (or (= q 0) (or (= q 3) (= q 6))) (or (= q 2) (= q 5))) (dotimes [k 3] (let [c (hertz (lift-chord bar late k))] (tone! c c 0.24 0.036 -0.3 "triangle" delay))))
+      (when (= (mod q 2) 1) (tone! 7200.0 6400.0 0.025 0.012 0.4 "square" delay)))))
 (defn lift-tune! [(t : F64)] : Unit
   (let [in (and (mus-wants?) (> (h 109) 0))]
     (do

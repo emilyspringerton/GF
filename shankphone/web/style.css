@@ -130,13 +130,14 @@ body[data-mode="run"]:not([data-phase="1"]) :is(.thumb, #stick, .gun, #tip, .cor
 #room.on { opacity: 1; transform: translate(-50%, 0); }
 #room b { font: 800 clamp(34px, 7.4vh, 62px)/.95 "Barlow Condensed", sans-serif; letter-spacing: -.01em; } #room span { font: 600 clamp(15px, 2.7vh, 20px)/1.4 "Barlow", sans-serif; color: #f3dcae; }
 #lift { position: absolute; left: 50%; top: calc(var(--top) + 6px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(2, auto); gap: 4px 6px; padding: 14px 12px 12px; background: linear-gradient(100deg, #a9813f, #e2bd74 34%, #b98f49 62%, #d8b067); box-shadow: inset 0 0 0 2px rgba(255, 236, 190, .5), 0 0 0 3px rgba(43, 30, 20, .55); }
-#lift button { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 9px; min-height: 44px; min-width: 148px; padding: 3px 12px 3px 4px; color: #2a1c12; font: 600 16px/1.1 "Barlow", sans-serif; text-align: left; border-radius: 22px 0 0 22px; }
+#lift button { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 9px; min-height: 44px; min-width: 148px; padding: 3px 12px 3px 4px; color: #2a1c12; font: 600 16px/1.1 "Barlow", sans-serif; text-align: left; white-space: nowrap; border-radius: 22px 0 0 22px; }
 #lift b { display: grid; place-content: center; width: 38px; height: 38px; border-radius: 50%; background: #2b2320; color: #f6e3b8; font: 700 21px/1 "Barlow Condensed", sans-serif; box-shadow: inset 0 0 0 2px #7b5b2a; }
 #lift button:active b { transform: scale(.94); } #lift button.here { font-weight: 700; } #lift button.here b { background: var(--white); color: #2a1c12; } #lift button.going b { background: var(--yellow); color: #2a1c12; box-shadow: 0 0 0 3px rgba(255, 246, 214, .8); }
 /* a floor with a paper on it nobody has read: a sheet with its corner turned */
 #lift button.paper { grid-template-columns: 38px auto 13px; } #lift button.paper::after { content: ""; width: 13px; height: 16px; background: repeating-linear-gradient(#0000 0 4px, #8d8271 4px 5px) 2px 2px / 7px 12px no-repeat, linear-gradient(#fffaf0, #f3ead6); clip-path: polygon(0 0, 8px 0, 13px 5px, 13px 16px, 0 16px); }
 body[data-lift="1"] :is(#btn-raise, #btn-car, #btn-rocket, #btn-special, #room, #warn) { display: none; }
-@media (max-height: 460px) { #lift { gap: 2px 4px; padding: 9px 8px 8px; } #lift button { min-height: 40px; min-width: 132px; font-size: 14.5px; grid-template-columns: 34px auto; } #lift b { width: 34px; height: 34px; font-size: 19px; } }
+@media (max-height: 460px) { #lift { left: max(50%, calc(var(--edge) + 408px)); gap: 2px 4px; padding: 9px 8px 8px; } #lift button { min-height: 40px; min-width: 132px; font-size: 14.5px; grid-template-columns: 34px auto; } #lift button.paper { grid-template-columns: 34px auto 13px; } #lift b { width: 34px; height: 34px; font-size: 19px; } }
+@media (max-height: 460px) and (max-width: 800px) { body[data-lift="1"] #btn-run { display: none; } }
 
 #cards, #over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: rgba(34, 38, 56, .58); color: var(--white); padding: var(--top) var(--edge-r) var(--foot) var(--edge); }
 #cards h2 { font-size: 44px; margin: 0; } #cards-sub { margin: 2px 0 22px; font-weight: 600; min-height: 1.4em; }

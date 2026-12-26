@@ -18,7 +18,8 @@
     past every floor, and stand in the vault. (Tested: a fast fall can no longer carry you through a floor and out under the city.)
   - **Seen from the street**, the lobby has its court, its lifts and the turning thread in it now; there was a hole there. And the house you go into stays whole until the camera is in too: the storeys over
     you used to vanish for a quarter of a second.
-  - **The lifts have music of their own**: eight bars of a small bossa, while everything else goes quiet behind the doors.
+  - **The lifts have music of their own**: eight bars of a small bossa, while everything else goes quiet behind the doors. (It was 19 dB under the run's music, too quiet to hear; it is 10 under it now.)
+  - On a phone the lift's buttons no longer lie on his health, or under Run on a small one (tried at 740 x 360, 844 x 390 and 1280 x 800).
   - **In the vault**, a warm lamp next to a cold one, and walls you slide under. On the second floor you stand on glass over the avenue. The phone's map is the plan of the floor you are on.
   - A frame of it costs a third less than it did: what is behind a wall is not drawn (tested: the same picture to the pixel, from 40 rooms), and a machine that cannot keep up leaves out the reflections.
   - The runs' test looked for people in walls at twice the height of the hill they stood on; it looks where they are now.
