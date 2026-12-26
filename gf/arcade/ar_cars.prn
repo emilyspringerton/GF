@@ -192,7 +192,7 @@
     (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (= (ci c (c-who)) 2)) (set! n (+ n 1)) (when (> (car-dist c (p-x 0) (p-z 0)) 360.0) (ci! c (c-on) 0))))
     (when (and (< n (bigo-men-cars lv)) (and (>= (now) (ri (rw-foecar-next))) (and (not (out-at-sea?)) (= (ri (rw-calm)) 0))))
       (ri! (rw-foecar-next) (+ (now) (bigo-men-car-gap-ms lv)))
-      (when (spot! 180.0 40.0) (let [c (car-new! (rf (rw-sx)) (rf (rw-sz)) (norm-yaw (yaw-to (- (p-x 0) (rf (rw-sx))) (- (p-z 0) (rf (rw-sz))))) 9 0)] (when (>= c 0) (ci! c (c-who) 2)))))))
+      (when (street-spot! 180.0 40.0) (let [c (car-new! (rf (rw-sx)) (rf (rw-sz)) (norm-yaw (yaw-to (- (p-x 0) (rf (rw-sx))) (- (p-z 0) (rf (rw-sz))))) 9 0)] (when (>= c 0) (ci! c (c-who) 2)))))))
 (defn foecar-think! [(c : I32)] : Unit
   (let [(x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (d : F32) (car-dist c (p-x 0) (p-z 0)) tmp (- (be-n) 1)]
     ;; the last row lends its feet: the way along the streets is asked once for everybody
@@ -214,7 +214,7 @@
   (case (ri (tx 0))
     0 (when (and (>= (now) (ri (tx 8))) (and (> (secs) 20) (= (ri (rw-calm)) 0)))
         (ri! (tx 8) (+ (now) (taxi-every-ms)))
-        (when (spot! (f32 (taxi-near-m)) 70.0)
+        (when (street-spot! (f32 (taxi-near-m)) 70.0)
           (let [lu (ffloor-i (+ (/ (rf (rw-sx)) (tw-pitch)) 0.5)) (mx : F32) (* (tw-pitch) (f32 lu)) on (< (fabs (- (rf (rw-sx)) mx)) 20.0) (x : F32) (if on (+ mx (+ (town-half 1 lu) 2.0)) (rf (rw-sx)))
                 i (be-new! 3 6 x 0.0 (rf (rw-sz)) 60 0.9 6.1 0.0)]
             (when (>= i 0) (be! i (b-ally) 9) (ri! (tx 0) 1) (ri! (tx 1) i) (ri! (tx 2) (taxi-tier-pick (rr 100))) (rf! (tx 3) (bf i (b-x))) (rf! (tx 4) (bf i (b-z)))))))

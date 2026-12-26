@@ -1,0 +1,459 @@
+;; gf/arcade/ar_newell.prn -- Newell University: twelve blocks at the end of the avenue you start on, and every storey of them can be walked.
+;;
+;; The founder, 2026-12-26: "I want a big science facility ... call it Newell University ... like john wick 3 hotel crazy art level of facility with
+;; working elevators and offices and a gaming lounge ... basically like a fancy hotel but its not its a science facility ... you can break it up into many
+;; city blocks ... I want it on the scale of the llouvere in terms of square footage." The map `bridge` in SHANKPIT is what it is a nod to: a bridge, a
+;; big building, and in the basement a warm lamp next to a cold one, and walls you can slide under. Nothing of that map is copied.
+;;
+;; Like the city it is a function, not a file. The ground it has is 52 x 39 cells of 16 units; a volume (a building, a bridge between two) is a rectangle
+;; of cells and some storeys, each 16 high; a storey is a theme, and a theme is a plan of 9 x 9 letters and what each lettered room is for. Nothing is
+;; kept but what is open now: the storey you are on, and those you can walk into from it. The rest of a building is a box with a front on it.
+;;
+;;   this file            what stands where, a storey put together (walls, doors, floors), who can stand and walk there, and the ways in
+;;   ar_newell_rooms.prn  what is in the rooms
+;;   ar_newell_lift.prn   the lifts
+;;   ar_newell_show.prn   what it looks like
+;;
+;; 0x4C6000: 2000 rows of 40 bytes, what is open now.  0x4DA000: four plans, 2048 bytes each.  0x4DC000: the lifts.  0x4DC400: what is broken, 512 ids
+;; run words 280..349
+
+(defn nu-on [] : I32 280)            ; 1: this city has it (a test of SHANKPIT's streets does without)
+(defn nu-ground [] : I32 281)        ; F32: how high its ground is
+(defn nu-n [] : I32 282)             ; rows
+(defn nu-op-n [] : I32 283)          ; storeys open now, at most 4; the first is the one he is on, if he is in one
+(defn nu-op-v [(k : I32)] : I32 (+ 284 k)) (defn nu-op-s [(k : I32)] : I32 (+ 288 k))
+(defn nu-v [] : I32 292) (defn nu-s [] : I32 293)      ; the volume he is in, -1 none, and its storey
+(defn nu-key [] : I32 294)           ; what was open when the rows were put down
+(defn nu-cx [] : I32 295) (defn nu-cy [] : I32 296) (defn nu-cz [] : I32 297)      ; F32: where the engine's boxes were last chosen from
+(defn nu-gone [] : I32 298)          ; how many things are broken
+(defn nu-new [] : I32 299)           ; 1: put the rows down again
+;; ... being put together: volume, storey, slot, theme, hash; F32 the corner and the floor
+(defn nb-v [] : I32 300) (defn nb-s [] : I32 301) (defn nb-k [] : I32 302) (defn nb-t [] : I32 303) (defn nb-h [] : I32 304)
+(defn nb-x [] : I32 305) (defn nb-y [] : I32 306) (defn nb-z [] : I32 307)
+(defn nb-turn [] : I32 308) (defn nb-lanes [] : I32 309) (defn nb-class [] : I32 310)
+(defn nb-id [] : I32 311)            ; numbers the things of a storey, so that what is broken stays broken
+
+(defn nu-c [] : F32 16.0)
+(defn nu-x0 [] : F32 -416.0) (defn nu-z0 [] : F32 -832.0)
+(defn nu-vols [] : I32 22)
+(defn nu-main [] : I32 11)           ; the first so many are buildings; the rest are bridges
+
+;; ---- what stands where ------------------------------------------------------------------------------------------------------------------------------------------
+;; west to east 0..51, north to south 0..38, and its storeys from lo up to (not with) hi
+(defn nvp [(i : I32) (j : I32) (w : I32) (d : I32) (lo : I32) (hi : I32)] : I32
+  (bit-or (bit-or i (shl j 6)) (bit-or (bit-or (shl w 12) (shl d 16)) (bit-or (shl (+ lo 2) 20) (shl hi 24)))))
+(defn nu-vol [(v : I32)] : I32
+  (case v
+    0 (nvp 15 15 9 9 -1 9)          ; the house, west and east of the avenue
+    1 (nvp 28 15 9 9 -1 9)
+    2 (nvp 24 15 4 9 2 14)          ; the tower, over it
+    3 (nvp 2 15 9 9 0 5)            ; the wings
+    4 (nvp 41 15 9 9 0 5)
+    5 (nvp 2 28 9 9 0 3)            ; the pavilions, on the side you come from
+    6 (nvp 41 28 9 9 0 3)
+    7 (nvp 2 2 9 9 0 5)             ; the back row
+    8 (nvp 15 2 9 9 -1 5)
+    9 (nvp 28 2 9 9 -1 5)
+    10 (nvp 41 2 9 9 0 5)
+    11 (nvp 11 19 4 1 2 3)          ; bridges, all of them on the second storey: the whole of it can be walked without touching a street
+    12 (nvp 37 19 4 1 2 3)
+    13 (nvp 6 24 1 4 2 3)
+    14 (nvp 45 24 1 4 2 3)
+    15 (nvp 6 11 1 4 2 3)
+    16 (nvp 19 11 1 4 2 3)
+    17 (nvp 32 11 1 4 2 3)
+    18 (nvp 45 11 1 4 2 3)
+    19 (nvp 11 6 4 1 2 3)
+    20 (nvp 24 6 4 1 2 3)
+    (nvp 37 6 4 1 2 3)))
+(defn nv-i [(v : I32)] : I32 (bit-and (nu-vol v) 63)) (defn nv-j [(v : I32)] : I32 (bit-and (ushr (nu-vol v) 6) 63))
+(defn nv-w [(v : I32)] : I32 (bit-and (ushr (nu-vol v) 12) 15)) (defn nv-d [(v : I32)] : I32 (bit-and (ushr (nu-vol v) 16) 15))
+(defn nv-lo [(v : I32)] : I32 (- (bit-and (ushr (nu-vol v) 20) 15) 2)) (defn nv-hi [(v : I32)] : I32 (bit-and (ushr (nu-vol v) 24) 31))
+(defn nv-x0 [(v : I32)] : F32 (+ (nu-x0) (* 16.0 (f32 (nv-i v))))) (defn nv-z0 [(v : I32)] : F32 (+ (nu-z0) (* 16.0 (f32 (nv-j v)))))
+(defn nv-x1 [(v : I32)] : F32 (+ (nv-x0 v) (* 16.0 (f32 (nv-w v))))) (defn nv-z1 [(v : I32)] : F32 (+ (nv-z0 v) (* 16.0 (f32 (nv-d v)))))
+(defn nu-floor-of [(s : I32)] : F32 (+ (rf (nu-ground)) (* 16.0 (f32 s))))
+;; 0 a house: a court in the middle of every storey. 1 a wing: one shaft in the middle. 2 the tower. 3 a bridge
+(defn nv-class [(v : I32)] : I32 (cond (< v 2) 0 (= v 2) 2 (>= v (nu-main)) 3 :else 1))
+(defn nu-here? [(x : F32) (z : F32)] : Bool
+  (if (= (ri (nu-on)) 0) false (and (and (> x -416.0) (< x 416.0)) (and (> z -832.0) (< z -208.0)))))
+;; what volume has the cell (i, j) of the whole ground at storey s, -1 none
+(defn nu-cell-vol [(i : I32) (j : I32) (s : I32)] : I32
+  (let [at -1]
+    (dotimes [v (nu-vols)]
+      (let [a (- i (nv-i v)) b (- j (nv-j v))]
+        (when (and (and (>= a 0) (< a (nv-w v))) (and (and (>= b 0) (< b (nv-d v))) (and (>= s (nv-lo v)) (< s (nv-hi v))))) (set! at v))))
+    at))
+;; ... and what volume (x, y, z) is in, by its storeys; the storey in nu-at-s
+(defn nu-at-s [] : I32 312)
+(defn nu-at [(x : F32) (y : F32) (z : F32)] : I32
+  (if (not (nu-here? x z)) -1
+      (let [s (ffloor-i (/ (+ 1.5 (- y (rf (nu-ground)))) 16.0))]
+        (ri! (nu-at-s) s)
+        (nu-cell-vol (ffloor-i (/ (- x (nu-x0)) 16.0)) (ffloor-i (/ (- z (nu-z0)) 16.0)) s))))
+
+;; ---- its ground: level, but for the lake; and under a building with a cellar, dug out ----------------------------------------------------------------------------------
+(defn nu-block? [(bx1 : I32) (bz1 : I32)] : Bool (if (= (ri (nu-on)) 0) false (and (and (>= bx1 -2) (<= bx1 1)) (and (>= bz1 -4) (<= bz1 -2)))))
+(defn nu-crossing? [(i : I32) (j : I32)] : Bool (if (= (ri (nu-on)) 0) false (and (and (>= i -2) (<= i 2)) (and (>= j -4) (<= j -1)))))
+(defn nu-lake-deep [] : F32 9.0) (defn nu-lake-y [] : F32 -6.4)      ; its bed, and its water, under the ground
+(defn nu-lake? [(bx1 : I32) (bz1 : I32)] : Bool (and (nu-block? bx1 bz1) (and (= bz1 -2) (or (= bx1 -1) (= bx1 0)))))
+(defn nu-cellar? [(bx1 : I32) (bz1 : I32)] : Bool (and (nu-block? bx1 bz1) (and (or (= bx1 -1) (= bx1 0)) (< bz1 -2))))
+;; post (gx, gz) of a block, 4 units apart: how much is dug away there
+(defn nu-dug [(bx1 : I32) (bz1 : I32) (gx : I32) (gz : I32)] : F32
+  (let [in (min-i (min-i (- gx 8) (- 44 gx)) (min-i (- gz 8) (- 44 gz)))]      ; 0 at the building's own edge
+    (cond (<= in 0) 0.0
+          (nu-lake? bx1 bz1) (case in 1 3.4 2 6.6 (nu-lake-deep))
+          (nu-cellar? bx1 bz1) 16.6
+          :else 1.0)))      ; (under a floor that is not dug out, a step down: a lift that stands on the ground itself could not leave it with him)
+;; how high it is there, known once the seed is; and the ground as it is drawn: what is dug out under a building is under its floor
+(defn nu-found! [] : Unit (when (!= (ri (nu-on)) 0) (rf! (nu-ground) (gr-raw 0 -1))))
+(defn nu-under-roof? [(x : F32) (z : F32)] : Bool
+  (let [(a : F32) (- x (* 208.0 (floor (/ x 208.0)))) (b : F32) (- z (* 208.0 (floor (/ z 208.0))))] (and (and (> a 32.0) (< a 176.0)) (and (> b 32.0) (< b 176.0)))))
+(defn nu-lie [(x : F32) (z : F32)] : F32
+  (if (and (nu-under-roof? x z) (not (nu-lake? (ffloor-i (/ x 208.0)) (ffloor-i (/ z 208.0))))) (- (rf (nu-ground)) 0.7) (gnd-real x z)))
+;; a square of ground s wide that lies all of it under one of the buildings: nobody sees it
+(defn nu-floored? [(x : F32) (z : F32) (s : F32)] : Bool
+  (if (not (nu-here? (+ x 1.0) (+ z 1.0))) false
+      (let [bx1 (ffloor-i (/ (+ x 1.0) 208.0)) bz1 (ffloor-i (/ (+ z 1.0) 208.0)) (a : F32) (- x (* 208.0 (f32 bx1))) (b : F32) (- z (* 208.0 (f32 bz1)))]
+        (and (not (nu-lake? bx1 bz1)) (and (and (>= a 32.0) (<= (+ a s) 176.0)) (and (>= b 32.0) (<= (+ b s) 176.0)))))))
+(defn nu-paving [(bx1 : I32) (bz1 : I32)] : I32 (if (nu-lake? bx1 bz1) (rgb 150 146 134) (rgb 196 186 168)))
+;; the lake's own water at (x, z), -1000 where there is none
+(defn nu-water-y [(x : F32) (z : F32)] : F32
+  (if (not (nu-here? x z)) -1000.0
+      (if (and (> z -384.0) (and (< z -240.0) (and (> (fabs x) 32.0) (< (fabs x) 176.0)))) (+ (rf (nu-ground)) (nu-lake-y)) -1000.0)))
+
+;; ---- what is open now --------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nr-most [] : I32 2000)
+(defn nr-at [(i : I32) (k : I32)] : I32 (+ 5005312 (+ (* i 40) (shl k 2))))
+(defn nri [(i : I32) (k : I32)] : I32 (load32 (nr-at i k)))
+(defn nri! [(i : I32) (k : I32) (v : I32)] : Unit (store32! (nr-at i k) v))
+(defn nrf [(i : I32) (k : I32)] : F32 (loadf32 (nr-at i k)))
+(defn nrf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (nr-at i k) v))
+;; 0..5 x y z w h d, 6 colour, 7 style: kind (0..31) + 32 only looked at + 64 seen through + 128 not looked at + 256 * shape + 65536 * what the surface
+;; wants to know; 8 the engine has it, 9 its number (something that can break), 0 none
+(defn nk-look [] : I32 32) (defn nk-thru [] : I32 64) (defn nk-bare [] : I32 128)
+(defn nk-floor [] : I32 (+ 32 256)) (defn nk-ceil [] : I32 (+ 32 512))                  ; a floor, a ceiling: one face
+(defn nk-face [(way : I32)] : I32 (+ 32 (* 256 (+ 3 way))))                              ; one face on a wall, looking 0 +z, 1 -z, 2 +x, 3 -x
+(defn nk-round [] : I32 (* 256 7))                                                       ; eight sides: a pillar, a tank
+(defn nk-sides [] : I32 (* 256 8)) (defn nk-tops [] : I32 (* 256 9))                   ; a box of which nobody sees the top and the underside; the underside
+(defn nk-var [(n : I32)] : I32 (shl n 16))
+(defn nr! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (style : I32)] : Unit
+  (let [n (ri (nu-n))]
+    (when (< n (nr-most))
+      (nrf! n 0 (* 0.5 (+ x0 x1))) (nrf! n 1 (* 0.5 (+ y0 y1))) (nrf! n 2 (* 0.5 (+ z0 z1))) (nrf! n 3 (- x1 x0)) (nrf! n 4 (- y1 y0)) (nrf! n 5 (- z1 z0))
+      (nri! n 6 c) (nri! n 7 style) (nri! n 8 0) (nri! n 9 0) (ri! (nu-n) (+ n 1)))))
+;; ... in the storey being put together: from its corner, over its floor
+(defn nl! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (style : I32)] : Unit
+  (let [(X : F32) (rf (nb-x)) (Y : F32) (rf (nb-y)) (Z : F32) (rf (nb-z))] (nr! (+ X x0) (+ Y y0) (+ Z z0) (+ X x1) (+ Y y1) (+ Z z1) c style)))
+;; ... standing on the floor (or on something `on` high) at its middle
+(defn na! [(x : F32) (z : F32) (w : F32) (d : F32) (on : F32) (h : F32) (c : I32) (style : I32)] : Unit
+  (nl! (- x (* 0.5 w)) on (- z (* 0.5 d)) (+ x (* 0.5 w)) (+ on h) (+ z (* 0.5 d)) c style))
+(defn nu-solid? [(style : I32)] : Bool (= (bit-and style 32) 0))
+
+;; what is broken
+(defn ng-at [(k : I32)] : I32 (+ 5096448 (shl (bit-and k 511) 2)))
+(defn nu-broken? [(id : I32)] : Bool (let [hit false] (dotimes [k (min-i 512 (ri (nu-gone)))] (when (= (load32 (ng-at k)) id) (set! hit true))) hit))
+(defn nu-break! [(id : I32)] : Unit (do (store32! (ng-at (ri (nu-gone))) id) (ri+! (nu-gone) 1) (ri! (nu-new) 1)))
+(defn nu-next-id! [] : I32 (do (ri+! (nb-id) 1) (bit-or 1 (h32 (+ (+ (* (ri (nb-v)) 65536) (* (+ 2 (ri (nb-s))) 4096)) (ri (nb-id)))))))
+;; a pane that can break: it is there until it has
+(defn nu-pane! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (style : I32)] : Unit
+  (let [id (nu-next-id!) n (ri (nu-n))]
+    (when (and (< n (nr-most)) (not (nu-broken? id))) (nl! x0 y0 z0 x1 y1 z1 c style) (nri! n 9 id))))
+
+;; ---- themes ------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; L lobby  G gaming lounge  V vault  R reactor  O offices  B laboratories  K library  S residences  W baths  M gallery  C machine hall  H greenhouse
+;; P containment  T theatre  D restaurant  X the glass room  Q boardroom  A armoury  J dojo  Z the crossing  - a bridge
+(defn nu-theme [(v : I32) (s : I32)] : I32
+  (if (or (< s (nv-lo v)) (>= s (nv-hi v))) 45
+      (load8 (+ (str-addr (case v 0 "VLOMOKBSWD" 1 "RGTMOCBSJH" 2 "ZQOBSKMCSODX" 3 "BBMPO" 4 "DSMSW" 5 "KKM" 6 "HHM" 7 "AJMOS" 8 "PPBMBO" 9 "RCCMBH" 10 "TGMOS" "-")) (- s (nv-lo v))))))
+;; plans. A letter is a room, '.' the open floor, 'O' the court (nothing there: you look down), 'L' the shaft
+(defn nu-plan [(k : I32)] : String
+  (case k
+    0 "aaa...bbba.......b............OOO......OOO......OOO............c.......dccc...ddd"
+    1 "aaabbbcccaaabbbcccaa.....ccdd.OOO.eedd.OOO.eedd.OOO.eeff.....hhfffggghhhfffggghhh"
+    2 "aabbccdddaabbcccddkk.....ddkk.OOO.eejj.OOO.eejj.OOO.ffii.....ffiihhgggffiihhgggff"
+    3 "aaaa.bbbbaaaa.bbbbaa.....bbaa.OOO.bb...OOO...cc.OOO.ddcc.....ddcccc.ddddcccc.dddd"
+    4 "..............................OOO......OOO......OOO.............................."
+    5 "aaabbbcccaaabbbccc......................L......................dddeeefffdddeeefff"
+    6 "aaa...bbbaaa...bbbaaa...bbb.............L.............ccc...dddccc...dddccc...ddd"
+    7 "........................................L........................................"
+    8 "aabb.ccddaabb.ccddhh.....ee.............L.............hh.....eeggff.jjiiggff.jjii"
+    9 "aaaaaaaaaaaaaaaaaaaaaaaaaaa.............L.............bbb...cccbbb...cccbbb...ccc"
+    10 "aaaaaaaa.L..................bbbbbbbb"
+    11 "aabbaabb.L..................ccddccdd"
+    12 ".........L.........................."
+    "...."))
+;; which plan a theme has, and what its rooms are: a b c d e f g h i j k. A small letter is a corner of the open floor, not a room
+(defn nu-plan-of [(t : I32) (class : I32) (h : I32)] : I32
+  (case class
+    0 (case t 76 0 71 0 86 3 82 3 79 1 66 (if (= (bit-and h 1) 0) 1 3) 75 0 83 2 87 3 77 0 68 0 72 0 67 1 74 0 84 3 1)
+    1 (case t 66 (if (= (bit-and h 1) 0) 5 6) 79 (if (= (bit-and h 1) 0) 5 8) 83 8 80 (if (= (bit-and h 1) 0) 5 6) 84 9 77 6 72 6 68 6 65 6 74 9 67 6 82 9 87 9 75 6 71 7 6)
+    2 (case t 90 12 88 12 77 11 81 10 75 10 67 10 68 10 11)
+    13))
+(defn nu-rooms-of [(t : I32)] : String
+  (case t 76 "uuru" 71 "guug" 86 "VVVN" 82 "EENN" 79 "FFYFFFFFFFF" 66 "BTBFBTBNBBB" 75 "kkkk" 83 "SSSSSSSSSSS" 87 "wwUu" 68 "drdd" 67 "CCCCNCCC" 74 "jjaa"
+          84 "QNUU" 80 "PPTPPNPPPPP" 65 "AAVA" 81 "Yy" 72 "hhhh" 77 "mmmm" "...."))
+
+;; a storey's four sides: which of them has a way through in its middle (1 north, 2 east, 4 south, 8 west)
+(defn nu-mid-i [(v : I32)] : I32 (/ (nv-w v) 2)) (defn nu-mid-j [(v : I32)] : I32 (/ (nv-d v) 2))
+(defn nu-next-to [(v : I32) (s : I32) (side : I32)] : I32
+  (let [i (nv-i v) j (nv-j v) mi (nu-mid-i v) mj (nu-mid-j v)]
+    (case side 1 (nu-cell-vol (+ i mi) (- j 1) s) 2 (nu-cell-vol (+ i (nv-w v)) (+ j mj) s) 4 (nu-cell-vol (+ i mi) (+ j (nv-d v)) s) (nu-cell-vol (- i 1) (+ j mj) s))))
+(defn nu-ways [(v : I32) (s : I32)] : I32
+  (if (and (= s 0) (< v (nu-main))) 15
+      (let [w 0] (dotimes [k 4] (let [side (shl 1 k)] (when (>= (nu-next-to v s side) 0) (set! w (bit-or w side))))) w)))
+
+;; ---- a storey put together: its plan, 2048 bytes a slot -------------------------------------------------------------------------------------------------------------------
+;; words 0..80 the room's letter; 81..161 what it is for; 162..242 its number; 243..332 what is on a cell's west side (10 x 9), 333..422 on its north side
+;; (9 x 10); 423..503 how far it is to him
+(defn nz-at [(k : I32) (n : I32)] : I32 (+ 5087232 (+ (shl k 11) (shl n 2))))
+(defn nz [(k : I32) (n : I32)] : I32 (load32 (nz-at k n)))
+(defn nz! [(k : I32) (n : I32) (v : I32)] : Unit (store32! (nz-at k n) v))
+(defn nz-cell [(i : I32) (j : I32)] : I32 (+ (* j 9) i))
+(defn nz-id [(k : I32) (i : I32) (j : I32)] : I32 (nz k (+ (* j 9) i)))
+(defn nz-type [(k : I32) (i : I32) (j : I32)] : I32 (nz k (+ 81 (+ (* j 9) i))))
+(defn nz-w [(i : I32) (j : I32)] : I32 (+ 243 (+ (* j 10) i))) (defn nz-n [(i : I32) (j : I32)] : I32 (+ 333 (+ (* j 9) i)))
+;; on a side: 0 nothing, 1 a wall, 2 a wall with a door, 3 a rail, 4 a rail with a gate (a lift), 5 the glass of a shaft, 6 the way into it, 7 the
+;; building's own wall, 8 a way into the next volume, 9 a way out into the street
+(defn nu-open-type? [(t : I32)] : Bool (or (= t 46) (and (>= t 97) (<= t 122))))
+
+(defn nu-id-at [(v : I32) (i0 : I32) (j0 : I32)] : I32
+  (let [w (nv-w v) d (nv-d v) t (ri (nb-turn)) lanes (ri (nb-lanes)) mi (nu-mid-i v) mj (nu-mid-j v) i i0 j j0]
+    (when (= w d)
+      (when (!= (bit-and t 1) 0) (set! i (- 8 i0))) (when (!= (bit-and t 2) 0) (set! j (- 8 j0)))
+      (when (!= (bit-and t 4) 0) (let [q i] (set! i j) (set! j q))))
+    (let [id (load8 (+ (str-addr (nu-plan (nu-plan-of (ri (nb-t)) (ri (nb-class)) (ri (nb-h))))) (+ (* j w) i)))
+          lane (or (or (and (!= (bit-and lanes 1) 0) (and (= i0 mi) (< j0 mj))) (and (!= (bit-and lanes 4) 0) (and (= i0 mi) (> j0 mj))))
+                   (or (and (!= (bit-and lanes 8) 0) (and (= j0 mj) (< i0 mi))) (and (!= (bit-and lanes 2) 0) (and (= j0 mj) (>= i0 mi)))))]
+      ;; the bottom of a court is a floor
+      (cond (and (= id 79) (= (ri (nb-s)) (nv-lo v))) 46
+            (and lane (and (!= id 79) (!= id 76))) 46
+            :else id))))
+(defn nu-side-class [(k : I32) (i : I32) (j : I32) (i2 : I32) (j2 : I32)] : I32
+  (let [a (nz-id k i j) b (nz-id k i2 j2)]
+    (cond (= a b) 0
+          (or (= a 76) (= b 76)) 5
+          (or (= a 79) (= b 79)) 3
+          (and (nu-open-type? (nz-type k i j)) (nu-open-type? (nz-type k i2 j2))) 0
+          :else 1)))
+(defn nu-plan! [(k : I32) (v : I32) (s : I32)] : Unit
+  (let [w (nv-w v) d (nv-d v) t (nu-theme v s) h (hash4 (ri (tw-seed)) v (+ s 2) 1996) class (nv-class v) ways (nu-ways v s)]
+    (ri! (nb-v) v) (ri! (nb-s) s) (ri! (nb-k) k) (ri! (nb-t) t) (ri! (nb-h) h) (ri! (nb-class) class) (ri! (nb-id) 0)
+    (rf! (nb-x) (nv-x0 v)) (rf! (nb-z) (nv-z0 v)) (rf! (nb-y) (nu-floor-of s))
+    (ri! (nb-turn) (cond (= t 76) 0 (= t 71) 1 (> class 1) 0 :else (bit-and (ushr h 5) 7))) (ri! (nb-lanes) ways)
+    (zero-words! (nz-at k 0) 504)
+    (dotimes [n 81] (nz! k n 32))
+    (dotimes [j d] (dotimes [i w]
+      (let [id (nu-id-at v i j) c (+ (* j 9) i)]
+        (nz! k c id) (nz! k (+ 162 c) c)
+        (nz! k (+ 81 c) (if (and (>= id 97) (<= id 122)) (load8 (+ (str-addr (nu-rooms-of t)) (- id 97))) id)))))
+    ;; one number to a room, however it lies
+    (loop [g 0]
+      (when (< g 14)
+        (dotimes [j d] (dotimes [i w]
+          (let [c (+ (* j 9) i)]
+            (when (and (> i 0) (= (nz k c) (nz k (- c 1)))) (let [m (min-i (nz k (+ 162 c)) (nz k (+ 161 c)))] (nz! k (+ 162 c) m) (nz! k (+ 161 c) m)))
+            (when (and (> j 0) (= (nz k c) (nz k (- c 9)))) (let [m (min-i (nz k (+ 162 c)) (nz k (+ 153 c)))] (nz! k (+ 162 c) m) (nz! k (+ 153 c) m))))))
+        (recur (+ g 1))))
+    ;; what is on every side
+    (dotimes [j d] (dotimes [i (+ w 1)] (nz! k (nz-w i j) (if (or (= i 0) (= i w)) 7 (nu-side-class k i j (- i 1) j)))))
+    (dotimes [j (+ d 1)] (dotimes [i w] (nz! k (nz-n i j) (if (or (= j 0) (= j d)) 7 (nu-side-class k i j i (- j 1))))))
+    (dotimes [q 4]
+      (let [side (shl 1 q) mi (nu-mid-i v) mj (nu-mid-j v) next (nu-next-to v s side)]
+        (when (!= (bit-and ways side) 0)
+          (nz! k (case side 1 (nz-n mi 0) 2 (nz-w w mj) 4 (nz-n mi d) (nz-w 0 mj)) (if (>= next 0) 8 9)))))
+    ;; the way into a lift, and every room its door
+    (case class 0 (when (< (nv-lo v) (nv-hi v)) (nz! k (nz-w 3 4) (if (= s (nv-lo v)) 0 4)) (nz! k (nz-w 6 4) (if (= s (nv-lo v)) 0 4))) 1 (nz! k (nz-n 4 5) 6) 2 (nz! k (nz-n 1 3) 6) unit)
+    (nu-doors! k w d h)))
+;; a door for every room into the open, where its number and the hash say; a second for a big one; and now and then one from room to room
+(defn nu-doors! [(k : I32) (w : I32) (d : I32) (h : I32)] : Unit
+  (dotimes [room 81]
+    (let [size 0]
+      (dotimes [c 81] (when (and (= (nz k (+ 162 c)) room) (not (nu-open-type? (nz k (+ 81 c))))) (when (>= (nz k (+ 81 c)) 65) (set! size (+ size 1)))))
+      (when (and (> size 0) (and (!= (nz k (+ 81 room)) 79) (!= (nz k (+ 81 room)) 76)))
+        (dotimes [turn (if (>= size 7) 2 1)]
+          (when (< (nu-door! k w d h room turn true) 0) (when (= turn 0) (nu-door! k w d h room turn false) unit)))))))      ; a room behind a room: through that one
+;; a door in the wall of `room`, into the open or, if not, into whatever there is: which side it is on, -1 there is none
+(defn nu-door! [(k : I32) (w : I32) (d : I32) (h : I32) (room : I32) (turn : I32) (open : Bool)] : I32
+  (let [best 0 at -1]
+    (dotimes [j d] (dotimes [i w]
+      (when (= (nz k (+ 162 (+ (* j 9) i))) room)
+        (dotimes [q 4]
+          (let [i2 (case q 0 (- i 1) 1 (+ i 1) i) j2 (case q 2 (- j 1) 3 (+ j 1) j)]
+            (when (and (and (>= i2 0) (< i2 w)) (and (>= j2 0) (< j2 d)))
+              (let [e (case q 0 (nz-w i j) 1 (nz-w i2 j) 2 (nz-n i j) (nz-n i j2)) r (+ 1 (umod (hash4 h e turn 77) 10000))]
+                (when (and (= (nz k e) 1) (and (or (not open) (nu-open-type? (nz-type k i2 j2))) (> r best))) (set! best r) (set! at e)))))))))
+    (when (>= at 0) (nz! k at 2))
+    at))
+
+;; ---- its rows ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; a piece of wall along x (way 0) or z (way 1) at `at`, from a to b, y0 to y1, so thick
+(defn nu-wall! [(way : I32) (at : F32) (a : F32) (b : F32) (y0 : F32) (y1 : F32) (thick : F32) (c : I32) (style : I32)] : Unit
+  (when (> (- b a) 0.05)
+    (if (= way 0) (nl! a y0 (- at (* 0.5 thick)) b y1 (+ at (* 0.5 thick)) c style) (nl! (- at (* 0.5 thick)) y0 a (+ at (* 0.5 thick)) y1 b c style))))
+(defn nu-door-w [] : F32 7.6) (defn nu-door-h [] : F32 10.0) (defn nu-top [] : F32 15.0)
+;; one line of the plan, side after side: what is the same goes on
+(defn nu-line! [(k : I32) (way : I32) (line : I32) (len : I32) (edge : Bool)] : Unit
+  (let [t (ri (nb-t)) wall (nu-pal t 2) var (nk-var (nu-look t)) under (< (ri (nb-s)) 0)
+        (at : F32) (+ (* 16.0 (f32 line)) (cond (not edge) 0.0 (= line 0) 0.6 :else -0.6))
+        (from : F32) 0.0 was 0]
+    (loop [n 0]
+      (when (<= n len)
+        (let [now-is (if (= n len) 0 (nz k (if (= way 0) (nz-n n line) (nz-w line n)))) (p : F32) (* 16.0 (f32 n)) (m : F32) (+ p 8.0)
+              ;; a door is a hole in the wall it is in
+              like (case now-is 2 1 8 7 9 7 4 3 6 5 now-is)]
+          (when (!= like was) (nu-run! way at from p was wall var under) (set! was like) (set! from p))
+          (when (or (= now-is 2) (or (= now-is 8) (or (= now-is 9) (or (= now-is 4) (= now-is 6)))))
+            (let [(hw : F32) (case now-is 2 (* 0.5 (nu-door-w)) 4 5.6 6 5.6 5.5) (top : F32) (case now-is 2 (nu-door-h) 12.0)]
+              (nu-run! way at from (- m hw) was wall var under) (set! from (+ m hw))
+              (nu-over! way at (- m hw) (+ m hw) top now-is wall var under))))
+        (recur (+ n 1))))))
+(defn nu-run! [(way : I32) (at : F32) (a : F32) (b : F32) (what : I32) (c : I32) (var : I32) (under : Bool)] : Unit
+  (case what
+    1 (nu-wall! way at a b 0.0 (nu-top) 1.0 c (+ (+ 18 (nk-sides)) var))
+    3 (do (nu-wall! way at a b 0.0 3.6 0.30 (rgb 150 190 200) (+ (+ 21 64) var)) (nu-wall! way at a b 3.6 4.1 0.6 (nu-brass) (+ 28 32)))
+    5 (nu-wall! way at a b 0.0 (nu-top) 0.4 (rgb 170 206 214) (+ (+ 21 64) var))
+    7 (if (or under (= (nu-shut? (ri (nb-t))) 1)) (nu-wall! way at a b 0.0 (nu-top) 1.2 c (+ (+ 18 (nk-sides)) var)) (nu-wall! way at a b 0.0 (nu-top) 1.2 (nu-brass) (+ (+ (+ 20 64) (nk-sides)) var)))
+    unit))
+;; over a way through; and on either side of a door its frame
+(defn nu-over! [(way : I32) (at : F32) (a : F32) (b : F32) (top : F32) (what : I32) (c : I32) (var : I32) (under : Bool)] : Unit
+  (when (!= what 4)
+    (nu-wall! way at a b top (nu-top) (if (>= what 8) 1.2 1.0) c (+ 18 var))
+    (nu-wall! way at (- a 0.5) (+ b 0.5) top (+ top 0.6) 1.5 (nu-brass) (+ 28 32))
+    (nu-wall! way at (- a 0.5) (+ a 0.06) 0.0 top 1.5 (nu-brass) (+ 28 32)) (nu-wall! way at (- b 0.06) (+ b 0.5) 0.0 top 1.5 (nu-brass) (+ 28 32))))
+;; themes with no windows: behind their outer wall there is only wall
+(defn nu-shut? [(t : I32)] : I32 (case t 71 1 84 1 80 1 67 1 82 1 86 1 0))
+(defn nu-brass [] : I32 (rgb 206 164 84))
+
+;; the floor and the ceiling, a row of cells at a time; what bears you is the slab under it, in four pieces round the hole
+(defn nu-floors! [(k : I32) (v : I32)] : Unit
+  (let [w (nv-w v) d (nv-d v) t (ri (nb-t)) ceil (nu-pal t 4)]
+    (dotimes [j d]
+      (let [from 0 was 0]
+        (loop [i 0]
+          (when (<= i w)
+            (let [ty (if (= i w) 0 (nz-type k i j))]
+              (when (!= ty was)
+                (when (and (!= was 0) (!= was 79))
+                  (nl! (* 16.0 (f32 from)) 0.0 (* 16.0 (f32 j)) (* 16.0 (f32 i)) 0.0 (* 16.0 (f32 (+ j 1))) (nu-floor-color t was) (+ (nk-floor) (nu-floor-kind t was))))
+                (when (and (!= was 0) (and (!= was 79) (!= was 76)))
+                  (nl! (* 16.0 (f32 from)) (nu-top) (* 16.0 (f32 j)) (* 16.0 (f32 i)) (nu-top) (* 16.0 (f32 (+ j 1))) ceil (+ (+ (nk-ceil) 22) (nk-var (nu-look t)))))
+                (set! was ty) (set! from i)))
+            (recur (+ i 1))))))
+    unit))
+;; the slab of storey s of volume v: solid, and seen only at the edge of a court
+(defn nu-slab! [(v : I32) (s : I32)] : Unit
+  (let [class (nv-class v) (x0 : F32) (nv-x0 v) (z0 : F32) (nv-z0 v) (x1 : F32) (nv-x1 v) (z1 : F32) (nv-z1 v) (y : F32) (nu-floor-of s) c (nu-brass) st (+ 28 128) sd (+ 28 (nk-sides))
+        hole (and (> s (nv-lo v)) (< class 3)) (a : F32) (case class 0 48.0 1 64.0 16.0) (b : F32) (case class 0 96.0 1 80.0 32.0) (e : F32) (case class 2 32.0 a) (f : F32) (case class 2 48.0 b)]
+    (if (not hole) (nr! x0 (- y 1.0) z0 x1 y z1 c st)
+        (do (nr! x0 (- y 1.0) z0 x1 y (+ z0 e) c sd) (nr! x0 (- y 1.0) (+ z0 f) x1 y z1 c sd)
+            (nr! x0 (- y 1.0) (+ z0 e) (+ x0 a) y (+ z0 f) c sd) (nr! (+ x0 b) (- y 1.0) (+ z0 e) x1 y (+ z0 f) c sd)))))
+(defn nu-storey! [(k : I32) (v : I32) (s : I32)] : Unit
+  (let [w (nv-w v) d (nv-d v)]
+    (nu-plan! k v s)
+    (nu-floors! k v)
+    (nu-slab! v s)
+    (dotimes [i (+ w 1)] (nu-line! k 1 i d (or (= i 0) (= i w))))
+    (dotimes [j (+ d 1)] (nu-line! k 0 j w (or (= j 0) (= j d))))
+    (nu-rooms! k v s)))
+
+;; the outside of a volume where it is not open: from storey a up to b
+(defn nu-shell! [(v : I32) (a : I32) (b : I32)] : Unit
+  (when (< a b)
+    (let [(y0 : F32) (- (nu-floor-of a) (if (= a 0) 0.0 1.0)) (y1 : F32) (if (= b (nv-hi v)) (nu-floor-of b) (- (nu-floor-of b) 1.0))]
+      (nr! (nv-x0 v) y0 (nv-z0 v) (nv-x1 v) y1 (nv-z1 v) (nu-stone v) (+ (+ (if (>= v (nu-main)) 20 19) (nk-tops)) (nk-var (+ (* 32 (max-i a 0)) v)))))))
+(defn nu-stone [(v : I32)] : I32 (case (mod v 3) 0 (rgb 196 178 148) 1 (rgb 186 170 146) (rgb 204 188 160)))
+
+;; ---- all of it, as it is now ---------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nu-list! [] : Unit
+  (let [n (ri (nu-op-n)) in (ri (nu-v)) s-in (ri (nu-s))]
+    (ri! (nu-n) 0) (ri! (nu-new) 0)
+    (dotimes [k n]
+      (let [v (ri (nu-op-v k)) s (ri (nu-op-s k))]
+        (nu-storey! k v s)
+        (when (= v in)      ; the storeys over and under his bear him too
+          (when (< (+ s 1) (nv-hi v)) (nu-slab! v (+ s 1))) (when (> s (nv-lo v)) (nu-slab! v (- s 1)))
+          (when (= (+ s 1) (nv-hi v)) (nr! (nv-x0 v) (- (nu-floor-of (+ s 1)) 1.0) (nv-z0 v) (nv-x1 v) (nu-floor-of (+ s 1)) (nv-z1 v) (nu-stone v) (+ 28 128)))
+          (nu-court! v s))))
+    (dotimes [v (nu-vols)]
+      (when (!= v in)
+        (let [at -9]
+          (dotimes [k n] (when (= (ri (nu-op-v k)) v) (set! at (ri (nu-op-s k)))))
+          (if (= at -9) (nu-shell! v (max-i 0 (nv-lo v)) (nv-hi v)) (do (nu-shell! v (max-i 0 (nv-lo v)) at) (nu-shell! v (+ at 1) (nv-hi v)))))))
+    (nu-grounds!)))
+
+;; the storeys open from where he is: his own, and any he could walk into from there
+(defn nu-away [(v : I32) (x : F32) (z : F32)] : F32
+  (len2 (fmax2 0.0 (fmax2 (- (nv-x0 v) x) (- x (nv-x1 v)))) (fmax2 0.0 (fmax2 (- (nv-z0 v) z) (- z (nv-z1 v))))))
+(defn nu-look-round! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [v (nu-at x y z) s (if (nu-here? x z) (ri (nu-at-s)) 0) n 0 key (+ 17 v) (over : F32) (- y (rf (nu-ground))) (reach : F32) (cond (>= v 0) 44.0 (and (> over -12.0) (< over 14.0)) 46.0 :else 0.0) st (if (>= v 0) s 0)]
+    (ri! (nu-v) v) (ri! (nu-s) s)
+    (when (>= v 0) (ri! (nu-op-v 0) v) (ri! (nu-op-s 0) s) (set! n 1))
+    (dotimes [ring 2]
+      (dotimes [u (nu-vols)]
+        (when (and (!= u v) (and (< n 4) (and (>= st (nv-lo u)) (< st (nv-hi u)))))
+          (let [(d : F32) (nu-away u x z)]
+            (when (and (< d reach) (= ring (if (< d 24.0) 0 1))) (ri! (nu-op-v n) u) (ri! (nu-op-s n) st) (set! n (+ n 1)))))))
+    (ri! (nu-op-n) n)
+    (dotimes [k n] (set! key (h32 (+ key (+ (* 64 (ri (nu-op-v k))) (+ 2 (ri (nu-op-s k))))))))
+    (when (or (!= key (ri (nu-key))) (!= (ri (nu-new)) 0)) (ri! (nu-key) key) (nu-list!) (rf! (nu-cx) 1000000.0))))
+
+;; ---- what the engine has of it -----------------------------------------------------------------------------------------------------------------------------------------------------------
+;; The nearest boxes, his own height before any other, out of the city's list and this one together: how many there are within every ten units is
+;; counted first, so that both lists are gone through twice and no more.
+(defn nq-at [(k : I32)] : I32 (+ 5097472 (shl k 2)))
+(defn nr-away [(i : I32) (x : F32) (y : F32) (z : F32)] : F32
+  (let [(h : F32) (len2 (fmax2 0.0 (- (fabs (- x (nrf i 0))) (* 0.5 (nrf i 3)))) (fmax2 0.0 (- (fabs (- z (nrf i 2))) (* 0.5 (nrf i 5)))))
+        (lo : F32) (- (nrf i 1) (* 0.5 (nrf i 4))) (hi : F32) (+ (nrf i 1) (* 0.5 (nrf i 4)))
+        (up : F32) (cond (> lo (+ y 9.0)) (- lo (+ y 9.0)) (< hi (- y 2.0)) (- (- y 2.0) hi) :else 0.0)]
+    (+ h (* 1.6 up))))
+(defn nu-room [] : I32 100)          ; so many of the engine's 128 boxes; the rest are lifts, cars and what a boss puts down
+(defn nu-choose! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [n (ri (tw-n)) m (ri (nu-n)) (r : F32) 10.0]
+    (zero-words! (nq-at 0) 64)
+    (dotimes [i n] (let [q (i32 (* 0.1 (town-away i x z)))] (when (< q 52) (store32! (nq-at q) (+ 1 (load32 (nq-at q)))))))
+    (dotimes [i m] (when (nu-solid? (nri i 7)) (let [q (i32 (* 0.1 (nr-away i x y z)))] (when (< q 52) (store32! (nq-at q) (+ 1 (load32 (nq-at q))))))))
+    (let [sum 0 go true]
+      (dotimes [q 40] (when go (set! sum (+ sum (load32 (nq-at q)))) (if (> sum (- (nu-room) 2)) (set! go false) (set! r (* 10.0 (f32 (+ q 1))))))))
+    (gi! (g-box-n) 1)
+    ;; the lifts before anything else: the engine stands him on the first floor he would sink into, and if that is the one a hand under the lift's, the lift's own takes him
+    ;; for somebody who ran into it
+    (nu-lift-boxes!)
+    (dotimes [i m]
+      (let [in (and (nu-solid? (nri i 7)) (and (< (nr-away i x y z) r) (< (gi (g-box-n)) (nu-room))))]
+        (nri! i 8 (b2i in)) (when in (ac-push! (nrf i 0) (nrf i 1) (nrf i 2) (nrf i 3) (nrf i 4) (nrf i 5) (nri i 6) -1))))
+    (dotimes [i n]
+      (let [in (and (< (town-away i x z) r) (< (gi (g-box-n)) (nu-room)))]
+        (tbi! i 8 (b2i in)) (when in (ac-push! (tbf i 0) (tbf i 1) (tbf i 2) (tbf i 3) (tbf i 4) (tbf i 5) (tbi i 6) (tbi i 7)))))
+    (rf! (tw-reach) r) (rf! (tw-fx) x) (rf! (tw-fz) z) (ri! (rw-solid) (gi (g-box-n))) (rf! (nu-cx) x) (rf! (nu-cy) y) (rf! (nu-cz) z)))
+;; is it near enough for any of this?
+(defn nu-near? [(x : F32) (z : F32)] : Bool (if (= (ri (nu-on)) 0) false (and (< (fabs x) 1100.0) (and (> z -1540.0) (< z 500.0)))))
+(defn nu-close? [(x : F32) (z : F32)] : Bool (if (= (ri (nu-on)) 0) false (and (< (fabs x) 480.0) (and (> z -900.0) (< z -140.0)))))
+;; every tick, after the city's own (town-follow!)
+(defn nu-follow! [(x : F32) (y : F32) (z : F32)] : Unit
+  (if (not (nu-near? x z)) (ri! (nu-n) 0)
+      (do (when (= (ri (nu-n)) 0) (ri! (nu-new) 1))
+          (nu-look-round! x y z)
+          (when (nu-close? x z)
+            (when (> (len3 (- x (rf (nu-cx))) (- y (rf (nu-cy))) (- z (rf (nu-cz)))) 3.0) (nu-choose! x y z))))))
+(defn nu-begin! [(on : I32)] : Unit
+  (do (dotimes [k 70] (ri! (+ 280 k) 0)) (ri! (nu-on) on) (ri! (nu-v) -1) (rf! (nu-cx) 1000000.0) (nu-lifts-begin!)))
+
+;; ---- who can stand there -------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; For everybody but you: the rows themselves are asked, however far off, so nobody walks through a wall of the university because the engine has not got it.
+;; the row a body r wide and h high runs into at (x, y, z), + 1000; 0 none
+(defn nu-hit [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32
+  (let [hit 0 (a : F32) (+ y 0.35) (b : F32) (+ y h) m (ri (nu-n))]
+    (loop [i 0]
+      (when (and (< i m) (= hit 0))
+        (when (and (< (fabs (- x (nrf i 0))) (+ r (* 0.5 (nrf i 3)))) (< (fabs (- z (nrf i 2))) (+ r (* 0.5 (nrf i 5)))))
+          (when (and (nu-solid? (nri i 7)) (and (> b (- (nrf i 1) (* 0.5 (nrf i 4)))) (< a (+ (nrf i 1) (* 0.5 (nrf i 4)))))) (set! hit (+ i 1000))))
+        (recur (+ i 1))))
+    hit))
+(defn be-top [(hit : I32)] : F32 (if (>= hit 1000) (+ (nrf (- hit 1000) 1) (* 0.5 (nrf (- hit 1000) 4))) (arw-y1 hit)))
+;; the highest floor under (x, z) that is not over `from`; else the ground
+(defn nu-under [(x : F32) (z : F32) (from : F32) (pad : F32)] : F32
+  (let [(best : F32) (gnd-y x z) m (ri (nu-n))]
+    (dotimes [i m]
+      (when (and (< (fabs (- x (nrf i 0))) (+ pad (* 0.5 (nrf i 3)))) (< (fabs (- z (nrf i 2))) (+ pad (* 0.5 (nrf i 5)))))
+        (when (nu-solid? (nri i 7)) (let [(top : F32) (+ (nrf i 1) (* 0.5 (nrf i 4)))] (when (and (<= top from) (> top best)) (set! best top))))))
+    best))

@@ -365,6 +365,7 @@
     (ri! (tw-block) (+ (* (bit-and bz1 65535) 65536) (bit-and bx1 65535)))
     (ri! (tw-near) (b2i near))
     (store32! (ts-block bx1 bz1) (tw-ground-of d plan))
+    (if (nu-block? bx1 bz1) (store32! (ts-block bx1 bz1) (nu-paving bx1 bz1))      ; Newell University's: ar_newell.prn puts there what is there
     (if (town-sea? bx1) (sea-block! bx1 bz1) (do
       (case plan
         0 (tw-lots! d bx1 bz1 x0 z0 x1 z1)
@@ -382,7 +383,7 @@
         (dotimes [k (bigo-city-crates d (roll100 seed bx1 bz1 50343))]
           (let [hc (hash4 seed bx1 bz1 (+ 192 k)) (t : F32) (/ (f32 (umod hc 1000)) 1000.0) side (bit-and (ushr hc 10) 3)
                 (lx : F32) (case side 0 (+ kx0 4.0) 1 (- kx1 4.0) (lerp kx0 kx1 t)) (lz : F32) (case side 0 (lerp kz0 kz1 t) 1 (lerp kz0 kz1 t) 2 (+ kz0 4.0) (- kz1 4.0))]
-            (tw-loose! lx lz) (tw-loot! k lx 1.0 lz 0))))))))
+            (tw-loose! lx lz) (tw-loot! k lx 1.0 lz 0)))))))))
 
 ;; ---- the whole of it, round block (cbx, cbz) ------------------------------------------------------------------------------------------------------------------------------
 (defn town-list! [(cx : I32) (cz : I32)] : Unit
@@ -422,7 +423,7 @@
     (ri! (tw-coast) (water-coast-at k (roll100 sd 2 3 49317)))
     (zero-words! (ts-tier 0 0) 1200)
     (rf! (tw-shore) (if (> (ri (tw-coast)) 0) (+ (* (f32 (ri (tw-coast))) (tw-pitch)) (let [t (town-tier-of 1 (ri (tw-coast)))] (+ (f32 (bigo-tier-half t)) (f32 (bigo-tier-walk t))))) (tw-far)))
-    (gnd-begin!)
+    (gnd-begin!) (nu-found!)
     (town-list! 0 0) (town-solid! 0.0 0.0)
     (ri! (tw-ok) 1)))
 

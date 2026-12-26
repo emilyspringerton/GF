@@ -456,6 +456,7 @@ Claimed by GF:
 | G words 660..699 | queue (Q; reserve) |
 | G words 700..759 | playground (P; reserve) |
 | G words 760..779 | construct (`construct.prn`: scene, on, viewers, bots, portals) |
+| G words 960..979 | ARCADE: Newell University's surfaces (`ar_newell_show.prn`) |
 | G words 800..899 | ARCADE (`gf/arcade/ar_mem.prn`, `ar_camera.prn`; 834..848 title, world questions, raptor's clock; 850..858 the man's frame) |
 | `0x080000`..`0x081FFF` | survival region (box colours, guns, chests, per-slot) |
 | `0x083000`..`0x0831FF` | construct box colours (V3 reserved it; W1's tanker uses it, the garage and voxworld still take the engine palette) |
@@ -467,6 +468,8 @@ Claimed by GF:
 | `0x310000`..`0x33FFFF` | ARCADE's run (`gf/arcade/ar_store.prn` has the map): the city, what lies about, 96 beings, effects, the run's words, cars, the page's numbers, the map's picture |
 | `0x340000`..`0x474FFF` | ARCADE's ground (`gf/arcade/ar_ground.prn`): 100 blocks of posts, the crossings' heights |
 | `0x4C0000`..`0x4C52FF` | ARCADE's cars (`gf/arcade/ar_carbody.prn`): the six shapes, read from their rule once; how far each car's wheels have turned |
+| `0x4C6000`..`0x4DE7FF` | ARCADE's Newell University (`gf/arcade/ar_newell.prn`, `ar_newell_lift.prn`): what is open of it now (2,000 rows), four plans, the lifts, what is broken, a row of reflections, who is asked next |
+| `0x700000`..`0x70E0FF` | the last picture, 160 x 90, for the wall in the lounge that shows it |
 | `0x475000`..`0x4BEFFF` | ARCADE's islands (`gf/arcade/ar_isles.prn`, `ar_sea.prn`): what an island's ground is made of, a row for every island about, what you have dug, cleared and drunk |
 | G words 207..209 | the engine's renderer: how much of a box is foot; how the ground lies to the sun; how high an island's ground is where it is being drawn |
 | G words 860..886 | ARCADE: what a ray met, the model's tint, the shoulder view, the drawing frame; 883..886 autorun and the arrow keys' look |

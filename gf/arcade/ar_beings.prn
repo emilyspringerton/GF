@@ -51,7 +51,7 @@
 
 ;; nobody comes up out of the ground: a height of 0 is wherever the ground is
 (defn be-new! [(kind : I32) (side : I32) (x : F32) (y0 : F32) (z : F32) (hp : I32) (r : F32) (h : F32) (speed : F32)] : I32
-  (let [at -1 (y : F32) (fmax2 y0 (gnd-y x z))]
+  (let [at -1 (y : F32) (fmax2 y0 (nu-floor-at x z))]
     (loop [i 0] (when (< i (be-n)) (if (= (be i (b-kind)) 0) (set! at i) (recur (+ i 1)))))
     (when (>= at 0)
       (zero-words! (be-at at 0) 64)
@@ -73,8 +73,11 @@
         (when (and (and (< (fabs (- x (bx i))) (+ r (* 0.5 (bw i)))) (< (fabs (- z (bz i))) (+ r (* 0.5 (bd i))))) (and (> b (arw-y0 i)) (< a (arw-y1 i))))
           (set! hit i))
         (recur (+ i 1))))
-    hit))
-(defn be-near-town? [(x : F32) (z : F32)] : Bool (< (len2 (- x (rf (tw-fx))) (- z (rf (tw-fz)))) (- (rf (tw-reach)) 2.0)))
+    (if (and (= hit 0) (nu-here? x z)) (nu-hit x y z r h) hit)))      ; (the university is asked itself, however far off)
+(defn be-near-town? [(x : F32) (z : F32)] : Bool (or (nu-here? x z) (< (len2 (- x (rf (tw-fx))) (- z (rf (tw-fz)))) (- (rf (tw-reach)) 2.0))))
+;; the highest thing to stand on at (x, z) that is not over `from`
+(defn be-ground [(x : F32) (z : F32) (from : F32) (pad : F32)] : F32
+  (let [(a : F32) (if (be-near-town? x z) (arw-under x z from pad) (gnd-y x z))] (if (nu-here? x z) (fmax2 a (nu-under x z from pad)) a)))
 
 ;; along the streets: where somebody at (x, z) goes next to get to (tx, tz), left in b-gx, b-gz. Close by, straight there
 (defn be-route! [(i : I32) (tx : F32) (tz : F32)] : Unit
@@ -101,6 +104,8 @@
     k))
 ;; one step towards (gx, gz), as fast as `speed`; it looks where it goes. climb: 0 low things, 1 anything
 (defn be-walk! [(i : I32) (gx : F32) (gz : F32) (speed0 : F32) (climb : I32)] : Unit
+  (do (nu-way! i gx gz) (be-step! i (rf (nu-gx)) (rf (nu-gz)) speed0 climb)))      ; (inside, by the doors)
+(defn be-step! [(i : I32) (gx : F32) (gz : F32) (speed0 : F32) (climb : I32)] : Unit
   (let [(x : F32) (bf i (b-x)) (y : F32) (bf i (b-y)) (z : F32) (bf i (b-z)) (r : F32) (bf i (b-r)) (h : F32) (fmin2 (bf i (b-h)) 9.0)
         (dx : F32) (- gx x) (dz : F32) (- gz z) (l : F32) (len2 dx dz) (speed : F32) (* speed0 (be-slow i))]
     (when (> l 0.4)
@@ -122,9 +127,9 @@
                 (= (be-box x y nz r h) 0) (do (bf! i (b-z) nz) (when (= side 0) (be-round! i ux0 uz0)))
                 :else unit)
               ;; hands on it: over what is low, up what is high if it is one that climbs
-              (when (and (!= hit 0) (and (= (be-box x (+ y 0.4) z r h) 0) (or (> climb 0) (< (- (arw-y1 hit) y) 5.4))))
+              (when (and (!= hit 0) (and (= (be-box x (+ y 0.4) z r h) 0) (and (or (> climb 0) (< (- (be-top hit) y) 5.4)) (< (be-top hit) (nu-lid x y z)))))
                 (bf! i (b-y) (+ y (if (> climb 0) 0.34 0.17))) (bf! i (b-vy) 0.0)
-                (when (>= (+ (bf i (b-y)) 0.3) (arw-y1 hit)) (bf! i (b-x) nx) (bf! i (b-z) nz)))))))))
+                (when (>= (+ (bf i (b-y)) 0.3) (be-top hit)) (bf! i (b-x) nx) (bf! i (b-z) nz)))))))))
 (defn be-round! [(i : I32) (ux : F32) (uz : F32)] : Unit
   (when (> (now) (+ (be i (b-turn-until)) 300))
     (be! i (b-turn) (+ 1 (rr 2))) (be! i (b-turn-until) (+ (now) (+ 350 (rr 900))))))
@@ -134,7 +139,7 @@
 (defn be-out! [(i : I32)] : Unit
   (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (r : F32) (bf i (b-r)) k (if (be-near-town? x z) (be-box x (+ (bf i (b-y)) 0.3) z (* 0.35 r) 2.6) 0)]
     ;; out by the nearest side that is not somebody else's wall (two houses that touch)
-    (when (> k 0)
+    (when (and (> k 0) (< k 1000))
       (let [(o : F32) (+ r 0.1) (y : F32) (bf i (b-y)) (best : F32) 1000000.0 (tx : F32) x (tz : F32) z]
         (dotimes [s 4]
           (let [(cx : F32) (case s 0 (- (arw-x0 k) o) 1 (+ (arw-x1 k) o) x) (cz : F32) (case s 2 (- (arw-z0 k) o) 3 (+ (arw-z1 k) o) z)
@@ -144,7 +149,7 @@
 ;; falling, sliding, lying down, thawing: every being, every tick, whatever it is doing
 (defn be-body! [(i : I32)] : Unit
   (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) (y : F32) (bf i (b-y)) (r : F32) (bf i (b-r))
-        (floor : F32) (if (be-near-town? x z) (arw-under x z (+ y 0.7) (* 0.8 r)) (gnd-y x z))]
+        (floor : F32) (be-ground x z (+ y 0.7) (* 0.8 r))]
     (when (= (mod (+ i (/ (now) 16)) 3) 0) (be-out! i))
     (be-drowns! i)
     (when (or (!= (bf i (b-kx)) 0.0) (!= (bf i (b-kz)) 0.0))

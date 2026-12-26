@@ -7,7 +7,9 @@
 
 ;; ---- where somebody comes from: on a street, out of sight if it can be, `far` off -----------------------------------------------------------------------------
 (defn rw-sx [] : I32 192) (defn rw-sz [] : I32 193)      ; F32
-(defn spot! [(far : F32) (spread : F32)] : Bool
+;; (inside the university, in a room you are not looking into: ar_newell_lift.prn)
+(defn spot! [(far : F32) (spread : F32)] : Bool (if (>= (ri (nu-v)) 0) (nu-spot!) (street-spot! far spread)))
+(defn street-spot! [(far : F32) (spread : F32)] : Bool
   (let [ok false]
     (loop [g 0]
       (when (and (not ok) (< g 14))
@@ -150,8 +152,8 @@
     at))
 (defn thrown-tick! [(i : I32)] : Unit
   (do
-    (bf! i (b-x) (+ (bf i (b-x)) (bf i (b-fa)))) (bf! i (b-z) (+ (bf i (b-z)) (bf i (b-fb)))) (bf! i (b-y) (fmax2 (gnd-y (bf i (b-x)) (bf i (b-z))) (+ (bf i (b-y)) (bf i (b-vy))))) (bf! i (b-vy) (- (bf i (b-vy)) 0.045))
-    (when (or (>= (now) (be i (b-until))) (and (< (bf i (b-vy)) 0.0) (or (<= (bf i (b-y)) (+ 0.01 (gnd-y (bf i (b-x)) (bf i (b-z))))) (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0))))
+    (bf! i (b-x) (+ (bf i (b-x)) (bf i (b-fa)))) (bf! i (b-z) (+ (bf i (b-z)) (bf i (b-fb)))) (bf! i (b-y) (fmax2 (be-ground (bf i (b-x)) (bf i (b-z)) (+ (bf i (b-y)) 0.7) 0.6) (+ (bf i (b-y)) (bf i (b-vy))))) (bf! i (b-vy) (- (bf i (b-vy)) 0.045))
+    (when (or (>= (now) (be i (b-until))) (and (< (bf i (b-vy)) 0.0) (or (<= (bf i (b-y)) (+ 0.01 (be-ground (bf i (b-x)) (bf i (b-z)) (+ (bf i (b-y)) 0.7) 0.6))) (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0))))
       (let [mine (= (be i (b-side)) 1) st (be i (b-strain)) (r : F32) (* 0.1 (f32 (bigo-throw-radius-dm))) dmg (pct (bigo-throw-damage (ri (rw-level))) (if (= st 3) (bigo-throw-jitter-pct) 100))]
         (be! i (b-act) 0) (be! i (b-down) (+ (now) 500))
         (when (> (be-box (bf i (b-x)) (bf i (b-y)) (bf i (b-z)) 1.0 2.0) 0) (be-hurt! i 60 2))

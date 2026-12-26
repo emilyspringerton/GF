@@ -125,6 +125,17 @@ body[data-drive="1"] #btn-car { right: 0; bottom: 0; width: 118px; height: 118px
 body[data-mode="run"] #tip { top: calc(var(--top) + 2px); left: calc(50% + 66px); max-width: min(400px, 34vw); padding: 9px 16px; }
 body[data-mode="run"]:not([data-phase="1"]) :is(.thumb, #stick, .gun, #tip, .corner, #boss, #warn, #hurt) { opacity: 0; pointer-events: none; }
 
+/* ---- Newell University: the floor you have come out on, painted on the air for a moment; and a lift's brass plate ---- */
+#room { position: absolute; left: 50%; top: 21%; transform: translate(-50%, 8px); display: grid; justify-items: center; text-align: center; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .5s, transform .5s; text-shadow: 0 2px 10px rgba(20, 16, 14, .75), 0 1px 2px rgba(20, 16, 14, .8); }
+#room.on { opacity: 1; transform: translate(-50%, 0); }
+#room b { font: 800 clamp(34px, 7.4vh, 62px)/.95 "Barlow Condensed", sans-serif; letter-spacing: -.01em; } #room span { font: 600 clamp(15px, 2.7vh, 20px)/1.4 "Barlow", sans-serif; color: #f3dcae; }
+#lift { position: absolute; left: 50%; top: calc(var(--top) + 6px); transform: translateX(-50%); display: grid; grid-template-columns: repeat(2, auto); gap: 4px 6px; padding: 14px 12px 12px; background: linear-gradient(100deg, #a9813f, #e2bd74 34%, #b98f49 62%, #d8b067); box-shadow: inset 0 0 0 2px rgba(255, 236, 190, .5), 0 0 0 3px rgba(43, 30, 20, .55); }
+#lift button { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 9px; min-height: 44px; min-width: 148px; padding: 3px 12px 3px 4px; color: #2a1c12; font: 600 16px/1.1 "Barlow", sans-serif; text-align: left; border-radius: 22px 0 0 22px; }
+#lift b { display: grid; place-content: center; width: 38px; height: 38px; border-radius: 50%; background: #2b2320; color: #f6e3b8; font: 700 21px/1 "Barlow Condensed", sans-serif; box-shadow: inset 0 0 0 2px #7b5b2a; }
+#lift button:active b { transform: scale(.94); } #lift button.here { font-weight: 700; } #lift button.here b { background: var(--white); color: #2a1c12; } #lift button.going b { background: var(--yellow); color: #2a1c12; box-shadow: 0 0 0 3px rgba(255, 246, 214, .8); }
+body[data-lift="1"] :is(#btn-raise, #btn-car, #btn-rocket, #btn-special, #room, #warn) { display: none; }
+@media (max-height: 460px) { #lift { gap: 2px 4px; padding: 9px 8px 8px; } #lift button { min-height: 40px; min-width: 132px; font-size: 14.5px; grid-template-columns: 34px auto; } #lift b { width: 34px; height: 34px; font-size: 19px; } }
+
 #cards, #over { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; background: rgba(34, 38, 56, .58); color: var(--white); padding: var(--top) var(--edge-r) var(--foot) var(--edge); }
 #cards h2 { font-size: 44px; margin: 0; } #cards-sub { margin: 2px 0 22px; font-weight: 600; min-height: 1.4em; }
 .hand { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); gap: 16px; }
@@ -182,6 +193,7 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   .gun { bottom: calc(var(--foot) + 21vh + 148px); left: 24%; } #stick { left: 14px; } #boss { bottom: 52vh; width: 60vw; } body[data-mode="run"] #tip { top: calc(var(--top) + 116px); left: 18px; right: 18px; max-width: none; }
   body[data-mode="run"] .corner { top: calc(50vh - 62px); } .bars { width: min(178px, 44vw); }
   body[data-mode="run"] #btn-slide { right: 196px; bottom: 188px; } #btn-raise { right: 106px; bottom: 272px; } #btn-car { right: 18px; bottom: 306px; } #btn-special { right: 104px; bottom: 182px; } body[data-drive="1"] #btn-car { bottom: 0; }
+  #lift { left: 14px; right: 14px; transform: none; top: 50vh; grid-template-columns: 1fr 1fr; } #room { top: 12vh; }
   #hurt { top: 25vh; } #warn { top: 17vh; } #fare { top: 42vh; } dl { gap: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

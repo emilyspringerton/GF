@@ -73,6 +73,7 @@
 (defn gr-settled! [(i : I32) (j : I32)] : I32
   (let [q (gx! i j) coast (ri (tw-coast))]
     (when (not (gx-has? q 2))
+      (if (nu-crossing? i j) (gx-keep! q 10 16 (rf (nu-ground)))      ; Newell University stands level
       (if (or (and (!= coast 0) (>= i coast)) (and (!= (ri (gr-canal)) 0) (town-highway? i)))
           (gx-keep! q 10 16 (cu (if (!= coast 0) (water-quay-cu) (water-canal-quay-cu))))
           (let [p (bigo-city-district-period) keep 1001 (r : F32) (gr-raw i j) (y : F32) r]
@@ -80,9 +81,11 @@
               (let [bx1 (- i (bit-and k 1)) bz1 (- j (ushr k 1)) pm (bigo-kind-keep-pm (ri (tw-kind)) (town-district bx1 bz1)) cx (floordiv bx1 p) cz (floordiv bz1 p)
                     (l : F32) (cond (>= pm 1000) r (!= pm 0) (gr-low cx cz) :else (gr-low-park cx cz)) (at : F32) (+ l (* (* (- r l) (f32 pm)) 0.001))]
                 (when (or (< pm keep) (and (= pm keep) (< at y))) (set! keep pm) (set! y at))))
-            (gx-keep! q (if (= keep 0) 10 2) 16 y))))
+            (gx-keep! q (if (= keep 0) 10 2) 16 y)))))
     q))
 (defn gr-cross [(i : I32) (j : I32)] : F32
+  (if (nu-crossing? i j) (rf (nu-ground)) (gr-hang i j)))
+(defn gr-hang [(i : I32) (j : I32)] : F32
   (let [q (gx! i j)]
     (when (not (gx-has? q 4))
       (let [(step : F32) (f32 (if (!= (ri (tw-kind)) 0) (bigo-kind-step (ri (tw-kind))) (bigo-hill-step))) (y : F32) 1000000.0 (up : F32) -1000000.0]
@@ -175,7 +178,7 @@
                                   (or xl xh) (loadf32 (gs-at (if xh 3 2) gz))
                                   :else (gr-levelled gx gz (gr-between (loadf32 (gs-at 0 gx)) (loadf32 (gs-at 1 gx)) (loadf32 (gs-at 2 gz)) (loadf32 (gs-at 3 gz)) c00 c10 c01 c11
                                                                        (/ (f32 (- gx rx0)) (f32 (- rx1 rx0))) (/ (f32 (- gz rz0)) (f32 (- rz1 rz0))))))]
-              (storef32! (+ at (shl (+ (* gz 53) gx) 2)) y))))))
+              (storef32! (+ at (shl (+ (* gz 53) gx) 2)) (if (nu-block? bx1 bz1) (- y (nu-dug bx1 bz1 gx gz)) y)))))))
     (store32! (gt-head k) bx1) (store32! (+ (gt-head k) 4) (bit-or (shl bz1 1) 1))))
 (defn gr-levelled [(gx : I32) (gz : I32) (land : F32)] : F32
   (let [(sum : F32) land (all : F32) 1.0 on -1 (margin : F32) (f32 (bigo-pad-margin))]
@@ -224,7 +227,7 @@
 ;; Squares inside squares round the camera: 4 units wide near it, twice as wide each time further out. Where a finer square meets a coarser one, its odd
 ;; corners are put where the coarser one's edge is, so that there is no crack to see the sky through.
 ;; (with the water on it; from under the water, without)
-(defn gnd-seen [(x : F32) (z : F32)] : F32 (if (under?) (gnd-real x z) (top-y x z)))
+(defn gnd-seen [(x : F32) (z : F32)] : F32 (if (under?) (gnd-real x z) (if (nu-here? x z) (nu-lie x z) (top-y x z))))
 (defn gnd-corner [(ix : I32) (iz : I32) (s : F32) (cx : I32) (cz : I32) (half : I32)] : F32
   (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) ex (= (abs-i (- ix cx)) half) ez (= (abs-i (- iz cz)) half)]
     (cond (and ex (= (bit-and iz 1) 1)) (* 0.5 (+ (gnd-seen x (- z s)) (gnd-seen x (+ z s))))
@@ -240,7 +243,7 @@
         (dotimes [j (* 2 half)] (dotimes [i (* 2 half)]
           (let [ix (+ (- mx half) i) iz (+ (- mz half) j)]
             (when (not (and (> lv 0) (and (and (>= (* 2 ix) (- hx hole)) (< (* 2 ix) (+ hx hole))) (and (>= (* 2 iz) (- hz hole)) (< (* 2 iz) (+ hz hole))))))
-              (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) (my : F32) (if (< (len2 (- x cx) (- z cz)) reach) (gnd-seen (+ x (* 0.5 s)) (+ z (* 0.5 s))) -10000.0)]
+              (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) (my : F32) (if (and (< (len2 (- x cx) (- z cz)) reach) (not (nu-floored? x z s))) (gnd-seen (+ x (* 0.5 s)) (+ z (* 0.5 s))) -10000.0)]
                 (when (and (> my -9000.0) (seen? (+ x (* 0.5 s)) my (+ z (* 0.5 s)) (* 1.1 s)))
                   (let [(a : F32) (gnd-corner ix iz s mx mz half) (b : F32) (gnd-corner (+ ix 1) iz s mx mz half) (c : F32) (gnd-corner (+ ix 1) (+ iz 1) s mx mz half) (d : F32) (gnd-corner ix (+ iz 1) s mx mz half) (x1 : F32) (+ x s) (z1 : F32) (+ z s)]
                     (gf! (g-lit) (clamp-f (+ 256.0 (* 130.0 (- (* 0.42 (/ (- (+ b c) (+ a d)) (* 2.0 s))) (* 0.43 (/ (- (+ c d) (+ a b)) (* 2.0 s)))))) 176.0 330.0))

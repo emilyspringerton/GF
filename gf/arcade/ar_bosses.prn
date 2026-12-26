@@ -27,7 +27,7 @@
         (ri! (rg 3) 0)
         (dotimes [j 5] (dotimes [i 5]
           (let [bx1 (+ (ri (tw-cbx)) (- i 2)) bz1 (+ (ri (tw-cbz)) (- j 2)) (d : F32) (len2 (- (lot-x bx1) (p-x 0)) (- (lot-x bz1) (p-z 0)))]
-            (when (and (< d best) (and (= (town-district bx1 bz1) 4) (not (tw-taken? (hash4 (ri (tw-seed)) bx1 bz1 7461))))) (set! best d) (ri! (rg 1) bx1) (ri! (rg 2) bz1) (ri! (rg 3) 1)))))
+            (when (and (< d best) (and (and (= (town-district bx1 bz1) 4) (not (nu-block? bx1 bz1))) (not (tw-taken? (hash4 (ri (tw-seed)) bx1 bz1 7461))))) (set! best d) (ri! (rg 1) bx1) (ri! (rg 2) bz1) (ri! (rg 3) 1)))))
         (when (and (= (ri (rg 3)) 1) (and (< best (f32 (rig-wake-m))) (hero-up?)))
           (let [i (be-new! 6 0 (lot-x (ri (rg 1))) 0.0 (lot-x (ri (rg 2))) (rig-hp (secs)) 9.0 44.0 0.0)]
             (when (>= i 0) (ri! (rg 0) (+ i 1)) (be! i (b-act) 1) (be! i (b-until) (+ (now) (rig-rise-ms))) (toast! 25 0) (snd-ui! 26))))))))
@@ -106,7 +106,7 @@
   (when (hero-up?)
     (when (and (= (ri (dk 0)) 0) (= (duck-comes (allies 3) (bigo-brood-max) (ri (dk 0))) 1)) (ri! (dk 0) 1) (ri! (dk 1) (+ (now) (duck-warn-ms))) (toast! 27 0) (snd-ui! 26))
     (when (and (= (ri (dk 0)) 1) (>= (now) (ri (dk 1))))
-      (if (not (spot! (f32 (duck-arrive-m)) 10.0)) (ri! (dk 1) (+ (now) 4000))      ; you are out at sea: he waits
+      (if (or (>= (ri (nu-v)) 0) (not (street-spot! (f32 (duck-arrive-m)) 10.0))) (ri! (dk 1) (+ (now) 4000))      ; you are out at sea: he waits
       (let [i (be-new! 7 0 (rf (rw-sx)) 0.0 (rf (rw-sz)) (duck-hp (secs)) 5.0 19.0 (u-ms (* 0.1 (f32 (duck-walk-dm)))))]
         (ri! (dk 0) 2)
         (when (>= i 0) (ri! (dk 2) (+ i 1)) (be! i (b-act) 6) (be! i (b-until) (+ (now) 1600)) (toast! 28 0)

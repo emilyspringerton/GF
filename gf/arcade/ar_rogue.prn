@@ -60,7 +60,7 @@
 (defn lpf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (+ 3321856 (+ (* i 32) (shl k 2))) v))
 (defn rw-lp [] : I32 191)
 (defn drop! [(kind : I32) (n : I32) (x : F32) (y : F32) (z : F32)] : Unit
-  (let [at -1 (f : F32) (if (be-near-town? x z) (arw-under x z (+ y 1.0) 0.5) (gnd-y x z))]
+  (let [at -1 (f : F32) (be-ground x z (+ y 1.0) 0.5)]
    (when (sea? x) (set! f (fmax2 f (- (wave-y x z) 0.6))))      ; it floats
     (when (= kind 1)
       (dotimes [i (lp-n)] (when (and (= (lpi i 0) 1) (< (len2 (- (lpf i 2) x) (- (lpf i 4) z)) (f32 (bigo-lump-merge-m)))) (set! at i))))
@@ -459,7 +459,7 @@
     (ri! (rw-rng) (bit-xor seed 1540483477))
     (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-prey) -1) (ri! (rw-touch) 1)
     (ri! (rw-part) 1) (ri! (rw-arrows) (quiver))
-    (town-begin! seed kind)
+    (nu-begin! 1) (town-begin! seed kind)
     (respawn-at! 0 0.0 (gnd-y 0.0 0.0) 0.0) (set-p-y! 0 (gnd-y 0.0 0.0)) (set-p-py! 0 (gnd-y 0.0 0.0)) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-shield! 0 100) (set-p-yaw! 0 0.0) (gf! (g-cam-yaw) 0.0) (gf! (g-arv-hyaw) 0.0)
     (arv-third!)
     (dotimes [w 6] (set-ammo! 0 w (wpn-ammo-max w)))
@@ -483,7 +483,7 @@
 ;; before the engine's step: the way you aim, and how fast you may go
 (defn run-before! [] : Unit
   (when (= (ri (rw-phase)) 1)
-    (cars-drive!)
+    (cars-drive!) (nu-lifts!)
     (when (hero-up?)
       (aim-tick!) (jets-tick!) (wallclimb-tick!)
       ;; empty: it loads itself
@@ -494,7 +494,7 @@
     (when (!= (ri (rw-phase)) 0) (ri+! (rw-ms) 16))
     (when (= (ri (rw-phase)) 1)
       (swim-tick!) (stride-tick!) (isles-tick!)
-      (town-follow! (p-x 0) (p-z 0))
+      (town-follow! (p-x 0) (p-z 0)) (nu-follow! (p-x 0) (p-y 0) (p-z 0)) (nu-people!)
       (beat-tick!) (claws-tick!) (arrows-tick!) (towers-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
     (cars-tick!) (foes-tick!)
     (when (= (ri (rw-phase)) 1)
@@ -523,5 +523,5 @@
   (let [(k : F32) (stride)]
     (when (and (!= k 1.0) (and (= (abi 0 (ab-st)) 0) (not (driving?))))
       (let [(x : F32) (+ (p-px 0) (* k (- (p-x 0) (p-px 0)))) (z : F32) (+ (p-pz 0) (* k (- (p-z 0) (p-pz 0))))]
-        (when (or (< k 1.0) (arw-free? x (p-y 0) z (arw-tall 0))) (set-p-x! 0 x) (set-p-z! 0 z))))
+        (when (or (< k 1.0) (arw-free? x (p-y 0) z (arw-tall 0))) (set-p-x! 0 x) (set-p-z! 0 z) (when (< (p-y 0) (gnd-y x z)) (set-p-y! 0 (gnd-y x z))))))
     unit))

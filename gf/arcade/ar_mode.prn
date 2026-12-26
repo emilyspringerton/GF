@@ -89,6 +89,7 @@
 (defn mod-floor-kind [] : I32 (if (rw-on?) 14 6))
 (defn mod-floor-reach [] : F32 (if (rw-on?) (+ 60.0 (gf (g-fog-far))) 0.0))
 (defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 (shade (town-ground u v z) (i32 (gf (g-lit)))))
+(defn mod-surface [(kind : I32) (u : F32) (v : F32) (z : F32) (base : I32)] : I32 (nu-surface kind u v z base))
 (defn mod-hills? [] : Bool (gnd-on?))
 (defn mod-floor-y [(x : F32) (z : F32)] : F32 (gnd-y x z))
 (defn mod-floor-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (maxt : F32)] : F32 (gnd-ray ox oy oz dx dy dz maxt))

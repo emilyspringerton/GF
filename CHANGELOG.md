@@ -1,5 +1,14 @@
 ## 2026-12-26
 
+- **feat(gf): Newell University** (founder: "I want a big science facility … call it Newell University … like john wick 3 hotel crazy art level of facility with working elevators and offices and a
+  gaming lounge … you can break it up into many city blocks … on the scale of the llouvere in terms of square footage").
+  - **Twelve blocks at the end of the avenue you start on**, in every city: eleven buildings, eleven glass bridges over the streets, a lake with a bridge over it, and a tower that stands over the road.
+    81 storeys, 98,000 square metres of floor, more than the Louvre shows its pictures on; 21 kinds of floor, from the vault in the cellar to the glass room at the top of the tower.
+  - **You walk in**: the first rooms in GF. Thirteen working lifts, with their buttons on the page (Page Up and Page Down on a keyboard). The name of the floor when you come out on it.
+  - **They come in after you**: through the doors, from room to room, and up the stairs.
+  - **Polished floors** that show the room upside down, glass you see through, books, bottles, screens, carpets: all worked out by the renderer, none of it a picture (`gf/engine/sp_3d.prn` can draw a mode's own
+    surfaces now, and glass). On foot nothing changed (3,700 ticks, the same bits), and SHANKPIT's cities are still SHANKPIT's: their tests run without it.
+  - The runs' test looked for people in walls at twice the height of the hill they stood on; it looks where they are now.
 - **feat(gf): the raptor hunts, and The Men hide** (founder: "ok", to: The Men with guns, against "cover and the raptor's claws, teeth and pounce, which your model already has animations for").
   - **Pounce** (`gf/arcade/ar_pounce.prn`; the button beside the thumb, or T). Whoever has the yellow ring under him is the one: up to 34 units, off a roof, over a car, out of cover, and he comes
     down where that one will be. He goes down, whoever stands beside him is thrown aside, and citizens are left alone. Kill with it and you may go again at once; else it takes 2.6 seconds.

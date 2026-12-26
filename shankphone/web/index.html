@@ -27,7 +27,7 @@
       <button id="btn-city" class="plain" type="button" aria-label="Which kind of city">Any city</button>
     </div>
     <div class="also"><button id="btn-square" class="small" type="button">Practice square</button><span id="home-best"></span></div>
-    <p class="keys">W and S walk, A and D turn, Q and E strafe, the arrow keys look round, Num Lock runs on by itself, Shift run, Space jump, C cover or slide. The mouse aims, its left button fires. Z ultimate, B raise your horde, G car, T pounce (or what the weapon has of its own), 1 to 8 weapons, V view.</p>
+    <p class="keys">W and S walk, A and D turn, Q and E strafe, the arrow keys look round, Num Lock runs on by itself, Shift run, Space jump, C cover or slide. The mouse aims, its left button fires. Z ultimate, B raise your horde, G car, T pounce (or what the weapon has of its own), 1 to 8 weapons, V view. In a lift, Page Up and Page Down.</p>
   </div>
 </section>
 
@@ -52,6 +52,9 @@
   <p id="fare" class="run-only" hidden></p>
   <p id="warn" class="run-only"></p>
   <i id="hurt" class="run-only" aria-hidden="true" hidden></i>
+  <p id="room" class="run-only" role="status"><b id="room-name"></b><span id="room-of"></span></p>
+  <!-- a lift's own buttons, while you are standing in it. sh_fight.prn puts a button here for every storey it goes to -->
+  <div id="lift" class="run-only" role="group" aria-label="Floors" hidden></div>
 
   <div class="corner">
     <button id="btn-view" class="chip" type="button" aria-label="Change the view">

@@ -14,6 +14,7 @@
 #   arcade   : A1, ARCADE on foot is SURVIVAL's movement to the bit; running, over, up, sliding, and a great many random keys
 #   town     : A2, a seed is the same city as in SHANKPIT, street for street and block for block (48 cities)
 #   run      : A2, a run of ARCADE: every rule once, and whole runs by a machine
+#   newell   : A3, Newell University: more floor than the Louvre, every room of it to be walked to, thirteen lifts to every storey, and the horde behind you
 #   phone    : S1, the SHANKPHONE's page is whole and the game starts in it
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,6 +42,7 @@ echo "== arcade town (SHANKPIT's cities)"; node gf/tests/arcade_town_test.mjs "$
 echo "== arcade hills (SHANKPIT's, and everybody on them)"; node gf/tests/arcade_hills_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade isles (SHANKPIT's; across in a boat, dig, swim, home)"; node gf/tests/arcade_isles_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade run (the horde, the pack, the bosses, cars, whole runs)"; node gf/tests/arcade_run_test.mjs "$W/web/arcade.wasm" | tail -3
+echo "== arcade newell (the university: every floor, every lift, and they find you)"; node gf/tests/arcade_newell_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade music (Meadow, Zombie Night)"; node gf/tests/arcade_music_test.mjs "$W/web/music.wasm" | tail -1
 echo "== rules (copied, not edited)"; python3 gf/tools/rules_sync.py --check && echo ok
 echo "== phone (the page the app carries)"; node shankphone/tools/verify.mjs "$W/web" | tail -1

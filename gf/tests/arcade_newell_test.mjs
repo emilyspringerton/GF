@@ -1,0 +1,56 @@
+// gf/tests/arcade_newell_test.mjs -- Newell University, ARCADE's own twelve blocks: is all of it there, can all of it be walked, do its lifts go, and does everybody find you in it?
+//   node gf/tests/arcade_newell_test.mjs <arcade.wasm>
+import fs from 'node:fs';
+const mod = new WebAssembly.Module(fs.readFileSync(process.argv[2])); let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; if (!c || process.env.V) console.log((c ? 'PASS: ' : 'FAIL: ') + m); };
+const word = (f, re) => { const o = {}; for (const m of fs.readFileSync(new URL('../arcade/' + f, import.meta.url), 'utf8').matchAll(re)) o[m[1]] = Number(m[2]); return o; };
+const R = word('ar_store.prn', /\(defn rw-([\w?-]+) \[\] : I32 (\d+)\)/g), B = word('ar_beings.prn', /\(defn b-([\w-]+) \[\] : I32 (\d+)\)/g), N = word('ar_newell.prn', /\(defn (nu-[\w?-]+) \[\] : I32 (\d+)\)/g);
+const L = word('ar_newell_lift.prn', /\(defn (nu-[\w?-]+) \[\] : I32 (\d+)\)/g), W = 87, CAM = 135168 + 48 * 4, PITCH = CAM + 4, HERO = 135168 + 817 * 4, LAST = 135168 + 885 * 4;
+function game(seed = 4, kind = 1) {
+  const x = new WebAssembly.Instance(mod, {}).exports; x.sp_init(); x.sp_run_start(seed, kind, 0); x.sp_lock(1); const dv = new DataView(x.memory.buffer), r = (k) => x.sp_t_r(k), set = (k, v) => x.sp_t_r_set(R[k], v);
+  const g = { x, dv, r, set, get p() { const a = x.sp_player_addr(0), G = x.sp_t_rf(N['nu-ground']); return [dv.getFloat32(a + 16, true), dv.getFloat32(a + 20, true) - G, dv.getFloat32(a + 24, true)]; }, tick(n = 1) { x.sp_t_run(n); }, v: () => r(N['nu-v']), s: () => r(N['nu-s']), lift: () => r(L['nu-lift-in']),
+    look(a) { for (const k of [CAM, HERO, LAST]) dv.setFloat32(k, (a + 360) % 360, true); }, put(a, b, c) { x.sp_t_put(a, b, c); g.tick(2); }, way(a, till, max = 1500) { let i = 0; x.sp_key(W, 1); for (; i < max; i++) { g.look(a); g.tick(1); if (till(g.p)) break; } x.sp_key(W, 0); g.tick(8); return i < max; } };
+  set('calm', 1); x.sp_choose(0); g.tick(2); set('god', 1); set('part', 0); return g;
+}
+
+// ---- how much of it there is: floors, rooms, doors. A man is 6.5 units and 1.8 m, so 3.6 units are a metre ----
+{ const g = game(), x = g.x; g.put(0, 0.1, 400); g.tick(5); const vols = x.sp_t_nu_vol(0, 6), main = x.sp_t_nu_vol(0, 7); let cells = 0, rooms = 0, storeys = 0, lost = 0, holes = 0; const themes = new Set(), LET = (c) => c >= 65 && c <= 90 && c !== 79 && c !== 76;
+  for (let v = 0; v < vols; v++) for (let s = x.sp_t_nu_vol(v, 4); s < x.sp_t_nu_vol(v, 5); s++) {
+    themes.add(String.fromCharCode(x.sp_t_nu_plan(v, s))); storeys++; const w = x.sp_t_nu_vol(v, 2), d = x.sp_t_nu_vol(v, 3), nz = (n) => x.sp_t_nz(3, n), at = (i, j) => j * 9 + i, solid = (i, j) => { const t = nz(at(i, j)); return t === 79 || t === 76; };
+    const side = (i, j, q) => nz([333 + j * 9 + i, 243 + j * 10 + i + 1, 333 + (j + 1) * 9 + i, 243 + j * 10 + i][q]), D = [[0, -1], [1, 0], [0, 1], [-1, 0]], floor = []; for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) solid(i, j) ? holes++ : floor.push([i, j]); cells += floor.length;
+    // everybody in every room can get to every other: through doors, and over nothing
+    const seen = new Set([floor[0].join()]), ask = [floor[0]]; while (ask.length) { const [i, j] = ask.pop(); for (let q = 0; q < 4; q++) { const e = side(i, j, q), a = i + D[q][0], b = j + D[q][1]; if ((e === 0 || e === 2) && a >= 0 && b >= 0 && a < w && b < d && !solid(a, b) && !seen.has(a + ',' + b)) { seen.add(a + ',' + b); ask.push([a, b]); } } } if (seen.size !== floor.length) { lost++; if (process.env.V) console.log('shut off', v, s, floor.length - seen.size); }
+    rooms += new Set(floor.filter(([i, j]) => LET(nz(81 + at(i, j)))).map(([i, j]) => nz(162 + at(i, j)))).size; }
+  const m2 = cells * 256 / (3.6 * 3.6), ft2 = m2 * 10.7639; ok(vols === 22 && main === 11, `${main} buildings and ${vols - main} bridges`); ok(m2 > 72735, `${storeys} storeys, ${Math.round(m2)} square metres of floor (${Math.round(ft2)} square feet): more than the Louvre shows its pictures on (72735)`);
+  ok(themes.size === 21, `${themes.size} kinds of floor`); ok(rooms > 230, `${rooms} rooms with a door`); ok(lost === 0, `every room of every storey can be walked to (${lost} cannot)`); }
+
+// ---- in from the street, and out again ----
+{ const g = game(), x = g.x; ok(g.r(N['nu-on']) === 1 && Math.abs(x.sp_t_gnd(20, -520) - x.sp_t_gnd(-20, -300)) < 0.01 && Math.abs(x.sp_t_gnd(300, -420) - x.sp_t_gnd(-300, -640)) < 0.01, 'its ground is level from one end to the other'); ok(x.sp_t_gnd(-100, -300) < x.sp_t_gnd(0, -300) - 8, 'but for the lake, which is dug');
+  ok(g.way(0, (p) => p[2] < -516), 'up the avenue and over the bridge from where a run begins'); ok(g.v() === -1, 'to the way in'); ok(g.way(90, (p) => p[0] < -60) && g.v() === 0 && g.s() === 0 && Math.abs(g.p[1]) < 0.1, `and into the lobby (${g.p.map((v) => v.toFixed(1))})`);
+  const u = () => new Int32Array(x.memory.buffer, x.sp_hud(), 120); ok(u()[114] === 1 && u()[115] === 0 && u()[116] === 76, 'the page knows where that is'); ok(g.way(-90, (p) => p[0] > -20) && g.v() === -1, 'and out again');
+  g.put(-104, 0.1, -470); g.way(0, (p) => p[2] < -640, 200); ok(g.p[2] > -500 && g.v() === 0, 'a court has a rail round it'); }
+
+// ---- every lift to every floor ----
+{ const g = game(), x = g.x; let good = 0, all = 0, worst = 0; for (let l = 0; l < 13; l++) { const v = l < 4 ? l >> 1 : l - 2, i = l < 4 ? (l & 1 ? 5 : 3) : l === 4 ? 1 : 4, j = l === 4 ? 2 : 4, dx = l < 4 ? (l & 1 ? 1 : -1) : 0, dz = l < 4 ? 0 : 1, X = -416 + 16 * (x.sp_t_nu_vol(v, 0) + i) + 8 + 2 * dx, Z = -832 + 16 * (x.sp_t_nu_vol(v, 1) + j) + 8 + 2 * dz, lo = x.sp_t_nu_vol(v, 4), hi = x.sp_t_nu_vol(v, 5), from = v === 2 ? 2 : 0;
+    g.put(X + 14 * dx, 16 * from + 0.1, Z + 14 * dz); g.tick(20); const yaw = dx ? (dx > 0 ? 90 : -90) : 0; const inn = g.way(yaw, () => g.lift() === l && Math.hypot(g.p[0] - X, g.p[2] - Z) < 4, 200); if (!inn) { all++; if (process.env.V) console.log('could not get into', l, g.p, g.lift()); continue; }
+    for (const s of [hi - 1, lo, from]) { all++; x.sp_lift_go(s); let n = 0; while (n < 900 && !(x.sp_t_lift(l, 2) === 0 && x.sp_t_lift(l, 0) === 16 * s)) { g.tick(1); n++; } worst = Math.max(worst, n); if (g.lift() === l && g.s() === s && g.v() === v && Math.abs(g.p[1] - 16 * s) < 0.1) good++; else if (process.env.V) console.log('lift', l, 'to', s, g.p, g.v(), g.s(), g.lift()); }
+    all++; if (g.way(yaw + 180, () => g.lift() < 0, 200) && g.v() === v && g.s() === from) good++; else if (process.env.V) console.log('could not get out of', l, g.p, g.v(), g.s()); }
+  ok(good === all, `13 lifts, up, down and back, with him in them (${good} of ${all}; the longest ride ${(worst * 0.016).toFixed(1)} s)`);
+  // it comes when you stand at its gate
+  g.put(-104 + 34, 16 * 5 + 0.1, -520); let n = 0; while (n < 900 && Math.abs(x.sp_t_lift(1, 0) - 80) > 0.01) { g.tick(1); n++; } ok(n < 900, `and one comes to whoever stands at its gate (${(n * 0.016).toFixed(1)} s)`); }
+
+// ---- from one end to the other on the second storey, over the streets ----
+{ const g = game(); g.put(-250, 32.1, -520); ok(g.v() === 3 && g.s() === 2, 'the laboratory wing, two floors up'); ok(g.way(-90, (p) => p[0] > -170) && g.v() === 0 && Math.abs(g.p[1] - 32) < 0.1, `over the street to the west house without touching it (${g.p.map((v) => v.toFixed(0))})`);
+  g.put(-40, 32.1, -520); ok(g.way(-90, (p) => p[0] > 40) && g.v() === 1 && Math.abs(g.p[1] - 32) < 0.1, 'and through the tower, over the avenue, to the east house'); }
+
+// ---- everybody finds you there ----
+{ let came = 0, found = 0, wall = 0, looked = 0; for (const [X, Y, Z] of [[-140, 0, -460], [-140, 48, -480], [-140, 64, -570], [0, 128, -560], [300, 16, -500], [-100, -16, -470], [-100, 0, -740]]) { const g = game(), x = g.x; g.put(X, Y + 0.05, Z); g.tick(30); const p0 = g.p, G = x.sp_t_rf(N['nu-ground']); g.set('calm', 0); const seen = new Map(), got = new Set(); let t = 0;
+    for (; t < 62.5 * 30; t += 25) { g.tick(25); for (let i = 0; i < 96; i++) { if (x.sp_t_be(i, B.kind) !== 1 || x.sp_t_be(i, B.dead) || x.sp_t_be(i, B.side)) continue; const id = i + ':' + x.sp_t_be(i, B.born), q = [x.sp_t_bef(i, B.x), x.sp_t_bef(i, B.y), x.sp_t_bef(i, B.z)]; looked++; if (x.sp_t_hit(q[0], q[1] - x.sp_t_gnd(q[0], q[2]) + 0.5, q[2], 0.3, 2)) wall++; if (!seen.has(id)) seen.set(id, t); if (Math.hypot(q[0] - p0[0], q[2] - p0[2], q[1] - G - p0[1]) < 9) got.add(id); } }
+    for (const [id, t0] of seen) if (t - t0 > 62.5 * 14) { came++; if (got.has(id)) found++; } }
+  ok(came > 40 && found > came * 0.8, `the horde finds him behind doors, up in the tower and in the cellar (${found} of ${came})`); ok(wall < looked * 0.01, `and not through the walls (${wall} of ${looked})`); }
+
+// ---- the picture: every pixel of it opaque when it is done, inside and out, polished floors and glass and all ----
+{ const g = game(), x = g.x; let t = 5000, dull = 0, few = 0; for (const [a, b, c, yaw] of [[0, 0, -300, 0], [-60, 0, -200, -20], [-104, 0, -480, 20], [104, 0, -480, 0], [-72, 80, -488, 40], [0, 208, -560, 0], [-72, -16, -488, 40]]) { g.put(a, b + 0.1, c); g.look(yaw); for (let i = 0; i < 6; i++) x.sp_frame(t += 16); const px = new Uint32Array(x.memory.buffer, x.sp_fb_addr(), 640 * 360), s = new Set(); for (let i = 0; i < px.length; i++) { if (px[i] >>> 24 !== 255) dull++; if (i % 7 === 0) s.add(px[i]); } if (s.size < 200) few++; }
+  ok(dull === 0 && few === 0, `seven pictures, every pixel whole (${dull} not, ${few} empty)`); }
+// ---- and SHANKPIT's streets have nothing of ours in them ----
+{ const x = game().x; x.sp_t_town(4, 1); ok(x.sp_t_r(N['nu-on']) === 0, 'a test of SHANKPIT\'s streets has them without it'); }
+console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

@@ -22,6 +22,22 @@
 > ok *(2026-12-26, to: The Men with guns next, against "just cover and the raptor's claws, teeth and pounce, which your model already has
 > animations for". The guns came in the same night, from the other session, on his word that he wants "literally all of the arcade mode", so they stay)*
 
+> go *(2026-12-26, to: buildings you can walk into)*
+
+> I want a big science facility
+
+> check the maps in the source for one of the bridge files has it theres a bridge and then a big building i want you to build on top of that call it Newell University
+
+> you will know its the correct map because in the 'basement' there is like an ips light close to a hps light and some of the walls you can slide under *(SHANKPIT's level `bridge`)*
+
+> just use it as like inspiration
+
+> make the real one better run wild with your imagination  like john wick 3 hotel crazy art level of facility with working elevators and offices and a gaming lounge it should basically be like a fancy hotel but its not its a science facility
+
+> you can break it up into many city blocks
+
+> I want it on the scale of the llouvere in terms of square footage
+
 ## The rules that follow from it
 
 1. **Everything is published here and nowhere else.** SHANKPIT and PARENA are read, never written. What is needed from them is copied in
@@ -73,7 +89,8 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 |---|---|---|
 | ✅ | walking, running, over, up, sliding; three views; touch, keys, mouse, pad | `ar_move.prn`, `ar_camera.prn` |
 | ✅ | nine kinds of city, streets, patches, plans, names, the coast | `ar_town.prn`, the same city for the same seed |
-| 🟡 | the buildings: the founder's lofts and civic halls, shops, houses, motels, offices | boxes of the same size and place; nothing to walk into; the city's landmark is missing |
+| 🟡 | the buildings: the founder's lofts and civic halls, shops, houses, motels, offices | boxes of the same size and place; the shops and houses cannot be walked into yet; the city's landmark is missing |
+| GF's own | **Newell University** | twelve blocks at the end of the avenue a run begins on (`ar_newell*.prn`; below) |
 | ✅ | hills | SHANKPIT's, every crossing at the same height (`gf/arcade/ar_ground.prn`; 14,880 heights in 30 cities checked against its own answers); buildings stand on level ground cut into them; everybody, every car and every shot goes by them; the coast has a beach |
 | ⬜ | the sunk highway, canals | the highway is a street like the others; a canal city's streets come down to where the water will be |
 | ✅ | the draft, parts, powers, ultimates, XP, Flow, shrines, score | `ar_rogue.prn` |
@@ -96,7 +113,21 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | ✅ | the phone: bars, map, cards, aim that helps a thumb, sound, the last screen | `ar_page.prn`, `shankphone/host/sh_fight.prn` |
 | ⬜ | other players | waits for servers |
 
-Next, in the order a player would miss them: rooms to walk into; the sunk highway and the canals (with the boats that belong there).
+Next, in the order a player would miss them: shops and houses to walk into (the university's doors and rooms will do for them); the sunk highway and the canals (with the boats that belong there).
+
+## Newell University
+
+Eleven buildings and eleven glass bridges on twelve blocks, two blocks north of where every run begins, in every city: straight up the avenue, over a lake, and under the tower that stands over the road.
+81 storeys, 98,000 square metres of floor (1,055,000 square feet), 239 rooms with a door. The Louvre shows its pictures on 72,735 square metres (782,910 square feet; presse.louvre.fr), and `arcade_newell_test.mjs`
+adds ours up on every push. A man is 6.5 units here and 1.8 metres, so 3.6 units are a metre.
+
+| | |
+|---|---|
+| **What there is** | West House: the vault, the lobby, offices, the gallery, the library, laboratories, residences, the baths, a restaurant. East House: a reactor, the gaming lounge, a theatre, a machine hall, a dojo, a greenhouse. The Tower over the avenue, from the crossing on its second storey to the glass room at its top. Wings for laboratories, residences, books, plants, containment, power, guns and a second theatre |
+| **How it is made** | a function of the seed, like the city: a storey is a theme, a theme is a plan of 9 x 9 letters and what each lettered room is for (`ar_newell.prn`, `ar_newell_rooms.prn`). Only the storeys you can see into exist; the rest of a building is a box with a front on it. What is broken stays broken |
+| **Lifts** | thirteen glass ones (`ar_newell_lift.prn`). One comes when you stand at its gate; the page shows its buttons; it takes everybody who is standing in it |
+| **Everybody finds you** | through the doors, floor by floor: whoever is after you goes from room to room towards you, in from the street by the nearest door, and up by stairs nobody sees |
+| **The look** | every surface is worked out for the pixel (`ar_newell_show.prn`, kinds 16..31 of `sp_3d.prn`): marble, carpet, lacquer and brass, books, bottles, screens. The polished floors show the room upside down: when the picture is done, each of their pixels asks it what stands along the line that leaves the floor there |
 
 ## What it is tested on
 

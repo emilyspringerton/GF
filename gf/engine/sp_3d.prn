@@ -102,12 +102,17 @@
         (storef32! (pvC i 4) (* (loadf32 (pvB i 4)) iz))))))
 
 ;; ---- pixel shader --------------------------------------------------------------------------------------
+;; What a surface answers is a colour, and its top byte says how it lies on the picture: 255 as it is (rgb always says that); 0 nothing there, a hole
+;; you see through; 1..249 so much of it over what is behind, like glass; 250..254 as it is, and marked: a mode may come back to those pixels when the
+;; picture is done (GF ARCADE's polished floors), and must then put 255 there.
 (defn fract [(x : F32)] : F32 (- x (floor x)))
 
 (defn surface [(u : F32) (v : F32) (z : F32)] : I32
   (let [base (gi (g-pc))
         kind (gi (g-pk))]
     (cond
+      ;; 16..31: a mode's own (sp_mods.prn mod-surface)
+      (>= kind 16) (mod-surface kind u v z base)
       ;; the foot of a house, where the ground falls away from it (a floor has no foot, and its v means something else)
       (and (< v 0.0) (> (gf (g-foot)) 0.0)) (rgb 148 142 134)
       ;; the floor: faint 40-unit tiles, a stronger line every 200 (reciprocals, no divides in the per-pixel path)
@@ -241,10 +246,14 @@
   (let [zi (+ (zb-base) (shl (+ (* y 640) x) 2))]
     (when (> iz (loadf32 zi))
       (let [(z : F32) (/ 1.0 iz)
-            c (fog-mix (surface (* uz z) (* vz z) z) z)]
-        (if (= (gi (g-pa)) 255)
-            (do (storef32! zi iz) (store32! (px-addr x y) c))
-            (store32! (px-addr x y) (mix (load32 (px-addr x y)) c (gi (g-pa)))))))))
+            raw (surface (* uz z) (* vz z) z)
+            c (fog-mix raw z)
+            a (ushr raw 24)]
+        (cond
+          (< a 250) (when (> a 0) (store32! (px-addr x y) (mix (load32 (px-addr x y)) c a)))
+          (= (gi (g-pa)) 255)
+            (do (storef32! zi iz) (store32! (px-addr x y) (if (= a 255) c (bit-or (bit-and c 16777215) (shl a 24)))))
+          :else (store32! (px-addr x y) (mix (load32 (px-addr x y)) c (gi (g-pa)))))))))
 
 ;; ---- triangle fill ---------------------------------------------------------------------------------------
 (defn isect-addr [(side : I32) (k : I32)] : I32 (+ (g-base) (shl (+ (g-ax) (+ (* side 4) k)) 2)))

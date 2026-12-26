@@ -100,7 +100,7 @@
       (set! hud (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_hud") 120))
       (shell! "play" 1)
       (data! (body) "mode" "run")
-      (set-hidden! "tip" true) (set! shown-toast (h 26))
+      (set-hidden! "tip" true) (set! shown-toast (h 26)) (set! lift-made 0) (set! room-shown "")
       (paint-state!)))
 (defn end-run! [] : Unit
   (do (set! running false) (show! "cards" false) (show! "over" false) (data! (body) "mode" "square")))
@@ -149,11 +149,45 @@
         (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str (if (= (h 103) 1) "Boat " "Car ") (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
         (show! "boss" (> (h 30) 0)) (when (> (h 30) 0) (do (put! "boss-name" (if (= (h 30) 7) "THE DUCK" "BIG RIG")) (bar! "bar-boss" (/ (h 31) 10.0))))
         (show! "fare" (= (h 40) 2)) (when (= (h 40) 2) (put! "fare" (str (math/max 0 (h 41)) " s, " (h 42) " m")))
-        (put! "place" (if (> (h 101) 0) (proper (text-of (js/call x "sp_text" 4 0))) (text-of (js/call x "sp_text" 3 (h 81)))))
+        (lift!) (room! t)
+        (put! "place" (if (> (h 101) 0) (proper (text-of (js/call x "sp_text" 4 0))) (if (> (h 114) 0) (text-of (js/call x "sp_text" 7 (h 115))) (text-of (js/call x "sp_text" 3 (h 81))))))
         (put! "warn" (cond (> (h 85) 0) (str "Kill four. " (h 85)) (> (h 88) 0) "Afraid" (> (h 87) 0) "Untouchable" (> (h 84) 0) "Ambush" (>= (h 104) 0) (str "Treasure " (h 104) " m") :else ""))
         (let [a (h 44)] (do (show! "hurt" (>= a 0)) (when (>= a 0) (js/set! (js/get (el "hurt") "style") "transform" (str "rotate(" a "deg)")))))
         (when (= (mod pictures 4) 0)
           (do (js/call x "sp_map") (js/call map-pen "putImageData" map-image 0 0)))))))
+
+;; ---- Newell University: the floor you have just come out on, and the buttons of the lift you are in -----------------------------------------------------------------------
+(def lift-made 0) (def room-shown "") (def room-off 0.0)
+(defn floor-says [(s : I32)] : String (if (< s 0) "B" (str (+ s 1))))
+(defn on-floor [(e : Any)] : Unit
+  (when (and running (playing?))
+    (do (js/call e "preventDefault") (js/call e "stopPropagation")
+        (when (> (js/call x "sp_lift_go" (- (num (js/get (js/get (js/get e "currentTarget") "dataset") "s")) 1)) 0) (shell! "tap" 1)))))
+;; from the bottom up, as in any lift; made anew when it is another lift
+(defn lift-make! [] : Unit
+  (let [box (el "lift")]
+    (do (js/set! box "textContent" "")
+        (set! lift-made (h 114))
+        (loop [s (- (h 112) 1)]
+          (when (>= s (h 111))
+            (let [b (js/call (doc) "createElement" "button") n (js/call (doc) "createElement" "b") w (js/call (doc) "createElement" "span")]
+              (do (js/set! b "type" "button") (js/set! b "id" (str "floor-" (+ s 1))) (data! b "s" (+ s 1)) (js/set! n "textContent" (floor-says s)) (js/set! w "textContent" (text-of (js/call x "sp_text" 7 s)))
+                  (js/call b "appendChild" n) (js/call b "appendChild" w) (js/call b "addEventListener" "pointerdown" (callback on-floor)) (js/call box "appendChild" b)
+                  (js/aset! shown (str "floor-" (+ s 1) ".here") null) (js/aset! shown (str "floor-" (+ s 1) ".going") null)))
+            (recur (- s 1)))))))
+(defn lift! [] : Unit
+  (let [in (and (> (h 109) 0) (= (h 0) 1))]
+    (do (show! "lift" in) (when (!= (js/aget shown "lift-in") (str in)) (do (js/aset! shown "lift-in" (str in)) (data! (body) "lift" (if in 1 0))))
+        (when in
+          (do (when (!= lift-made (h 114)) (lift-make!))
+              (loop [s (h 111)] (when (< s (h 112)) (do (mark! (str "floor-" (+ s 1)) "here" (= s (h 110))) (mark! (str "floor-" (+ s 1)) "going" (and (= s (h 113)) (!= s (h 110)))) (recur (+ s 1))))))))))
+(defn room! [(t : F64)] : Unit
+  (let [name (cond (> (h 114) 11) "Skybridge" (> (h 114) 0) (text-of (js/call x "sp_text" 7 (h 115))) (= (h 81) 15) "Newell University" :else "")
+        of (cond (and (> (h 114) 0) (<= (h 114) 11)) (str (text-of (js/call x "sp_text" 8 0)) ", floor " (floor-says (h 115))) (= name "") "" :else "Twelve blocks, all of it open") k (str name of)]
+    (do (when (!= k room-shown)
+          (do (set! room-shown k)
+              (when (!= name "") (do (put! "room-name" name) (put! "room-of" of) (class! "room" "on" true) (set! room-off (+ t 2600.0))))))
+        (when (and (> room-off 0.0) (> t room-off)) (do (set! room-off 0.0) (class! "room" "on" false))))))
 
 ;; ---- hands ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 ;; the fire button is held, and the same thumb goes on looking: a thumb that shoots cannot also be anywhere else
@@ -189,6 +223,7 @@
           (= k 71) (do (do-it! "car") true)
           (= k 88) (do (do-it! "rocket") true)
           (= k 84) (do (do-it! "special") true)
+          (and (or (= k 33) (= k 34)) (> (h 109) 0)) (do (js/call x "sp_lift_go" (math/max (h 111) (math/min (- (h 112) 1) (+ (h 113) (if (= k 33) 1 -1))))) true)
           (or (= k 55) (= k 56)) (do (js/call x "sp_weapon" (- k 49)) true)
           :else false)))
 (defn on-fight-key [(e : Any)] : Unit (when (and (playing?) (not (js/get e "repeat"))) (when (fight-key! (js/get e "keyCode")) (js/call e "stopImmediatePropagation"))))

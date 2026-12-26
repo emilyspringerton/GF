@@ -21,8 +21,11 @@
     (hw! 103 (b2i (in-boat?))) (hw! 104 (if (= (ri (is-map)) 0) -1 (i32 (len2 (- (rf (is-mx)) (p-x 0)) (- (rf (is-mz)) (p-z 0)))))) (hw! 105 (ri (is-gave))) (hw! 106 (ri (is-dug-n)))
     (hw! 107 (let [n (if (>= c 0) -1 (car-near))] (if (>= n 0) (b2i (boat? n)) 0)))      ; 107 the thing you could get into is a boat
     (hw! 108 (b2i (>= (ri (rw-prey)) 0)))      ; 108 there is somebody to pounce on
+    ;; Newell University: 109 the lift he is standing in, + 1; 110 where it is, 111 its lowest storey, 112 one over its highest, 113 where it is wanted; 114 the building he is in, + 1; 115 the storey; 116 what that is
+    (let [l (ri (nu-lift-in)) v (ri (nu-v)) s (ri (nu-s))]
+      (hw! 109 (+ l 1)) (hw! 110 (if (>= l 0) (nl-storey l) 0)) (hw! 111 (if (>= l 0) (nv-lo (nl-vol l)) 0)) (hw! 112 (if (>= l 0) (nv-hi (nl-vol l)) 0)) (hw! 113 (if (>= l 0) (nli l 1) 0)) (hw! 114 (+ v 1)) (hw! 115 s) (hw! 116 (if (>= v 0) (nu-theme v s) 0)))
     (hud-at)))
-(defn district-here [] : I32 (if (sea? (p-x 0)) (if (out-at-sea?) 14 13) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0)))))
+(defn district-here [] : I32 (if (nu-block? (ffloor-i (/ (p-x 0) (tw-pitch))) (ffloor-i (/ (p-z 0) (tw-pitch)))) 15 (if (sea? (p-x 0)) (if (out-at-sea?) 14 13) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0))))))
 
 (defn sp-run-start [(seed : I32) (kind : I32) (best : I32)] : Unit (run-begin! seed kind best))
 (defn sp-choose [(k : I32)] : I32 (choose! k))
@@ -37,8 +40,8 @@
 ;; words the rules have: 0, 1 the city's name, 2 its kind, by seed and kind; 3 a district, by number
 (defn sp-text [(what : I32) (n : I32)] : I32
   (let [k (ri (tw-kind)) h (hash4 (ri (tw-seed)) 3 5 19006)]
-    (str-addr (case what 4 (isle-name-first (umod (ushr (isle-hash-here) 4) (isle-name-firsts))) 5 (isle-name-last (max-i 0 (isle-kind-here)) (umod (ushr (isle-hash-here) 21) 3)) 6 (isle-label (max-i 0 (isle-kind-here))) 0 (bigo-name-first k (umod h (bigo-name-firsts))) 1 (bigo-name-last k (umod (ushr h 8) (bigo-name-lasts))) 2 (bigo-kind-label k)
-                    (case n 0 "Downtown" 1 "Lofts" 2 "Market" 3 "Civic" 4 "Car park" 5 "Industrial" 6 "Suburbs" 7 "Ranches" 8 "Rowhouses" 9 "Trailer park" 10 "Apartments" 11 "The strip" 12 "The green" 14 "The sea" "The harbor")))))
+    (str-addr (case what 7 (nu-name (nu-theme (max-i 0 (ri (nu-v))) n)) 8 (nu-house (max-i 0 (ri (nu-v)))) 4 (isle-name-first (umod (ushr (isle-hash-here) 4) (isle-name-firsts))) 5 (isle-name-last (max-i 0 (isle-kind-here)) (umod (ushr (isle-hash-here) 21) 3)) 6 (isle-label (max-i 0 (isle-kind-here))) 0 (bigo-name-first k (umod h (bigo-name-firsts))) 1 (bigo-name-last k (umod (ushr h 8) (bigo-name-lasts))) 2 (bigo-kind-label k)
+                    (case n 0 "Downtown" 1 "Lofts" 2 "Market" 3 "Civic" 4 "Car park" 5 "Industrial" 6 "Suburbs" 7 "Ranches" 8 "Rowhouses" 9 "Trailer park" 10 "Apartments" 11 "The strip" 12 "The green" 14 "The sea" 15 "Newell University" "The harbor")))))
 
 ;; ---- the map: 112 x 112, up is the way you look, 3 units to a point -------------------------------------------------------------------------------------------------------------
 (defn map-at [] : I32 3342336)        ; 0x330000
@@ -91,7 +94,7 @@
 (defn sp-t-cf [(c : I32) (k : I32)] : F32 (cf c k))
 (defn sp-t-offer [(from : I32)] : Unit (offer! from))
 (defn sp-t-drop [(k : I32) (n : I32) (x : F32) (z : F32)] : Unit (drop! k n x 0.0 z))
-(defn sp-t-town [(seed : I32) (kind : I32)] : Unit (town-begin! seed kind))
+(defn sp-t-town [(seed : I32) (kind : I32)] : Unit (do (nu-begin! 0) (town-begin! seed kind)))      ; SHANKPIT's streets, and nothing of ours in them
 (defn sp-t-district [(x : I32) (z : I32)] : I32 (town-district x z))
 (defn sp-t-tier [(a : I32) (l : I32)] : I32 (town-tier-of a l))
 (defn sp-t-tb [(i : I32) (k : I32)] : F32 (if (< k 6) (tbf i k) (f32 (tbi i k))))
@@ -106,3 +109,11 @@
 (defn sp-t-water [(x : F32) (z : F32)] : F32 (water-y x z))
 (defn sp-t-hit [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32 (be-box x (+ y (gnd-y x z)) z r h))
 (defn sp-t-solid [] : I32 (ri (rw-solid)))
+(defn sp-t-nu-vol [(v : I32) (k : I32)] : I32 (case k 0 (nv-i v) 1 (nv-j v) 2 (nv-w v) 3 (nv-d v) 4 (nv-lo v) 5 (nv-hi v) 6 (nu-vols) (nu-main)))
+;; storey s of volume v put together in the fourth slot (nobody uses it far from the campus), and then one word of its plan (ar_newell.prn, nz-at)
+(defn sp-t-nu-plan [(v : I32) (s : I32)] : I32 (do (nu-plan! 3 v s) (ri (nb-t))))
+(defn sp-t-nz [(k : I32) (n : I32)] : I32 (nz k n))
+(defn sp-t-lift [(l : I32) (k : I32)] : F32 (if (or (= k 0) (>= k 4)) (nlf l k) (f32 (nli l k))))
+(defn sp-lift-go [(s : I32)] : I32 (if (and (rw-on?) (>= (ri (nu-lift-in)) 0)) (do (nu-lift-go! (ri (nu-lift-in)) s) 1) 0))
+(defn sp-t-nrow [(i : I32) (k : I32)] : F32 (if (< k 6) (nrf i k) (f32 (nri i k))))
+(defn sp-t-put [(x : F32) (y : F32) (z : F32)] : Unit (do (set-p-x! 0 x) (set-p-y! 0 (+ (rf (nu-ground)) y)) (set-p-z! 0 z) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0) (ar-let-go! 0) (town-follow! x z) (nu-follow! x (+ (rf (nu-ground)) y) z)))

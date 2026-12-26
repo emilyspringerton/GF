@@ -242,7 +242,7 @@
 (defn run-draw! [(alpha : F32)] : Unit
   (do
     (ri! (rw-models) 0)
-    (town-draw!)
+    (if (>= (ri (nu-v)) 0) (do (nu-lifts-draw! alpha false) (nu-draw! false) (town-draw!)) (do (town-draw!) (nu-draw! false)))      ; from inside, what is outside comes last
     (kerbs!)
     (gnd-draw! (mod-floor-reach))
     (dotimes [c (ca-n)] (when (!= (ci c (c-on)) 0) (if (boat? c) (boat-draw! c alpha) (car-draw! c alpha))))
@@ -250,6 +250,7 @@
     (when (not (hero-up?)) (ra-dead! alpha))
     (prey-draw! alpha)
     (sea-draw!) (things!) (tools-draw! alpha)
+    (nu-lifts-draw! alpha true) (nu-draw! true)
     (flashes!)
     (when (under?) (sea-roof!))))
 
@@ -268,6 +269,7 @@
               (when (> (be i (b-most)) 120) (fill-rect-a (- x r) (+ y (+ r 3)) (* 2 r) 2 (rgb 20 20 26) 160) (fill-rect-a (- x r) (+ y (+ r 3)) (max-i 1 hp) 2 (rgb 255 90 70) 230)))))))))
 (defn run-over! [] : Unit
   (do
+    (when (> (ri (nu-n)) 0) (if (= (bit-and (ri (nu-off)) 1) 0) (nu-mirror!) (nu-dull!)) (when (>= (ri (nu-v)) 0) (nu-keep-picture!)))
     (when (under?) (fill-rect-a 0 0 640 360 (rgb 10 74 98) 84))
     (when (and (> (gi (g-dmg-flash)) 0) (hero-up?)) (vignette! (rgb 190 24 20) (* 9 (gi (g-dmg-flash)))))
     (when (< (now) (ri (rw-frost-until))) (vignette! (rgb 120 190 255) 70))
