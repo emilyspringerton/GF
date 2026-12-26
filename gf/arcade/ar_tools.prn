@@ -41,6 +41,7 @@
     (let [what (ri (aw i 0))]
       (when (and (> what 0) (>= (now) (ri (aw i 8)))) (ri! (aw i 0) 0))
       (when (and (or (= what 1) (= what 2)) (< (now) (ri (aw i 8))))
+        (when (nu-here? (rf (aw i 1)) (rf (aw i 3))) (nu-shot-at! (rf (aw i 1)) (rf (aw i 2)) (rf (aw i 3)) (+ (rf (aw i 1)) (rf (aw i 4))) (+ (rf (aw i 2)) (rf (aw i 5))) (+ (rf (aw i 3)) (rf (aw i 6))) 0.0))
         (let [(x : F32) (rf (aw i 1)) (y : F32) (rf (aw i 2)) (z : F32) (rf (aw i 3)) (vx : F32) (rf (aw i 4)) (vy : F32) (- (rf (aw i 5)) (if (= what 2) 0.22 (mu (bow-drop-pm)))) (vz : F32) (rf (aw i 6)) (l : F32) (fmax2 0.01 (len3 vx vy vz))
               (dx : F32) (/ vx l) (dy : F32) (/ vy l) (dz : F32) (/ vz l) (far : F32) (ray-world x y z dx dy dz l) (stop : F32) far hit (be-ray x y z dx dy dz (fmin2 stop l) 0.35 false) (t : F32) (gf (g-ray-t))]
           (rf! (aw i 5) vy) (rf! (aw i 9) x) (rf! (aw i 10) y) (rf! (aw i 11) z)

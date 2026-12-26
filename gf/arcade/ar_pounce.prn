@@ -35,6 +35,7 @@
 ;; into the row a move is worked out in: from where he stands to (tx, ty, tz), low, else higher. Is there room?
 (defn po-plan? [(tx : F32) (ty : F32) (tz : F32) (ms : I32)] : Bool
   (let [r (ab-cand) out (arw-outside! (p-x 0) (p-y 0) (p-z 0) (c-player-height)) (fx : F32) (gf (g-aro-x)) (fz : F32) (gf (g-aro-z)) (dx : F32) (- tx fx) (dz : F32) (- tz fz) (d : F32) (len2 dx dz) ok false]
+    (ri! (nu-thru) 1)      ; (glass is no wall to him: ar_newell_glass.prn)
     (when (and (> d 1.0) (and (arw-free? tx ty tz (c-player-height)) (not (be-deep? tx ty tz))))
       (ab-clear! r)
       (abi! r (ab-st) (st-pounce)) (abi! r (ab-n) (ticks-of ms))
@@ -46,6 +47,7 @@
           (abf! r (ab-top) (+ (+ 1.5 (* 0.09 d)) (case k 1 3.4 2 6.8 0.0)))
           (when (> k 2) (abf! r (ab-ox) (if (= k 3) 4.6 7.6)) (abi! r (ab-n) (ticks-of (+ ms 130))))
           (when (arcl-room? r) (set! ok true)))))
+    (ri! (nu-thru) 0)
     ok))
 
 ;; onto being i, where he will be by then: past him, so that it is his chest and not his shoes; or right there; or in front of him

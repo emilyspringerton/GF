@@ -10,8 +10,8 @@
 > It is **ARCADE**: a raptor in an endless city where everybody wants you dead. It pounces, bites and claws, and has a
 > backpack that shoots. Pick an ultimate, level up, take parts and
 > powers, splice the horde's DNA into yourself, raise a horde of your own, drive cars, carry fares, and meet The Men, BIG RIG and THE DUCK. At the end of the avenue you start on stands **Newell University**: twelve blocks, 81 storeys and more floor than the Louvre shows its
-> pictures on, all of it open, with working lifts, laboratories, offices, a library and a gaming lounge. A seed is the
-> same city as in SHANKPIT. Offline, 980 KB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does
+> pictures on, all of it open, with working lifts, laboratories, offices, a library, a gaming lounge, and glass that breaks. A seed is the
+> same city as in SHANKPIT. Offline, 1 MB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does
 > (tested to the bit). The streets climb SHANKPIT's hills, crossing for crossing. East of the Old Port is SHANKPIT's sea: piers, motorboats, seven kinds of island, treasure to dig up, a sea bed to dive to. Not in it yet: shops and houses you can walk into, the sunk highway and canals, other players. [`docs/ARCADE_NORTHSTAR.md`](docs/ARCADE_NORTHSTAR.md) · [`shankphone/`](shankphone/README.md)
 
 # SHANKPIT Game Architecture Document

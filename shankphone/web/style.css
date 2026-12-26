@@ -133,6 +133,8 @@ body[data-mode="run"]:not([data-phase="1"]) :is(.thumb, #stick, .gun, #tip, .cor
 #lift button { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 9px; min-height: 44px; min-width: 148px; padding: 3px 12px 3px 4px; color: #2a1c12; font: 600 16px/1.1 "Barlow", sans-serif; text-align: left; border-radius: 22px 0 0 22px; }
 #lift b { display: grid; place-content: center; width: 38px; height: 38px; border-radius: 50%; background: #2b2320; color: #f6e3b8; font: 700 21px/1 "Barlow Condensed", sans-serif; box-shadow: inset 0 0 0 2px #7b5b2a; }
 #lift button:active b { transform: scale(.94); } #lift button.here { font-weight: 700; } #lift button.here b { background: var(--white); color: #2a1c12; } #lift button.going b { background: var(--yellow); color: #2a1c12; box-shadow: 0 0 0 3px rgba(255, 246, 214, .8); }
+/* a floor with a paper on it nobody has read: a sheet with its corner turned */
+#lift button.paper { grid-template-columns: 38px auto 13px; } #lift button.paper::after { content: ""; width: 13px; height: 16px; background: repeating-linear-gradient(#0000 0 4px, #8d8271 4px 5px) 2px 2px / 7px 12px no-repeat, linear-gradient(#fffaf0, #f3ead6); clip-path: polygon(0 0, 8px 0, 13px 5px, 13px 16px, 0 16px); }
 body[data-lift="1"] :is(#btn-raise, #btn-car, #btn-rocket, #btn-special, #room, #warn) { display: none; }
 @media (max-height: 460px) { #lift { gap: 2px 4px; padding: 9px 8px 8px; } #lift button { min-height: 40px; min-width: 132px; font-size: 14.5px; grid-template-columns: 34px auto; } #lift b { width: 34px; height: 34px; font-size: 19px; } }
 

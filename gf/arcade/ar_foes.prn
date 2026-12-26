@@ -53,7 +53,7 @@
   (let [at -1 (hero : F32) (if (hero-up?) (be-hero i) 100000.0) (best : F32) (if (= (be i (b-side)) 1) 100000.0 hero) bitten (< (- (now) (be i (b-last))) 4000)]
     (when (= (be i (b-side)) 1) (set! at -2))
     (dotimes [j (be-n)]
-      (when (and (live? j) (and (!= (be j (b-side)) (be i (b-side))) (< (be j (b-kind)) 6)))
+      (when (and (live? j) (and (!= (be j (b-side)) (be i (b-side))) (or (< (be j (b-kind)) 6) (and (= (be j (b-kind)) 9) (= (be j (b-side)) 1)))))
         (let [(d : F32) (be-dist j (bf i (b-x)) (bf i (b-z)))]
           (when (and (< d far) (< d best))
             (when (or (= (be j (b-kind)) 3) (or (> (be i (b-side)) 0) (= (bigo-city-turns (i32 d) (i32 (fmin2 9999.0 hero)) (b2i (and bitten (= (be i (b-by)) 1)))) 1)))
@@ -179,10 +179,11 @@
             (when (or (= (be i (b-act)) 1) (< (be-dist i (bf i (b-gx)) (bf i (b-gz))) 4.0))
               ;; along the pavement of this street
               (be! i (b-act) 0)
+              (if (nu-indoors? i) (nu-stroll! i)
               (let [lu (ffloor-i (+ (/ (bf i (b-x)) (tw-pitch)) 0.5)) lv (ffloor-i (+ (/ (bf i (b-z)) (tw-pitch)) 0.5)) (d : F32) (* (tw-pitch) (- (rrf) 0.5))]
                 (if (sea? (bf i (b-x))) (do (bf! i (b-gx) (+ (bf i (b-x)) (* 36.0 (- (rrf) 0.5)))) (bf! i (b-gz) (+ (bf i (b-z)) (* 36.0 (- (rrf) 0.5)))))
                 (if (= (rr 2) 0) (do (bf! i (b-gx) (+ (* (tw-pitch) (f32 lu)) (+ (town-half 1 lu) 3.0))) (bf! i (b-gz) (+ (bf i (b-z)) d)))
-                    (do (bf! i (b-gz) (+ (* (tw-pitch) (f32 lv)) (+ (town-half 0 lv) 3.0))) (bf! i (b-gx) (+ (bf i (b-x)) d))))))))))
+                    (do (bf! i (b-gz) (+ (* (tw-pitch) (f32 lv)) (+ (town-half 0 lv) 3.0))) (bf! i (b-gx) (+ (bf i (b-x)) d)))))))))))
     (be-walk! i (bf i (b-gx)) (bf i (b-gz)) (if (= (be i (b-act)) 1) 0.40 0.12) 0)))
 ;; the haven's own are at home there: round the fire, in the hall, by the huts
 (defn haven-spot! [] : Bool
@@ -203,7 +204,7 @@
       (let [n (min-i (bigo-men-squad lv (b2i (has? 8))) (- (- (bigo-men-max lv) on) (ri (rw-men-due))))]
         (when (> n 0) (ri+! (rw-men-due) n) (ri+! (rw-men-squads) 1) (toast! (if (= (ri (rw-men-squads)) 1) 11 12) 0) (snd-ui! 26)))
       (ri! (rw-men-next) (+ (now) (bigo-men-every-ms lv (b2i (has? 9))))))
-    (dotimes [i (be-n)] (when (and (is? i 4) (> (be-hero i) 280.0)) (if (= (be i (b-ally)) 7) (when (> (be-hero i) 400.0) (be-away! i)) (do (be-away! i) (ri+! (rw-men-due) 1)))))
+    (dotimes [i (be-n)] (when (and (is? i 4) (> (be-hero i) 280.0)) (if (or (= (be i (b-ally)) 7) (= (be i (b-ally)) 12)) (when (> (be-hero i) 400.0) (be-away! i)) (do (be-away! i) (ri+! (rw-men-due) 1)))))
     (when (and (> (ri (rw-men-due)) 0) (= (mod (now) 896) 0))
       (when (spot! 95.0 40.0)
         (let [i (be-new! 4 5 (rf (rw-sx)) 0.0 (rf (rw-sz)) (bigo-men-hp lv) 1.0 6.5 0.40)]
@@ -229,6 +230,7 @@
                 (be! i (b-bite) (+ (now) (if blade 1150 (bigo-men-cooldown-ms lv))))
                 (if blade (do (be! i (b-c) (now)) (when (< d 9.5) (hero-hurt! (+ 14 (* 3 lv)) (bf i (b-x)) (bf i (b-z)) 4 0)))
                     (man-fires! i lv))))
+        (= (be i (b-ally)) 12) (nu-post! i)      ; he has not seen you (ar_newell_people.prn)
         :else
           (do (be! i (b-act) 0) (when (= (mod (+ i (/ (now) 16)) 12) 0) (be-route! i (p-x 0) (p-z 0)))
               (be-walk! i (if (< d 50.0) (p-x 0) (bf i (b-gx))) (if (< d 50.0) (p-z 0) (bf i (b-gz))) (if blade 0.52 (if (> d 120.0) 0.55 0.40)) 0))))))
@@ -238,7 +240,7 @@
     (man-shot! i (+ (p-x 0) (+ o (if miss 2.0 0.0))) (hero-mid) (+ (p-z 0) o))
     (when (not miss) (hero-hurt! (bigo-men-damage lv) (bf i (b-x)) (bf i (b-z)) 4 0))))
 (defn man-shot! [(i : I32) (x : F32) (y : F32) (z : F32)] : Unit
-  (do (flash! 9 (bf i (b-x)) (+ (bf i (b-y)) 4.0) (bf i (b-z)) x y z 0.2 130) (be! i (b-c) (now)) (snd-at! 1 (bf i (b-x)) (bf i (b-y)) (bf i (b-z)))))
+  (do (nu-shot-at! (bf i (b-x)) (+ (bf i (b-y)) 4.0) (bf i (b-z)) x y z 26.0) (flash! 9 (bf i (b-x)) (+ (bf i (b-y)) 4.0) (bf i (b-z)) x y z 0.2 130) (be! i (b-c) (now)) (snd-at! 1 (bf i (b-x)) (bf i (b-y)) (bf i (b-z)))))
 (defn prey-of-man [(i : I32)] : I32
   (let [at -1 (best : F32) 13.0] (dotimes [j (be-n)] (when (and (is? j 1) (and (= (be j (b-tgt)) i) (< (be-dist j (bf i (b-x)) (bf i (b-z))) best))) (set! best (be-dist j (bf i (b-x)) (bf i (b-z)))) (set! at j))) at))
 
@@ -348,7 +350,7 @@
 ;; ---- raptors: what hatched when THE DUCK was down. They hunt as one -----------------------------------------------------------------------------------------------------------------------------------------------------------
 ;; acts: 0 coming, 1 at its place in the ring, 2 it goes for you, 3 in the air, 4 away again
 (defn raptors-tick! [] : Unit
-  (let [n (be-count 9 -1)]
+  (let [n (be-count 9 0)]      ; (those you let out of the university are yours: ar_newell_people.prn)
     (when (and (!= (ri (rw-duck-down)) 0) (= n 0))
       (when (= (ri (rw-raptor-next)) 0) (ri! (rw-raptor-next) (+ (now) (if (= (ri (rw-raptor-n)) 0) (raptor-first-ms) (raptor-gap-ms (ri (rw-raptor-n)) 0)))))
       (when (and (>= (now) (ri (rw-raptor-next))) (spot! (f32 (raptor-come-u)) 30.0))
@@ -374,7 +376,7 @@
         (let [(a : F32) (+ (p-yaw 0) (* (f32 (raptor-station-deg k)) (if (= (bit-and k 1) 0) 1.0 -1.0))) (r : F32) (f32 (raptor-station-u k)) (gx : F32) (+ (p-x 0) (* r (fwd-x a))) (gz : F32) (+ (p-z 0) (* r (fwd-z a)))]
           (when (= (mod (+ i (/ (now) 16)) 10) 0) (be-route! i gx gz))
           (be-walk! i (if (< d 70.0) gx (bf i (b-gx))) (if (< d 70.0) gz (bf i (b-gz))) (if (> d 60.0) (u-ms 44.0) (u-ms 26.0)) 0)
-          (when (and (hero-up?) (and (>= (now) (be i (b-throw))) (and (< d 62.0) (< at-it (raptor-at-once (be-count 9 -1))))))
+          (when (and (hero-up?) (and (>= (now) (be i (b-throw))) (and (< d 62.0) (< at-it (raptor-at-once (be-count 9 0))))))
             (be! i (b-act) 2) (be! i (b-until) (+ (now) (raptor-charge-ms))) (snd-at! 27 (bf i (b-x)) (bf i (b-y)) (bf i (b-z))))))))
 
 ;; ---- every tick, everybody ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -384,7 +386,7 @@
     (case (be i (b-kind))
       1 (cond (= act 3) (thrown-tick! i) (!= (be i (b-held)) 0) (when (not (and (live? (- (be i (b-held)) 1)) (= (be (- (be i (b-held)) 1) (b-act)) 2))) (be! i (b-held) 0))
               :else (do (when (= (be i (b-strain)) 5) (climber-throws! i)) (when (!= (be i (b-act)) 2) (zombie-think! i))))
-      2 (bug-think! i) 3 (citizen-think! i) 4 (man-think! i) 5 (rival-think! i) 6 (rig-think! i) 7 (duck-think! i) 8 (hound-think! i) 9 (raptor-think! i) 10 (whelp-think! i) 11 (egg-think! i) unit)))
+      2 (bug-think! i) 3 (citizen-think! i) 4 (man-think! i) 5 (rival-think! i) 6 (rig-think! i) 7 (duck-think! i) 8 (hound-think! i) 9 (if (= (be i (b-side)) 1) (zombie-think! i) (raptor-think! i)) 10 (whelp-think! i) 11 (egg-think! i) unit)))
 (defn foes-tick! [] : Unit
   (do
     (when (= (ri (rw-calm)) 0)

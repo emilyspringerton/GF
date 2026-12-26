@@ -160,7 +160,8 @@
           (md-kf! o 2 (+ z (* scale (- (* s (- 0.0 sx)) (* c rz))))))))))
 
 (defn g-md-tint [] : I32 861)          ; a colour laid over the animal's own, 0 none: the ones that are not you
-(defn md-color [(k : I32)] : I32 (let [t (gi (g-md-tint))] (if (= t 0) (rd-color k) (mix (rd-color k) t 150))))
+;; (with a top byte of 254 the colour is all there is: a statue)
+(defn md-color [(k : I32)] : I32 (let [t (gi (g-md-tint))] (cond (= t 0) (rd-color k) (= (ushr t 24) 254) (shade (bit-or t (opaque)) (+ 200 (* 14 (bit-and k 3)))) :else (mix (rd-color k) t 150))))
 (defn md-draw! [] : Unit
   (dotimes [f (rd-faces)]
     (let [e (+ (+ (md-data) (rd-at-faces)) (* f 4))

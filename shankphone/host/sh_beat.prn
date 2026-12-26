@@ -15,6 +15,30 @@
     (do (dotimes [i n] (do (js/aset! l i (js/aget f (* i 2))) (js/aset! r i (js/aget f (+ (* i 2) 1)))))
         (js/set! s "buffer" buf) (js/call s "connect" mus-gain) (js/call s "start" mus-next)
         (set! mus-next (+ mus-next (/ n rate))))))
+;; ---- the lifts of Newell University have music of their own: eight bars, ours, round and round. Behind the doors everything else goes quiet; step out and it is back --------------------
+(def lift-on false) (def lift-at 0.0) (def lift-step 0)
+(defn hertz [(m : I32)] : F64 (* 440.0 (js/call (js/global "Math") "pow" 2.0 (/ (- m 69) 12.0))))
+;; an eighth at a time: a letter is a note, A is the C in the middle of a piano
+(defn lift-line [] : String "M..J..HJ..J.G.J.K..H..FH..H.E.H.H..E.AEHJ.G..CGJKJH.F.ECF.......")
+(defn lift-root [(bar : I32) (late : Bool)] : I32 (case bar 0 53 1 50 2 55 3 48 4 57 5 50 6 (if late 48 55) 53))
+(defn lift-chord [(bar : I32) (late : Bool) (k : I32)] : I32
+  (case bar 0 (case k 0 57 1 60 64) 2 (case k 0 58 1 62 65) 3 (case k 0 58 1 62 64) 4 (case k 0 55 1 60 64) 6 (case k 0 58 1 62 (if late 64 65)) 7 (case k 0 57 1 60 62) (case k 0 54 1 60 64)))
+(defn lift-note! [(step : I32) (delay : F64)] : Unit
+  (let [bar (math/floor (/ step 8.0)) q (mod step 8) late (> q 3) m (- (js/call (lift-line) "charCodeAt" step) 5) root (lift-root bar late)]
+    (do
+      (when (> m 50) (do (tone! (hertz m) (* 0.999 (hertz m)) 0.75 0.034 0.12 "sine" delay) (tone! (* 4.0 (hertz m)) (* 4.0 (hertz m)) 0.13 0.007 0.12 "sine" delay)))
+      (when (or (= q 0) (or (= q 3) (or (= q 4) (= q 7)))) (let [b (if (or (= q 0) (= q 7)) root (+ root 7))] (tone! (hertz b) (hertz b) (if (= q 0) 0.5 0.26) 0.034 -0.1 "triangle" delay)))
+      (when (if (= (mod bar 2) 0) (or (= q 0) (or (= q 3) (= q 6))) (or (= q 2) (= q 5))) (dotimes [k 3] (let [c (hertz (lift-chord bar late k))] (tone! c c 0.24 0.011 -0.3 "triangle" delay))))
+      (when (= (mod q 2) 1) (tone! 7200.0 6400.0 0.025 0.004 0.4 "square" delay)))))
+(defn lift-tune! [(t : F64)] : Unit
+  (let [in (and (mus-wants?) (> (h 109) 0))]
+    (do
+      (when (!= in lift-on)
+        (do (set! lift-on in) (when in (do (set! lift-at (+ t 0.3)) (set! lift-step 0)))
+            (js/call (js/get mus-gain "gain") "setTargetAtTime" (cond in 0.04 (mus-wants?) 0.55 :else 0.0) t 0.18)))
+      (when in
+        (do (when (< lift-at (- t 0.3)) (set! lift-at (+ t 0.05)))
+            (dotimes [k 3] (when (< lift-at (+ t 0.25)) (do (lift-note! lift-step (math/max 0.0 (- lift-at t))) (set! lift-step (mod (+ lift-step 1) 64)) (set! lift-at (+ lift-at 0.212))))))))))
 ;; every picture: what it should be, and a third of a second of it ahead
 (defn music-frame! [] : Unit
   (when (and (not (js/null? mus)) (and (not (js/null? actx)) (= (js/get actx "state") "running")))
@@ -22,6 +46,7 @@
       (do
         (when (js/null? mus-gain) (do (set! mus-gain (js/call actx "createGain")) (js/set! (js/get mus-gain "gain") "value" 0.0) (js/call mus-gain "connect" (js/get actx "destination"))))
         (when (!= on mus-heard) (do (set! mus-heard on) (js/call (js/get mus-gain "gain") "setTargetAtTime" (if on 0.55 0.0) t 0.12)))
+        (lift-tune! t)
         (when on
           (let [w (h 89) track (mod w 100) chase (math/floor (/ w 100.0))]
             (do

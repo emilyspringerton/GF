@@ -128,6 +128,7 @@
         (dx : F32) (+ (* nv (fwd-x yaw2)) (* sd (right-x yaw2))) (dz : F32) (+ (* nv (fwd-z yaw2)) (* sd (right-z yaw2)))
         (x : F32) (cf c (c-x)) (z : F32) (cf c (c-z))]
     (cf! c (c-side) sd)
+    (nu-ram! c (+ x dx) (+ z dz) yaw2 nv)      ; in at the front of the university
     (cond
       (car-room? c (+ x dx) (+ z dz) yaw2) (do (cf! c (c-x) (+ x dx)) (cf! c (c-z) (+ z dz)) (cf! c (c-yaw) yaw2) (cf! c (c-v) nv))
       :else      ; into something: what is lost is what it costs
@@ -144,6 +145,7 @@
   (let [(x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (g : F32) (gnd-y x z)]
     (cond (boat? c) (wave-y x z)
           (sea? x) (let [(y : F32) (cf c (c-y)) (f : F32) (car-deck x (+ y 1.2) z)] (fmax2 f (if (> y f) (- y 0.35) f)))      ; along a pier; off the end of it
+          (nu-here? x z) (fmax2 g (car-deck x (+ (cf c (c-y)) 1.4) z))      ; on a floor of the university
           :else g)))
 (defn car-deck [(x : F32) (from : F32) (z : F32)] : F32
   (let [n (gi (g-box-n))] (gi! (g-box-n) (ri (rw-solid))) (let [(f : F32) (if (be-near-town? x z) (arw-under x z from 0.8) (gnd-y x z))] (gi! (g-box-n) n) f)))

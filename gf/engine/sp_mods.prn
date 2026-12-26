@@ -24,6 +24,8 @@
 ;;   mod-hills? -> Bool     sp_phys.prn resolve-collision!  the ground is not level: mod-floor-y says how high it is, mod-floor-ray where a line meets it
 ;;   mod-ground -> I32      sp_3d.prn surface, kind 14     the ground's colour at (u, v), z away: a mode's own streets
 ;;   mod-surface -> I32     sp_3d.prn surface, kinds 16..31 a mode's own surfaces: the colour at (u, v), z away; its top byte is how it lies (see there)
+;;   mod-sun -> I32         sp_3d.prn face-light           how bright a face is, 0..256, by the sun: a mode may have an evening
+;;   mod-pane -> I32        sp_3d.prn surface              the glass at (u, v) of a house's front: somebody may be in
 ;;   mod-draw-world!        draw-arena!, after the boxes    the mode's props (items, chests)
 ;;   mod-hud!               draw-hud!                       the mode's HUD (replaces the score bar)
 ;;   mod-title! -> Bool     render-title!                   true = the mode drew its own title screen
@@ -93,3 +95,5 @@
   (if (and (< dy -0.000001) (> oy 0.0)) (fmin2 maxt (/ (- 0.0 oy) dy)) maxt))
 (defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)
 (defn mod-surface [(kind : I32) (u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)
+(defn mod-sun [(k : I32)] : I32 k)
+(defn mod-pane [(u : F32) (v : F32) (c : I32)] : I32 c)

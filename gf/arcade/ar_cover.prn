@@ -54,6 +54,11 @@
 (defn arcv-ends! [(x : F32) (y : F32) (z : F32) (nx : F32) (nz : F32)] : Unit
   (do (rf! (cv-right) (arcv-end x y z nz (- 0.0 nx) nx nz)) (rf! (cv-left) (arcv-end x y z (- 0.0 nz) nx nx nz))))
 
+;; something over his head, or that way at the height of it, with room below: he means to go under it, not to hide beside it
+(defn arcv-gap? [(wx : F32) (wz : F32) (push : F32)] : Bool
+  (let [(x : F32) (p-x 0) (y : F32) (p-y 0) (z : F32) (p-z 0) i (if (> push 0.2) (arw-face! x (+ y 5.0) z wx wz 11.0) 0) (t : F32) (gf (g-arw-t))]
+    (cond (< (arw-ceiling x z (+ y 3.2)) (+ y (- (c-player-height) 0.1))) true (= i 0) false
+          (<= (arw-y0 i) (+ y 3.2)) false :else (not (arcv-wall? x (+ y (cv-knee)) z wx wz (+ t 3.0))))))
 ;; something to hide behind, that way: its kind, and the place, in cs-*
 (defn arcv-look! [(dx0 : F32) (dz0 : F32) (reach : F32)] : I32
   (let [(l : F32) (fmax2 0.0001 (len2 dx0 dz0)) (dx : F32) (/ dx0 l) (dz : F32) (/ dz0 l) out (arw-outside! (p-x 0) (p-y 0) (p-z 0) (* 0.5 (c-player-height))) (px : F32) (gf (g-aro-x)) (py : F32) (p-y 0) (pz : F32) (gf (g-aro-z)) (best : F32) 1000000.0]
@@ -190,7 +195,7 @@
           (when key-now (ri! (cv-want) 1))
           (when (not key) (ri! (cv-want) 0))
           (when (and (= (ri (cv-want)) 1) (and (!= (p-on-ground 0) 0) (= (ri (sw-was)) 0)))
-            (when (> (arcv-find! wx wz key-now) 0) (arcv-take!)))
+            (if (arcv-gap? wx wz push) (ri! (cv-want) 0) (when (> (arcv-find! wx wz key-now) 0) (arcv-take!))))
           (ri! (cv-look-in) (- (ri (cv-look-in)) 1))
           (when (<= (ri (cv-look-in)) 0) (ri! (cv-look-in) 9) (ri! (cv-near) (if (!= (p-on-ground 0) 0) (arcv-look! wx wz (* 0.7 (cu (cover-reach-cu)))) 0)))))
     ;; the engine's step fires from where the gun is

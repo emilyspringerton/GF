@@ -232,6 +232,7 @@
             (when (> push 0.0) (be-knock! i (- (bf i (b-x)) x) (- (bf i (b-z)) z) push 0))
             (when (= by 0) (pack-touch! i))
             (be-hurt! i (if (< d (* 0.5 r)) dmg (pct dmg (bigo-shell-splash-pct))) by)))))
+    (nu-blast! x y z (* 0.8 r))
     (flash! 3 x y z x y z r 420)
     (snd-at! 28 x y z)))
 ;; the way to the thickest of them within range: who has the most company
@@ -494,7 +495,7 @@
     (when (!= (ri (rw-phase)) 0) (ri+! (rw-ms) 16))
     (when (= (ri (rw-phase)) 1)
       (swim-tick!) (stride-tick!) (isles-tick!)
-      (town-follow! (p-x 0) (p-z 0)) (nu-follow! (p-x 0) (p-y 0) (p-z 0)) (nu-people!)
+      (nu-crash!) (town-follow! (p-x 0) (p-z 0)) (nu-follow! (p-x 0) (p-y 0) (p-z 0)) (nu-people!)
       (beat-tick!) (claws-tick!) (arrows-tick!) (towers-tick!) (pack-tick!) (vat-tick!) (lumps-tick!) (pickups-tick!))
     (cars-tick!) (foes-tick!)
     (when (= (ri (rw-phase)) 1)

@@ -8,6 +8,15 @@
   - **They come in after you**: through the doors, from room to room, and up the stairs.
   - **Polished floors** that show the room upside down, glass you see through, books, bottles, screens, carpets: all worked out by the renderer, none of it a picture (`gf/engine/sp_3d.prn` can draw a mode's own
     surfaces now, and glass). On foot nothing changed (3,700 ticks, the same bits), and SHANKPIT's cities are still SHANKPIT's: their tests run without it.
+  - **It is always evening there.** The nearer you come the later it gets: a violet sky with a big moon beside the tower, the windows of the houses and the street lamps come on, and every storey's
+    windows have the light of what is behind them. Piers, arches and bronze on the fronts, turrets, a stepped crown with a golden raptor on top, half a sun over the way in, four more raptors on the bridge.
+  - **Glass breaks** (`gf/arcade/ar_newell_glass.prn`): windows, the rails of the courts, cases, tanks, and nearly everything in the Glass Room at the top. A shot goes through and on into whoever stands
+    behind it. A pounce goes through a window, so does a car, so does somebody you throw at it, and from the tenth floor he does not get up. What is broken stays broken for the run.
+  - **Somebody is there** (`gf/arcade/ar_newell_people.prn`): The Men in suits at their posts the first time you are on a floor, people in white coats, guests. One floor in three has a **paper** lying in a
+    room: read it and choose a power (the lift's buttons show which). In the tanks is what they grew: something for you, something after you, or a raptor that hunts with you.
+  - **The lifts have music of their own**: eight bars of a small bossa, while everything else goes quiet behind the doors.
+  - **In the vault**, a warm lamp next to a cold one, and walls you slide under. On the second floor you stand on glass over the avenue. The phone's map is the plan of the floor you are on.
+  - A frame of it costs a third less than it did: what is behind a wall is not drawn (tested: the same picture to the pixel, from 40 rooms), and a machine that cannot keep up leaves out the reflections.
   - The runs' test looked for people in walls at twice the height of the hill they stood on; it looks where they are now.
 - **feat(gf): the raptor hunts, and The Men hide** (founder: "ok", to: The Men with guns, against "cover and the raptor's claws, teeth and pounce, which your model already has animations for").
   - **Pounce** (`gf/arcade/ar_pounce.prn`; the button beside the thumb, or T). Whoever has the yellow ring under him is the one: up to 34 units, off a roof, over a car, out of cover, and he comes

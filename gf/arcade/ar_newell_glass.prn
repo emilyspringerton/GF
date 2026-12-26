@@ -1,0 +1,140 @@
+;; gf/arcade/ar_newell_glass.prn -- what breaks in Newell University.
+;;
+;; The windows of its buildings, the glass along a court, the panes of the Glass Room, the cases, the tanks. A shot breaks a pane and goes on through it;
+;; so do teeth, a pounce, a blast, somebody thrown at it, a car. What is broken is a number in a list and stays broken for the run: a thing with a
+;; number of its own (nu-pane!, nc-frail!), or one side of one cell of the plan (a window, a rail). The rows are put down again without it before the
+;; next picture. Glass stops nobody's eyes: whoever sees you through it shoots through it.
+;;
+;; 0x4E0000: the numbers of what is broken, 1024.  0x4E1000: for each of the engine's boxes, 1 + the row of glass it is; 0 it is something else
+;; run words 331..336
+
+(defn nu-thru [] : I32 331)          ; 1: a way is asked about as if there were no glass (a pounce)
+(defn nu-panes [] : I32 332)         ; how many of the engine's boxes are glass
+(defn nu-smashed [] : I32 333)       ; how many things have been broken
+(defn nb-line [] : I32 334)          ; the line of the plan being put down, for the glass in it
+(defn nu-crack [] : I32 335)         ; when it was last heard
+
+(defn ng-at [(k : I32)] : I32 (+ 5111808 (shl (bit-and k 1023) 2)))
+(defn ng-box [(b : I32)] : I32 (+ 5115904 (shl b 2)))
+(defn nu-broken? [(id : I32)] : Bool
+  (let [hit false n (min-i 1024 (ri (nu-gone)))]
+    (loop [k 0] (when (and (< k n) (not hit)) (when (= (load32 (ng-at k)) id) (set! hit true)) (recur (+ k 1))))
+    hit))
+(defn nu-break! [(id : I32)] : Unit
+  (when (not (nu-broken? id)) (store32! (ng-at (ri (nu-gone))) id) (ri+! (nu-gone) 1) (ri+! (nu-smashed) 1) (ri! (nu-new) 1)))
+(defn nu-next-id! [] : I32 (do (ri+! (nb-id) 1) (bit-or 1 (h32 (+ (+ (* (ri (nb-v)) 65536) (* (+ 2 (ri (nb-s))) 4096)) (ri (nb-id)))))))
+;; ... and a side of a cell: e is its word in the plan (nz-w, nz-n)
+(defn nu-edge-id [(v : I32) (s : I32) (e : I32)] : I32 (bit-or 1 (h32 (+ 16777216 (+ (* v 65536) (+ (* (+ s 2) 1024) e))))))
+;; a pane that can break: it is there until it has
+(defn nu-pane! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (style : I32)] : Bool
+  (let [id (nu-next-id!) n (ri (nu-n)) there (and (< n (nr-most)) (not (nu-broken? id)))]
+    (when there (nl! x0 y0 z0 x1 y1 z1 c style) (nri! n 9 id))
+    there))
+;; the same standing somewhere (na!), and in a corner of the cell being furnished (nc!)
+(defn na-frail! [(x : F32) (z : F32) (w : F32) (d : F32) (on : F32) (h : F32) (c : I32) (style : I32)] : Bool
+  (nu-pane! (- x (* 0.5 w)) on (- z (* 0.5 d)) (+ x (* 0.5 w)) (+ on h) (+ z (* 0.5 d)) c style))
+(defn nc-frail! [(k : I32) (in : F32) (w : F32) (d : F32) (on : F32) (h : F32) (c : I32) (style : I32)] : Bool
+  (let [id (nu-next-id!) n (ri (nu-n)) there (and (< n (nr-most)) (not (nu-broken? id)))]
+    (when there (nc! k in w d on h c style) (nri! n 9 id))
+    there))
+;; the row just put down is glass of a line of the plan: which cell of it breaks is asked when it does
+(defn nu-tag! [(n0 : I32)] : Unit
+  (when (> (ri (nu-n)) n0) (let [n (- (ri (nu-n)) 1)] (nri! n 7 (bit-or (nri n 7) 8192)) (nri! n 9 (+ 1048576 (ri (nb-line)))))))
+
+;; ---- breaking ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nr-lo [(i : I32) (k : I32)] : F32 (- (nrf i k) (* 0.5 (nrf i (+ k 3))))) (defn nr-hi [(i : I32) (k : I32)] : F32 (+ (nrf i k) (* 0.5 (nrf i (+ k 3)))))
+(defn nu-crack! [(x : F32) (y : F32) (z : F32)] : Unit (when (> (- (now) (ri (nu-crack))) 48) (ri! (nu-crack) (now)) (snd-at! 33 x y z)))
+(defn nu-line? [(i : I32)] : Bool (!= (bit-and (nri i 7) 8192) 0))
+(defn nu-line-way [(i : I32)] : I32 (bit-and (nri i 9) 1)) (defn nu-line-v [(i : I32)] : I32 (ri (nu-op-v (bit-and (ushr (nri i 9) 10) 3))))
+;; which cell of the line of row i (x, z) is in
+(defn nu-line-cell [(i : I32) (x : F32) (z : F32)] : I32
+  (let [v (nu-line-v i) way (nu-line-way i)] (clamp-i (ffloor-i (* 0.0625 (if (= way 0) (- x (nv-x0 v)) (- z (nv-z0 v))))) 0 (- (if (= way 0) (nv-w v) (nv-d v)) 1))))
+(defn nu-smash-cell! [(i : I32) (n : I32)] : Unit
+  (let [code (nri i 9) k (bit-and (ushr code 10) 3) way (bit-and code 1) line (bit-and (ushr code 4) 15) v (ri (nu-op-v k)) s (ri (nu-op-s k)) id (nu-edge-id v s (if (= way 0) (nz-n n line) (nz-w line n)))
+        (x0 : F32) (if (= way 0) (+ (nv-x0 v) (* 16.0 (f32 n))) (nrf i 0)) (z0 : F32) (if (= way 1) (+ (nv-z0 v) (* 16.0 (f32 n))) (nrf i 2)) (x1 : F32) (if (= way 0) (+ x0 16.0) x0) (z1 : F32) (if (= way 1) (+ z0 16.0) z0)]
+    (when (not (nu-broken? id))
+      (nu-break! id) (flash! 15 x0 (nr-lo i 1) z0 x1 (nr-hi i 1) z1 1.0 1300) (nu-crack! (* 0.5 (+ x0 x1)) (nrf i 1) (* 0.5 (+ z0 z1))))))
+;; a row that is no more: not the engine's, not drawn, nobody runs into it
+(defn nu-row-out! [(i : I32)] : Unit
+  (let [b (nri i 8)]
+    (when (> b 0) (map-set-box! b 0.0 -900.0 0.0 1.0 1.0 1.0) (store32! (ng-box b) 0) (nri! i 8 0))
+    (nri! i 7 (bit-or (nri i 7) 160)) (nri! i 9 0) (ri! (nu-new) 1)))
+;; row i breaks, at (x, z)
+(defn nu-smash! [(i : I32) (x : F32) (z : F32)] : Unit
+  (do
+    (if (nu-line? i) (nu-smash-cell! i (nu-line-cell i x z)) (nu-smash-one! i))
+    (nu-row-out! i)))
+(defn nu-smash-one! [(i : I32)] : Unit
+  (let [id (nri i 9) kind (bit-and (nri i 7) 31)]
+    (when (not (nu-broken? id))
+      (nu-break! id) (nu-crack! (nrf i 0) (nrf i 1) (nrf i 2))
+      (flash! 15 (nr-lo i 0) (nr-lo i 1) (nr-lo i 2) (nr-hi i 0) (nr-hi i 1) (nr-hi i 2) (if (= kind 26) 2.0 1.0) 1300)
+      (when (= kind 26) (nu-spill! id (nrf i 0) (nr-lo i 1) (nrf i 2))))))
+
+;; ---- what breaks it -------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; the first thing that can break along a line, nearer than `far`: its row, -1 none; how far in g-ray-t
+(defn nu-glass-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far : F32)] : I32
+  (let [at -1 (best : F32) far n (ri (nu-n))]
+    (loop [i 0]
+      (when (< i n)
+        (when (!= (nri i 9) 0)
+          (gf! (g-sl-n) 0.0001) (gf! (g-sl-f) best)
+          (slab! ox dx (nr-lo i 0) (nr-hi i 0)) (slab! oy dy (nr-lo i 1) (nr-hi i 1)) (slab! oz dz (nr-lo i 2) (nr-hi i 2))
+          (when (<= (gf (g-sl-n)) (gf (g-sl-f))) (set! best (gf (g-sl-n))) (set! at i)))
+        (recur (+ i 1))))
+    (gf! (g-ray-t) best)
+    at))
+;; a shot from there, that way, so far: through as many as three panes
+(defn nu-shots! [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far : F32)] : Unit
+  (when (and (> (ri (nu-n)) 0) (nu-close? ox oz))
+    (let [go true]
+      (dotimes [g 3]
+        (when go
+          (let [(stop : F32) (ray-world ox oy oz dx dy dz far) i (nu-glass-ray ox oy oz dx dy dz (+ stop 0.3)) (t : F32) (gf (g-ray-t))]
+            (if (< i 0) (set! go false) (nu-smash! i (+ ox (* dx t)) (+ oz (* dz t))))))))))
+(defn nu-shot-at! [(ox : F32) (oy : F32) (oz : F32) (x : F32) (y : F32) (z : F32) (on : F32)] : Unit
+  (let [(dx : F32) (- x ox) (dy : F32) (- y oy) (dz : F32) (- z oz) (l : F32) (len3 dx dy dz)] (when (> l 0.5) (nu-shots! ox oy oz (/ dx l) (/ dy l) (/ dz l) (+ l on)))))
+;; a body r wide and h high at (x, y, z): how much it broke
+(defn nu-touch! [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32
+  (let [n (ri (nu-n)) hit 0]
+    (when (and (> n 0) (nu-close? x z))
+      (dotimes [i n]
+        (when (!= (nri i 9) 0)
+          (when (and (< (fabs (- x (nrf i 0))) (+ r (* 0.5 (nrf i 3)))) (and (< (fabs (- z (nrf i 2))) (+ r (* 0.5 (nrf i 5)))) (and (> (+ y h) (nr-lo i 1)) (< (+ y 0.35) (nr-hi i 1)))))
+            (set! hit (+ hit 1))
+            (when (nu-line? i) (nu-smash-cell! i (nu-line-cell i (- x r) (- z r))))
+            (nu-smash! i (+ x (* 0.99 r)) (+ z (* 0.99 r)))))))
+    hit))
+;; a blast
+(defn nu-blast! [(x : F32) (y : F32) (z : F32) (r : F32)] : Unit
+  (let [n (ri (nu-n)) left 16]
+    (when (and (> n 0) (nu-close? x z))
+      (dotimes [i n]
+        (when (and (!= (nri i 9) 0) (> left 0))
+          (when (and (< (fabs (- x (nrf i 0))) (+ r (* 0.5 (nrf i 3)))) (and (< (fabs (- z (nrf i 2))) (+ r (* 0.5 (nrf i 5)))) (< (fabs (- y (nrf i 1))) (+ r (* 0.5 (nrf i 4))))))
+            (if (nu-line? i)
+                (let [a (nu-line-cell i (- x r) (- z r)) b (nu-line-cell i (+ x r) (+ z r)) lo (nu-line-cell i (+ (nr-lo i 0) 0.5) (+ (nr-lo i 2) 0.5)) hi (nu-line-cell i (- (nr-hi i 0) 0.5) (- (nr-hi i 2) 0.5))]
+                  (loop [c (max-i a lo)] (when (<= c (min-i b hi)) (nu-smash-cell! i c) (set! left (- left 1)) (recur (+ c 1))))
+                  (nu-row-out! i))
+                (do (nu-smash! i x z) (set! left (- left 1))))))))))
+;; your own weight: claws first through whatever is glass
+(defn nu-crash! [] : Unit (when (pouncing?) (nu-touch! (+ (p-x 0) (* 1.2 (- 0.0 (abf 0 (ab-nx))))) (p-y 0) (+ (p-z 0) (* 1.2 (- 0.0 (abf 0 (ab-nz))))) 1.9 6.0) unit))
+;; a car at a speed goes in at the front and stays in
+(defn nu-ram! [(c : I32) (x : F32) (z : F32) (yaw : F32) (v : F32)] : Unit
+  (when (and (> (kmh (fabs v)) 26.0) (nu-here? x z))
+    (let [(e : F32) (if (< v 0.0) -2.8 2.8) hit (nu-touch! (+ x (* e (fwd-x yaw))) (cf c (c-y)) (+ z (* e (fwd-z yaw))) 2.1 3.0)]
+      (when (> hit 0) (cf! c (c-v) (* 0.86 (cf c (c-v)))) (when (= (ri (rw-car)) c) (gi! (g-shake) 5))))))
+
+;; ---- seeing through it ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nu-clear? [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32)] : Bool
+  (if (= (ri (nu-panes)) 0) (line-clear? x0 y0 z0 x1 y1 z1)
+      (let [(dx : F32) (- x1 x0) (dy : F32) (- y1 y0) (dz : F32) (- z1 z0) (far : F32) (len3 dx dy dz)]
+        (if (< far 0.01) true
+            (let [(ux : F32) (/ dx far) (uy : F32) (/ dy far) (uz : F32) (/ dz far) (best : F32) (mod-floor-ray x0 y0 z0 ux uy uz far)]
+              (loop [i 1]
+                (when (< i (map-count))
+                  (when (= (load32 (ng-box i)) 0) (let [(t : F32) (ray-box i x0 y0 z0 ux uy uz best)] (when (< t best) (set! best t))))
+                  (recur (+ i 1))))
+              (>= best (- far 0.05)))))))
+;; is box i not to be minded just now?
+(defn nu-air? [(i : I32)] : Bool (if (= (ri (nu-thru)) 0) false (!= (load32 (ng-box i)) 0)))

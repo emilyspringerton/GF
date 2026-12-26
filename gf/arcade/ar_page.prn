@@ -23,7 +23,9 @@
     (hw! 108 (b2i (>= (ri (rw-prey)) 0)))      ; 108 there is somebody to pounce on
     ;; Newell University: 109 the lift he is standing in, + 1; 110 where it is, 111 its lowest storey, 112 one over its highest, 113 where it is wanted; 114 the building he is in, + 1; 115 the storey; 116 what that is
     (let [l (ri (nu-lift-in)) v (ri (nu-v)) s (ri (nu-s))]
-      (hw! 109 (+ l 1)) (hw! 110 (if (>= l 0) (nl-storey l) 0)) (hw! 111 (if (>= l 0) (nv-lo (nl-vol l)) 0)) (hw! 112 (if (>= l 0) (nv-hi (nl-vol l)) 0)) (hw! 113 (if (>= l 0) (nli l 1) 0)) (hw! 114 (+ v 1)) (hw! 115 s) (hw! 116 (if (>= v 0) (nu-theme v s) 0)))
+      (hw! 109 (+ l 1)) (hw! 110 (if (>= l 0) (nl-storey l) 0)) (hw! 111 (if (>= l 0) (nv-lo (nl-vol l)) 0)) (hw! 112 (if (>= l 0) (nv-hi (nl-vol l)) 0)) (hw! 113 (if (>= l 0) (nli l 1) 0)) (hw! 114 (+ v 1)) (hw! 115 s) (hw! 116 (if (>= v 0) (nu-theme v s) 0))
+      ;; 117 which of the lift's storeys have a paper nobody has read (bit storey + 1), 118 papers read
+      (hw! 117 (if (>= l 0) (nu-paper-bits (nl-vol l)) 0)) (hw! 118 (ri (nu-papers))))
     (hud-at)))
 (defn district-here [] : I32 (if (nu-block? (ffloor-i (/ (p-x 0) (tw-pitch))) (ffloor-i (/ (p-z 0) (tw-pitch)))) 15 (if (sea? (p-x 0)) (if (out-at-sea?) 14 13) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0))))))
 
@@ -53,10 +55,11 @@
         (dotimes [j (+ (* 2 r) 1)] (dotimes [i (+ (* 2 r) 1)] (map-px! (+ x (- i r)) (+ y (- j r)) c)))))))
 (defn sp-map [] : I32
   (let [(yaw : F32) (gf (g-cam-yaw)) (rx : F32) (* 3.0 (right-x yaw)) (rz : F32) (* 3.0 (right-z yaw)) (fx1 : F32) (* 3.0 (fwd-x yaw)) (fz1 : F32) (* 3.0 (fwd-z yaw))]
+    (nu-map!)
     (dotimes [y 112] (dotimes [x 112]
       (let [(ox : F32) (- (f32 x) 56.0) (oy : F32) (- 56.0 (f32 y)) (u : F32) (+ (p-x 0) (+ (* ox rx) (* oy fx1))) (v : F32) (+ (p-z 0) (+ (* ox rz) (* oy fz1)))
             lu (i32 (floor (+ (* u 0.0048076923) 0.5))) lv (i32 (floor (+ (* v 0.0048076923) 0.5))) tu (town-tier 1 lu) tv (town-tier 0 lv) road (or (< (fabs (- u (* 208.0 (f32 lu)))) (+ 6.0 (* 4.0 (f32 tu)))) (< (fabs (- v (* 208.0 (f32 lv)))) (+ 6.0 (* 4.0 (f32 tv)))))]
-        (store32! (+ (map-at) (shl (+ (* y 112) x) 2)) (cond (> (+ (* ox ox) (* oy oy)) 2916.0) 0 (> u (rf (tw-shore))) (let [(g : F32) (gnd-real u v)] (cond (< g -9.0) (rgb 34 96 126) (< g 0.1) (rgb 58 134 156) (< g 4.2) (rgb 196 178 134) :else (rgb 92 116 74))) road (rgb 122 120 122) :else (rgb 52 52 60))))))
+        (store32! (+ (map-at) (shl (+ (* y 112) x) 2)) (cond (> (+ (* ox ox) (* oy oy)) 2916.0) 0 (nu-here? u v) (nu-map-color u v) (> u (rf (tw-shore))) (let [(g : F32) (gnd-real u v)] (cond (< g -9.0) (rgb 34 96 126) (< g 0.1) (rgb 58 134 156) (< g 4.2) (rgb 196 178 134) :else (rgb 92 116 74))) road (rgb 122 120 122) :else (rgb 52 52 60))))))
     (dotimes [i (tw-pu-n-now)] (when (= (pui i 4) 0) (map-dot! (puf i 1) (puf i 3) 0 (rgb 255 150 60) false)))
     (dotimes [i (ri (tw-tk-n))] (when (>= (tki i 4) 0) (map-dot! (tkf i 1) (tkf i 3) (if (= (tki i 4) 1) 1 0) (case (tki i 4) 0 (rgb 220 190 110) 1 (rgb 255 230 90) 2 (rgb 90 180 255) (rgb 150 230 90)) false)))
     (dotimes [i (lp-n)] (when (!= (lpi i 0) 0) (map-dot! (lpf i 2) (lpf i 4) 0 (case (lpi i 0) 1 (rgb 210 70 90) 2 (strain-color (lpi i 1)) 3 (rgb 90 180 255) (rgb 150 230 90)) false)))
@@ -67,6 +70,7 @@
           (case k 1 (map-dot! x z 0 (if (= (be i (b-side)) 1) (rgb 90 240 190) (if (> (be i (b-strain)) 0) (strain-color (be i (b-strain))) (rgb 214 90 80))) false) 3 (map-dot! x z (if (= (be i (b-ally)) 9) 1 0) (if (= (be i (b-ally)) 9) (rgb 90 230 140) (rgb 190 190 190)) (= (be i (b-ally)) 9))
             4 (map-dot! x z 1 (rgb 255 60 50) false) 5 (map-dot! x z 1 (rgb 230 90 220) true) 6 (map-dot! x z 3 (rgb 255 120 40) true) 7 (map-dot! x z 2 (rgb 255 170 40) true) 2 (map-dot! x z 1 (rgb 180 110 70) false) (map-dot! x z 1 (rgb 255 90 60) false)))))
     (when (= (ri (tx 0)) 2) (map-dot! (rf (tx 3)) (rf (tx 4)) 2 (rgb 90 230 140) true))
+    (when (> (ri (nu-pp)) 0) (map-dot! (nu-pp-x) (nu-pp-z) 1 (rgb 255 252 236) true))      ; a paper
     (when (and (= (ri (rg 3)) 1) (= (ri (rg 0)) 0)) (map-dot! (lot-x (ri (rg 1))) (lot-x (ri (rg 2))) 1 (rgb 255 120 40) true))
     (when (> (ri (tw-coast)) 0)
       (dotimes [k (ri (is-bottles))] (map-dot! (loadf32 (bot-at k 1)) (loadf32 (bot-at k 2)) 1 (rgb 120 230 150) false))
@@ -116,4 +120,7 @@
 (defn sp-t-lift [(l : I32) (k : I32)] : F32 (if (or (= k 0) (>= k 4)) (nlf l k) (f32 (nli l k))))
 (defn sp-lift-go [(s : I32)] : I32 (if (and (rw-on?) (>= (ri (nu-lift-in)) 0)) (do (nu-lift-go! (ri (nu-lift-in)) s) 1) 0))
 (defn sp-t-nrow [(i : I32) (k : I32)] : F32 (if (< k 6) (nrf i k) (f32 (nri i k))))
+(defn sp-quality [(q : I32)] : Unit (ri! (nu-off) q))      ; 1: a slow machine, floors without their polish
+(defn sp-t-shot [(ox : F32) (oy : F32) (oz : F32) (x : F32) (y : F32) (z : F32)] : Unit (nu-shot-at! ox oy oz x y z 0.0))
+(defn sp-t-knock [(i : I32) (dx : F32) (dz : F32) (push : F32)] : Unit (be-knock! i dx dz push 900))
 (defn sp-t-put [(x : F32) (y : F32) (z : F32)] : Unit (do (set-p-x! 0 x) (set-p-y! 0 (+ (rf (nu-ground)) y)) (set-p-z! 0 z) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0) (ar-let-go! 0) (town-follow! x z) (nu-follow! x (+ (rf (nu-ground)) y) z)))

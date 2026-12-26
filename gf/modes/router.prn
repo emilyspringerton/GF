@@ -85,3 +85,5 @@
   (if (and (< dy -0.000001) (> oy 0.0)) (fmin2 maxt (/ (- 0.0 oy) dy)) maxt))
 (defn mod-ground [(u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)
 (defn mod-surface [(kind : I32) (u : F32) (v : F32) (z : F32) (base : I32)] : I32 base)
+(defn mod-sun [(k : I32)] : I32 k)
+(defn mod-pane [(u : F32) (v : F32) (c : I32)] : I32 c)

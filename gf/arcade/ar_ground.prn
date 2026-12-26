@@ -246,7 +246,7 @@
               (let [(x : F32) (* s (f32 ix)) (z : F32) (* s (f32 iz)) (my : F32) (if (and (< (len2 (- x cx) (- z cz)) reach) (not (nu-floored? x z s))) (gnd-seen (+ x (* 0.5 s)) (+ z (* 0.5 s))) -10000.0)]
                 (when (and (> my -9000.0) (seen? (+ x (* 0.5 s)) my (+ z (* 0.5 s)) (* 1.1 s)))
                   (let [(a : F32) (gnd-corner ix iz s mx mz half) (b : F32) (gnd-corner (+ ix 1) iz s mx mz half) (c : F32) (gnd-corner (+ ix 1) (+ iz 1) s mx mz half) (d : F32) (gnd-corner ix (+ iz 1) s mx mz half) (x1 : F32) (+ x s) (z1 : F32) (+ z s)]
-                    (gf! (g-lit) (clamp-f (+ 256.0 (* 130.0 (- (* 0.42 (/ (- (+ b c) (+ a d)) (* 2.0 s))) (* 0.43 (/ (- (+ c d) (+ a b)) (* 2.0 s)))))) 176.0 330.0))
+                    (gf! (g-lit) (clamp-f (+ 256.0 (* 130.0 (- (* 0.42 (/ (- (+ b c) (+ a d)) (* 2.0 s))) (* 0.43 (/ (- (+ c d) (+ a b)) (* 2.0 s)))))) 176.0 330.0)) (when (< (gi (g-sun)) 256) (gf! (g-lit) (* (gf (g-lit)) (* 0.00390625 (f32 (gi (g-sun)))))))
                     (gnd-tri! x a z x1 b z x1 c z1) (gnd-tri! x a z x1 c z1 x d z1))))))))
         (set! hx mx) (set! hz mz) (set! hole half) (set! s (* 2.0 s))))))
 (defn gnd-tri! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (x2 : F32) (y2 : F32) (z2 : F32)] : Unit

@@ -154,12 +154,13 @@
     (be-drowns! i)
     (when (or (!= (bf i (b-kx)) 0.0) (!= (bf i (b-kz)) 0.0))
       (let [(nx : F32) (+ x (bf i (b-kx))) (nz : F32) (+ z (bf i (b-kz)))]
-        (when (= (be-box nx y nz r 4.0) 0) (bf! i (b-x) nx) (bf! i (b-z) nz))
+        ;; thrown at glass, it goes through
+        (when (if (= (be-box nx y nz r 4.0) 0) true (if (> (+ (fabs (bf i (b-kx))) (fabs (bf i (b-kz)))) 0.3) (if (> (nu-touch! nx y nz (+ r 0.2) 4.0) 0) (= (be-box nx y nz r 4.0) 0) false) false)) (bf! i (b-x) nx) (bf! i (b-z) nz))
         (bf! i (b-kx) (* 0.86 (bf i (b-kx)))) (bf! i (b-kz) (* 0.86 (bf i (b-kz))))
         (when (< (+ (fabs (bf i (b-kx))) (fabs (bf i (b-kz)))) 0.02) (bf! i (b-kx) 0.0) (bf! i (b-kz) 0.0))))
     (if (> y (+ floor (if (<= (bf i (b-vy)) 0.0) 0.7 0.0)))      ; (down a hill, or a kerb, it walks)
         (do (bf! i (b-vy) (- (bf i (b-vy)) 0.045)) (bf! i (b-y) (fmax2 floor (+ y (bf i (b-vy))))))
-        (do (bf! i (b-vy) 0.0) (bf! i (b-y) floor)))
+        (do (when (and (< (bf i (b-vy)) -1.25) (< (- (now) (be i (b-tossed))) 5000)) (be-lands! i (bf i (b-vy)))) (bf! i (b-vy) 0.0) (bf! i (b-y) floor)))
     (let [(m : F32) (len2 (- (bf i (b-x)) (bf i (b-px))) (- (bf i (b-z)) (bf i (b-pz))))]
       (bf! i (b-moved) (+ (* 0.8 (bf i (b-moved))) (* 0.2 m)))
       (bf! i (b-step) (+ (bf i (b-step)) (/ m (fmax2 0.5 (bf i (b-size)))))))))
@@ -168,7 +169,12 @@
   (let [(l : F32) (fmax2 0.1 (len2 dx dz)) k (be i (b-kind))]
     (when (and (!= k 6) (!= k 7))
       (bf! i (b-kx) (* push (/ dx l))) (bf! i (b-kz) (* push (/ dz l)))
+      (when (> push 0.25) (be! i (b-tossed) (now)))
       (when (> ms 0) (be! i (b-down) (+ (now) ms))))))
+;; somebody you threw out of a window, or over a rail
+(defn b-tossed [] : I32 9)            ; when he was last thrown
+(defn be-lands! [(i : I32) (v : F32)] : Unit
+  (let [k (be i (b-kind))] (when (and (and (live? i) (!= (be i (b-side)) 1)) (and (!= k 6) (!= k 7))) (snd-at! 30 (bf i (b-x)) (bf i (b-y)) (bf i (b-z))) (be! i (b-down) (+ (now) 1400)) (be-hurt! i (i32 (* 190.0 (- -0.8 v))) 0))))
 ;; they do not stand in each other
 (defn be-apart! [] : Unit
   (dotimes [i (be-n)]
@@ -202,7 +208,7 @@
           (when (<= (gf (g-sl-n)) (gf (g-sl-f))) (set! best (gf (g-sl-n))) (set! at i)))))
     (gf! (g-ray-t) best)
     at))
-(defn sees? [(i : I32) (x : F32) (y : F32) (z : F32)] : Bool (line-clear? (bf i (b-x)) (+ (bf i (b-y)) (* 0.8 (bf i (b-h)))) (bf i (b-z)) x y z))
+(defn sees? [(i : I32) (x : F32) (y : F32) (z : F32)] : Bool (nu-clear? (bf i (b-x)) (+ (bf i (b-y)) (* 0.8 (bf i (b-h)))) (bf i (b-z)) x y z))
 
 ;; ---- what flashes and burns --------------------------------------------------------------------------------------------------------------------------------------------------
 ;; kinds: 1 a laser  2 a slug  3 a blast  4 a beam  5 a ring on the ground  6 ice  7 something taken  8 somebody rises  9 a shot  10 a scientist's ray  11 a breath of fire

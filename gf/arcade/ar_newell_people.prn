@@ -1,0 +1,125 @@
+;; gf/arcade/ar_newell_people.prn -- who is in Newell University, and what they were working on.
+;;
+;; The first time you step out on a storey there is somebody on it. The Men stand at their posts, in suits, one of them in most places and more where
+;; there is something to guard; one who has not seen you stays where he is, and comes when he is shot at or hears you shoot. People in white coats walk
+;; from room to room and run from what is after you. One storey in three has a paper lying in one of its rooms: whoever reads it may choose a power, as
+;; from a scientist's notes. And in the tanks is what they grew. Break one and it is out: something for you, something that is after you, or a raptor,
+;; and the raptors are on your side.
+;;
+;; 0x4E1200: a word for every volume, a bit for every storey of it you have been on.  run words 336..341
+
+(defn nu-papers [] : I32 336)        ; how many of them you have read
+(defn nu-freed [] : I32 337)         ; how many raptors you have let out
+(defn nu-pp [] : I32 338)            ; the paper on this storey: 1 + the cell it lies in, 0 none
+(defn nu-grown [] : I32 339)         ; 1: you have been at the two lamps
+(defn nu-met-at [(v : I32)] : I32 (+ 5116416 (shl v 2)))
+(defn nu-met? [(v : I32) (s : I32)] : Bool (!= (bit-and (ushr (load32 (nu-met-at v)) (+ s 2)) 1) 0))
+(defn nu-meet! [(v : I32) (s : I32)] : Unit (store32! (nu-met-at v) (bit-or (load32 (nu-met-at v)) (shl 1 (+ s 2)))))
+(defn nu-people-begin! [] : Unit (zero-words! (nu-met-at 0) 32))
+
+;; ---- a storey, the first time -----------------------------------------------------------------------------------------------------------------------------------------------------
+;; somewhere on it, `least` doors and cells from you: rw-sx, rw-sz
+(defn nu-cell-spot! [(least : I32)] : Bool
+  (let [ok false v (ri (nu-v))]
+    (loop [g 0]
+      (when (and (not ok) (< g 40))
+        (let [i (rr (nv-w v)) j (rr (nv-d v)) d (nu-dist 0 i j)]
+          (when (and (not (nu-hole? 0 i j)) (and (>= d (if (> g 28) 2 least)) (< d 90)))
+            (let [(x : F32) (+ (nu-mx 0 i) (* 4.0 (- (rrf) 0.5))) (z : F32) (+ (nu-mz 0 j) (* 4.0 (- (rrf) 0.5)))]
+              (rf! (rw-sx) x) (rf! (rw-sz) z) (set! ok (= (be-box x (nu-floor-of (ri (nu-s))) z 1.2 5.0) 0)))))
+        (recur (+ g 1))))
+    ok))
+(defn nu-posts [(t : I32)] : I32 (case t 88 4 86 3 81 3 65 3 80 2 82 2 67 2 74 2 45 0 1))
+(defn nu-coats? [(t : I32)] : Bool (or (= t 66) (or (= t 67) (or (= t 72) (or (= t 80) (or (= t 82) (or (= t 86) (or (= t 77) (= t 90)))))))))
+(defn nu-guard! [(t : I32)] : Unit
+  (let [i (be-new! 4 5 (rf (rw-sx)) 0.0 (rf (rw-sz)) (bigo-men-hp (ri (rw-men-level))) 1.0 6.5 0.40)]
+    (when (>= i 0)
+      (be! i (b-ally) 12) (be! i (b-cls) (b2i (< (rr 100) (if (or (= t 88) (= t 74)) 60 16)))) (bf! i (b-yaw) (* 360.0 (rrf))) (bf! i (b-pyaw) (bf i (b-yaw))))))
+(defn nu-folk! [(t : I32)] : Unit
+  (let [i (be-new! 3 6 (rf (rw-sx)) 0.0 (rf (rw-sz)) 60 0.9 6.1 0.3)] (when (>= i 0) (be! i (b-ally) (if (or (nu-coats? t) (= (rr 3) 0)) 11 -1)))))
+(defn nu-welcome! [] : Unit
+  (let [v (ri (nu-v)) s (ri (nu-s)) t (nu-theme v s) l (ri (nu-lift-in)) riding (if (< l 0) false (= (nli l 2) 2))]
+    (when (and (and (< v (nu-main)) (not riding)) (and (= (ri (rw-calm)) 0) (hero-up?)))
+      (when (not (nu-met? v s))
+        (nu-meet! v s)
+        (let [men (min-i (+ (nu-posts t) (min-i 2 (/ (secs) 150))) (- 9 (be-count 4 -1))) folk (- (if (nu-coats? t) 4 2) (/ (be-count 3 -1) 6))]
+          (dotimes [k (max-i 0 men)] (when (nu-cell-spot! 3) (nu-guard! t)))
+          (dotimes [k (max-i 0 folk)] (when (nu-cell-spot! 1) (nu-folk! t))))))))
+;; one at his post, who does not see you: he looks about him; he comes when somebody shot him, or when you shoot where he can hear it
+(defn nu-post! [(i : I32)] : Unit
+  (do (be! i (b-act) 0)
+      (when (or (and (> (be i (b-last)) 0) (< (- (now) (be i (b-last))) 3000)) (and (> (p-is-shooting 0) 0) (< (be-hero i) 64.0))) (be! i (b-ally) -1))
+      (bf! i (b-yaw) (norm-yaw (+ (bf i (b-yaw)) (* 0.55 (sinf (* 0.0009 (f32 (bit-and (+ (now) (* i 977)) 1048575))))))))))
+;; from room to room: to the middle of the cell he is in, then to that of one next to it
+(defn nu-indoors? [(i : I32)] : Bool (if (nu-here? (bf i (b-x)) (bf i (b-z))) (>= (nu-slot-of (bf i (b-x)) (bf i (b-y)) (bf i (b-z))) 0) false))
+(defn nu-stroll! [(i : I32)] : Unit
+  (let [(x : F32) (bf i (b-x)) (z : F32) (bf i (b-z)) k (nu-slot-of x (bf i (b-y)) z) ci (nu-ci k x) cj (nu-cj k z) (mx : F32) (nu-mx k ci) (mz : F32) (nu-mz k cj)]
+    (bf! i (b-gx) mx) (bf! i (b-gz) mz)
+    (when (< (len2 (- x mx) (- z mz)) 4.5)
+      (let [done false]
+        (dotimes [g 6]
+          (when (not done)
+            (let [q (rr 4) w (nu-side-of k ci cj q)]
+              (when (or (= w 0) (= w 2))
+                (when (not (nu-hole? k (+ ci (nq-x q)) (+ cj (nq-z q)))) (set! done true) (bf! i (b-gx) (+ mx (* 16.0 (f32 (nq-x q))))) (bf! i (b-gz) (+ mz (* 16.0 (f32 (nq-z q))))))))))))))
+
+;; ---- papers ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nu-paper-id [(v : I32) (s : I32)] : I32 (nu-edge-id v s 511))
+(defn nu-take! [(id : I32)] : Unit (do (store32! (ng-at (ri (nu-gone))) id) (ri+! (nu-gone) 1)))
+;; is there one on storey s of volume v, and has nobody read it yet?
+(defn nu-paper? [(v : I32) (s : I32)] : Bool
+  (if (or (>= v (nu-main)) (or (< s (nv-lo v)) (>= s (nv-hi v)))) false
+      (let [t (nu-theme v s)]
+        (if (or (or (= t 88) (= t 86)) (or (= t 82) (or (= t 81) (< (umod (hash4 (ri (tw-seed)) v (+ s 2) 505) 100) 32)))) (not (nu-broken? (nu-paper-id v s))) false))))
+;; in a room of it that has a door
+(defn nu-paper-cell [] : I32
+  (let [v (ri (nu-v)) s (ri (nu-s)) h (umod (hash4 (ri (tw-seed)) v (+ s 2) 506) 81) at -1]
+    (dotimes [pass 2]
+      (dotimes [g 81]
+        (when (< at 0)
+          (let [c (mod (+ h (* 37 g)) 81) i (mod c 9) j (/ c 9)]
+            (when (and (< i (nv-w v)) (< j (nv-d v)))
+              (let [t (nz-type 0 i j)] (when (and (not (nu-hole? 0 i j)) (and (< (nu-dist 0 i j) 90) (or (= pass 1) (and (>= t 65) (!= t 90))))) (set! at c))))))))
+    at))
+(defn nu-pp-x [] : F32 (nu-mx 0 (mod (- (ri (nu-pp)) 1) 9))) (defn nu-pp-z [] : F32 (nu-mz 0 (/ (- (ri (nu-pp)) 1) 9)))
+(defn nu-paper-look! [] : Unit
+  (ri! (nu-pp) (if (< (ri (nu-v)) 0) 0 (if (nu-paper? (ri (nu-v)) (ri (nu-s))) (+ 1 (nu-paper-cell)) 0))))
+(defn nu-paper-tick! [] : Unit
+  (when (> (ri (nu-pp)) 0)
+    (when (and (< (len2 (- (p-x 0) (nu-pp-x)) (- (p-z 0) (nu-pp-z))) 4.2) (and (hero-up?) (< (fabs (- (p-y 0) (nu-floor-of (ri (nu-s))))) 7.0)))
+      (nu-take! (nu-paper-id (ri (nu-v)) (ri (nu-s)))) (ri+! (nu-papers) 1)
+      (flash! 7 (nu-pp-x) (nu-floor-of (ri (nu-s))) (nu-pp-z) 0.0 0.0 0.0 3.0 700)
+      (ri! (nu-pp) 0) (ri+! (rw-pend-notes) 1) (toast! 56 (ri (nu-papers))) (snd-ui! 23))))
+;; ... on which storeys of volume v there is one still: bit s + 1
+(defn nu-paper-bits [(v : I32)] : I32
+  (let [b 0] (loop [s (nv-lo v)] (when (< s (nv-hi v)) (when (nu-paper? v s) (set! b (bit-or b (shl 1 (+ s 1))))) (recur (+ s 1)))) b))
+;; it hangs there and turns, and there is light under it
+(defn nu-paper-draw! [] : Unit
+  (when (> (ri (nu-pp)) 0)
+    (let [(x : F32) (nu-pp-x) (z : F32) (nu-pp-z) (y : F32) (nu-floor-of (ri (nu-s))) (t : F32) (* 0.001 (f32 (bit-and (now) 1048575))) (bob : F32) (* 0.3 (sinf (* 2.4 t)))]
+      (when (seen? x (+ y 3.0) z 3.0)
+        (gi! (g-pa) 90) (ground-ring! x (+ y 0.12) z 2.6 0.5 (rgb 255 214 110)) (gi! (g-pa) 44) (rod! x y z x (+ y 14.0) z 0.9 (rgb 255 226 140)) (gi! (g-pa) 255)
+        (dotimes [k 3]
+          (fr! x (+ (+ y (+ 3.2 (* 0.5 (f32 k)))) bob) z (+ (* 80.0 t) (* 34.0 (f32 k))) 0.35 1.0)
+          (fb! 0.0 0.0 0.0 0.85 1.15 0.03 (if (= k 1) (rgb 236 230 210) (rgb 252 250 240))) (dotimes [q 4] (fb! -0.1 (- 0.7 (* 0.42 (f32 q))) 0.04 0.55 0.05 0.02 (if (= q 0) (rgb 200 60 50) (rgb 90 96 110)))))))))
+
+;; ---- what they grew ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nu-friends [] : I32 (be-count 9 1))
+(defn nu-friend! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [i (if (>= (nu-friends) 3) -1 (be-new! 9 1 x y z (+ 320 (* 25 (ri (rw-level)))) 1.7 5.4 (u-ms 43.0)))]
+    (if (< i 0) (do (hero-heal! 25) (flash! 7 x y z 0.0 0.0 0.0 3.0 700))
+        (do (be! i (b-ally) 10) (be! i (b-dmg) (pct 58 (bigo-growth-pct (ri (rw-level))))) (be! i (b-tgt) -2) (ri+! (nu-freed) 1)
+            (flash! 8 x y z x (+ y 12.0) z 3.0 700) (snd-at! 27 x y z) (toast! 59 (nu-friends))))))
+(defn nu-spill! [(id : I32) (x : F32) (y0 : F32) (z : F32)] : Unit
+  (let [t (nu-theme (max-i 0 (ri (nu-v))) (ri (nu-s))) q (umod (ushr id 7) 100) st (+ 1 (umod (ushr id 15) 5)) (y : F32) (nu-floor-of (ri (nu-s)))]
+    (cond (or (= t 80) (or (= t 86) (< q 20))) (nu-friend! x y z)
+          (< q 52) (drop! 2 st x (+ y 0.5) z)
+          (< q 74) (do (hero-heal! 20) (drop! 1 10 x (+ y 0.5) z))
+          (< q 92) (do (zombie! 1 st x z) unit)
+          :else unit)))
+;; two lamps in the vault, a warm one next to a cold one, and what grows under them
+(defn nu-lamps-tick! [] : Unit
+  (when (and (= (ri (nu-grown)) 0) (and (= (ri (nu-v)) 0) (= (ri (nu-s)) -1)))
+    (let [(x : F32) (+ (nv-x0 0) 72.0) (z : F32) (+ (nv-z0 0) 12.0)]
+      (when (< (len2 (- (p-x 0) x) (- (p-z 0) z)) 15.0)
+        (ri! (nu-grown) 1) (dotimes [k 3] (drop! 2 (+ 1 (umod (+ (ri (tw-seed)) (* 2 k)) 5)) (+ x (- (* 3.4 (f32 k)) 3.4)) (+ (nu-floor-of -1) 0.5) (- z 2.0))) (snd-ui! 21)))))

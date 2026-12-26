@@ -305,12 +305,20 @@
       (set! was-moving moving)
       (when (and (> tip-until 0.0) (> t tip-until)) (do (set! tip-until 0.0) (set-hidden! "tip" true))))))
 
+;; how long the wasm takes over a picture, as it goes: a machine that cannot keep up gets floors without their reflections
+(def cost 0.0) (def quality 0) (def judged 0.0)
+(defn judge! [(t : F64) (took : F64)] : Unit
+  (do (set! cost (+ (* 0.95 cost) (* 0.05 took)))
+      (when (> (- t judged) 1500.0)
+        (do (set! judged t)
+            (set! quality (cond (> cost 13.0) 1 (< cost 7.0) 0 :else quality))
+            (js/call x "sp_quality" quality)))))
 (defn frame [(t : F64)] : Unit
   (do (js/call (win) "requestAnimationFrame" (callback frame))
       (when (playing?)
         (do (pads!)
             (js/call x "sp_pad" 0 lx ly 0.0 0.0 0.0 0.0 0)))
-      (js/call x "sp_frame" t)
+      (let [t0 (js/call (js/global "performance") "now")] (do (js/call x "sp_frame" t) (judge! t (- (js/call (js/global "performance") "now") t0))))
       (when (and running (= view "play")) (fight-frame! t))
       (sounds!) (music-frame!)
       (js/call small-pen "putImageData" image 0 0)

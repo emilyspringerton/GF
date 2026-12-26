@@ -218,13 +218,13 @@
         (let [(d : F32) (fmin2 u (- (gf (g-pw)) u)) (h : F32) v]
           (cond (> z 460.0) base (> (gf (g-ph)) 200.0) base
                 (< d 0.8) (shade base 226)
-                (< h 8.4) (if (or (< h 1.4) (< (fract (* u 0.14)) 0.08)) (shade base 150) (mix (rgb 92 132 146) base (if (< (fract (* (+ u h) 0.05)) 0.4) 70 20)))
-                :else (let [(fu : F32) (fract (* u 0.13)) (fv : F32) (fract (* (- h 8.4) 0.0961))] (if (and (and (> fu 0.28) (< fu 0.72)) (and (> fv 0.34) (< fv 0.8))) (shade base 128) base))))
+                (< h 8.4) (if (or (< h 1.4) (< (fract (* u 0.14)) 0.08)) (shade base 150) (mod-pane u 0.0 (mix (rgb 92 132 146) base (if (< (fract (* (+ u h) 0.05)) 0.4) 70 20))))
+                :else (let [(fu : F32) (fract (* u 0.13)) (fv : F32) (fract (* (- h 8.4) 0.0961))] (if (and (and (> fu 0.28) (< fu 0.72)) (and (> fv 0.34) (< fv 0.8))) (mod-pane (* u 1.37) v (shade base 128)) base))))
       (= kind 12)
         (let [(fu : F32) (fract (* u 0.095)) (fv : F32) (fract (* v 0.0961)) (ev : F32) (- (gf (g-pw)) u)]
           (cond (> z 300.0) base
                 (or (< u 0.5) (< ev 0.5)) (shade base 284)
-                (and (and (> fu 0.3) (< fu 0.62)) (and (> fv 0.3) (< fv 0.72))) (if (or (< fu 0.33) (or (> fu 0.59) (or (< fv 0.34) (> fv 0.68)))) (rgb 236 232 224) (rgb 74 92 110))
+                (and (and (> fu 0.3) (< fu 0.62)) (and (> fv 0.3) (< fv 0.72))) (if (or (< fu 0.33) (or (> fu 0.59) (or (< fv 0.34) (> fv 0.68)))) (rgb 236 232 224) (mod-pane u v (rgb 74 92 110)))
                 (and (< z 90.0) (< (fract (* v 0.9)) 0.16)) (shade base 236)
                 :else base))
       (= kind 13) (if (and (< z 160.0) (< (fract (* v 0.5)) 0.18)) (shade base 224) base)
@@ -258,11 +258,17 @@
 ;; ---- triangle fill ---------------------------------------------------------------------------------------
 (defn isect-addr [(side : I32) (k : I32)] : I32 (+ (g-base) (shl (+ (g-ax) (+ (* side 4) k)) 2)))
 
+;; A mode may say that only a window of the picture is being drawn: so much is left out on the left and (<< 16) on the right, at the top and at the
+;; bottom. 0, as it starts out, is all of it.
+(defn g-cut-x [] : I32 203) (defn g-cut-y [] : I32 204)
+(defn cut! [(l : I32) (t : I32) (r : I32) (b : I32)] : Unit (do (gi! (g-cut-x) (bit-or (clamp-i l 0 639) (shl (clamp-i r 0 639) 16))) (gi! (g-cut-y) (bit-or (clamp-i t 0 359) (shl (clamp-i b 0 359) 16)))))
+(defn cut-off! [] : Unit (do (gi! (g-cut-x) 0) (gi! (g-cut-y) 0)))
 (defn fill-tri! [(a : I32) (b : I32) (c : I32)] : Unit
   (let [(y-min : F32) (fmin2 (loadf32 (pvC a 1)) (fmin2 (loadf32 (pvC b 1)) (loadf32 (pvC c 1))))
         (y-max : F32) (fmax2 (loadf32 (pvC a 1)) (fmax2 (loadf32 (pvC b 1)) (loadf32 (pvC c 1))))
-        y0 (max-i 0 (i32 (ceil-f (- y-min 0.5))))
-        y1 (min-i 359 (i32 (floor (- y-max 0.5))))]
+        y0 (max-i (bit-and (gi (g-cut-y)) 65535) (i32 (ceil-f (- y-min 0.5))))
+        y1 (min-i (- 359 (ushr (gi (g-cut-y)) 16)) (i32 (floor (- y-max 0.5))))
+        left (bit-and (gi (g-cut-x)) 65535) right (- 639 (ushr (gi (g-cut-x)) 16))]
     (gi! (g-tri-a) a) (gi! (g-tri-b) b) (gi! (g-tri-c) c)
     (loop [y y0]
       (when (<= y y1)
@@ -295,8 +301,8 @@
                       (dzi : F32) (/ (- (loadf32 (isect-addr r 1)) izl) dx)
                       (duz : F32) (/ (- (loadf32 (isect-addr r 2)) uzl) dx)
                       (dvz : F32) (/ (- (loadf32 (isect-addr r 3)) vzl) dx)
-                      x0 (max-i 0 (i32 (ceil-f (- xl 0.5))))
-                      x1 (min-i 639 (i32 (floor (- xr 0.5))))]
+                      x0 (max-i left (i32 (ceil-f (- xl 0.5))))
+                      x1 (min-i right (i32 (floor (- xr 0.5))))]
                   (loop [x x0]
                     (when (<= x x1)
                       (let [(s : F32) (- (+ (f32 x) 0.5) xl)]
@@ -346,10 +352,10 @@
 (defn o-hw [] : I32 182) (defn o-hh [] : I32 183) (defn o-hd [] : I32 184)
 (defn o-col [] : I32 185) (defn o-kind [] : I32 186)
 
-;; the sun: faces are lit by how squarely they face (-0.42, 0.80, 0.43)
+;; the sun: faces are lit by how squarely they face (-0.42, 0.80, 0.43); a mode may say how much of a sun there is (mod-sun)
 (defn face-light [(nx : F32) (ny : F32) (nz : F32)] : I32
   (let [(d : F32) (+ (+ (* nx -0.42) (* ny 0.80)) (* nz 0.43))]
-    (i32 (+ 150.0 (* 106.0 (clamp-f (+ 0.35 d) 0.0 1.0))))))
+    (mod-sun (i32 (+ 150.0 (* 106.0 (clamp-f (+ 0.35 d) 0.0 1.0)))))))
 
 ;; the city's kinds look different from above: a house has a roof (7), painted concrete a yellow line all round (8)
 (defn surface-top [(kind : I32) (ny : F32)] : I32

@@ -72,7 +72,7 @@
       (when (and (< i (map-count)) (= hit 0))
         (when (and (and (> b (arw-y0 i)) (< a (arw-y1 i)))
                    (and (and (> (+ x r) (arw-x0 i)) (< (- x r) (arw-x1 i))) (and (> (+ z r) (arw-z0 i)) (< (- z r) (arw-z1 i)))))
-          (set! hit i))
+          (when (not (nu-air? i)) (set! hit i)))
         (recur (+ i 1))))
     hit))
 (defn arw-free? [(x : F32) (y : F32) (z : F32) (h : F32)] : Bool (= (arw-hit x y z (+ y h)) 0))

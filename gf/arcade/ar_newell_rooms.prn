@@ -56,8 +56,10 @@
 ;; a picture, a screen, a sign flat on wall q: one face, looking into the room
 (defn nf-face! [(q : I32) (along : F32) (out : F32) (w : F32) (on : F32) (h : F32) (c : I32) (style : I32)] : Unit
   (let [(X : F32) (rf (nb-cx)) (Z : F32) (rf (nb-cz)) (a : F32) (- along (* 0.5 w)) (b : F32) (+ along (* 0.5 w))]
+    ;; (nobody hangs a picture on a window)
+    (when (not (and (= (bit-and style 31) 29) (nu-has? (ri (nb-glaze)) q)))
     (case q 0 (nl! (+ X a) on (+ (- Z 8.0) out) (+ X b) (+ on h) (+ (- Z 8.0) out) c (+ style (nk-face 0))) 1 (nl! (- (+ X 8.0) out) on (+ Z a) (- (+ X 8.0) out) (+ on h) (+ Z b) c (+ style (nk-face 3)))
-            2 (nl! (- X b) on (- (+ Z 8.0) out) (- X a) (+ on h) (- (+ Z 8.0) out) c (+ style (nk-face 1))) (nl! (+ (- X 8.0) out) on (- Z b) (+ (- X 8.0) out) (+ on h) (- Z a) c (+ style (nk-face 2))))))
+            2 (nl! (- X b) on (- (+ Z 8.0) out) (- X a) (+ on h) (- (+ Z 8.0) out) c (+ style (nk-face 1))) (nl! (+ (- X 8.0) out) on (- Z b) (+ (- X 8.0) out) (+ on h) (- Z a) c (+ style (nk-face 2)))))))
 ;; in a corner of the cell (0 north-west, 1 north-east, 2 south-east, 3 south-west), so far in from both walls
 (defn nc! [(k : I32) (in : F32) (w : F32) (d : F32) (on : F32) (h : F32) (c : I32) (style : I32)] : Unit
   (let [(X : F32) (rf (nb-cx)) (Z : F32) (rf (nb-cz)) (o : F32) (- 8.0 in)]
@@ -91,7 +93,7 @@
              (nf! k (- (f32 (bit-and (ushr h (* 2 k)) 7)) 4.0) 2.3 1.1 1.1 3.4 2.4 glow (+ (+ 26 32) (nk-round))) (nf! k 3.4 2.2 3.4 0.5 3.4 2.4 (nu-dark) (+ (+ 23 32) (nk-var (bit-and (+ h k) 7))))
              (nf-face! k 0.0 0.62 9.0 8.2 4.0 (rgb 220 236 240) (+ 23 (nk-var (+ 8 (bit-and (+ h k) 3))))))))
       84 (do      ; T tanks: what is in them has been in them for some time
-           (dotimes [k 4] (when (= (bit-and (ushr h k) 1) 1) (nc! k 3.6 5.4 5.4 0.0 1.4 (nu-dark) (+ 2 (nk-round))) (nc! k 3.6 4.8 4.8 1.4 10.0 glow (+ (+ 26 (nk-round)) (nk-var (+ 1 (bit-and (ushr h 8) 3))))) (nc! k 3.6 5.4 5.4 11.4 1.4 (nu-dark) (+ 2 (nk-round))))))
+           (dotimes [k 4] (when (= (bit-and (ushr h k) 1) 1) (nc! k 3.6 5.4 5.4 0.0 1.4 (nu-dark) (+ 2 (nk-round))) (nc-frail! k 3.6 4.8 4.8 1.4 10.0 glow (+ (+ 26 (nk-round)) (nk-var (+ 1 (bit-and (ushr h 8) 3))))) (nc! k 3.6 5.4 5.4 11.4 1.4 (nu-dark) (+ 2 (nk-round))))))
       83 (do      ; S somebody's rooms: a bed, a lamp each side, a picture over it; or a sofa and a table
            (when (>= q 0)
              (if (= (bit-and n 1) 0)
@@ -167,7 +169,7 @@
     (dotimes [q 4] (when (nu-has? sides q) (nf-face! q 0.0 0.62 9.0 3.6 7.6 (rgb 240 240 240) (+ 29 (nk-var (bit-and (+ (ushr h 9) (* 7 q)) 63))))))
     (nc! k 4.2 4.2 4.2 0.0 2.6 (nu-pal t 0) 2)
     (case (bit-and (ushr h 4) 3) 0 (nc! k 4.2 2.4 2.4 2.6 2.4 (rgb 236 190 74) (+ (+ 28 32) (nk-round))) 1 (nc! k 4.2 1.8 1.8 2.6 3.2 (nu-pal t 6) (+ 15 32)) 2 (do (nc! k 4.2 2.6 1.2 2.6 1.4 (rgb 240 234 214) (+ 2 32)) (nc! k 4.2 1.0 2.6 4.0 1.0 (rgb 240 234 214) (+ 2 32))) (nc! k 4.2 2.0 2.0 2.6 2.8 (rgb 200 70 60) (+ 1 32)))
-    (nc! k 4.2 4.0 4.0 2.6 4.6 (rgb 190 220 226) (+ (+ 21 64) 32))))
+    (nc-frail! k 4.2 4.0 4.0 2.6 4.6 (rgb 190 220 226) (+ (+ 21 64) 32)) unit))
 (defn nu-green! [(h : I32) (t : I32) (n : I32)] : Unit
   (do
     (dotimes [k 4]
@@ -197,12 +199,15 @@
 (defn nu-side-bits [(k : I32) (i : I32) (j : I32)] : I32
   (let [b 0]
     (dotimes [q 4] (let [e (nz k (case q 0 (nz-n i j) 1 (nz-w (+ i 1) j) 2 (nz-n i (+ j 1)) (nz-w i j)))] (when (or (= e 1) (= e 7)) (set! b (bit-or b (shl 1 q)))))) b))
+(defn nu-window-bits [(k : I32) (i : I32) (j : I32) (t : I32)] : I32
+  (if (or (< (ri (nb-s)) 0) (= (nu-shut? t) 1)) 0
+      (let [b 0] (dotimes [q 4] (when (= (nz k (case q 0 (nz-n i j) 1 (nz-w (+ i 1) j) 2 (nz-n i (+ j 1)) (nz-w i j))) 7) (set! b (bit-or b (shl 1 q))))) b)))
 (defn nu-rooms! [(k : I32) (v : I32) (s : I32)] : Unit
   (let [w (nv-w v) d (nv-d v) t (ri (nb-t)) h0 (ri (nb-h))]
     (dotimes [j d] (dotimes [i w]
       (let [c (+ (* j 9) i) ty (nz-type k i j) room (nz k (+ 162 c)) n 0]
         (dotimes [m c] (when (= (nz k (+ 162 m)) room) (set! n (+ n 1))))
-        (rf! (nb-cx) (+ 8.0 (* 16.0 (f32 i)))) (rf! (nb-cz) (+ 8.0 (* 16.0 (f32 j))))
+        (rf! (nb-cx) (+ 8.0 (* 16.0 (f32 i)))) (rf! (nb-cz) (+ 8.0 (* 16.0 (f32 j)))) (ri! (nb-glaze) (nu-window-bits k i j t))
         (if (= ty 46) (nu-hall-cell! (nu-side-bits k i j) t (hash4 h0 i j 31) k i j)
         (when (and (> ty 64) (and (!= ty 79) (!= ty 76)))
           (nu-cell! ty (nu-side-bits k i j) t (hash4 h0 i j 31) n i j))))))
@@ -223,7 +228,67 @@
       71 (do      ; everything on one wall
            (nl! 10.0 1.6 1.3 62.0 14.0 1.3 (rgb 30 30 40) (+ 23 (+ (nk-face 0) (nk-var 32)))) (nu-word! 0 82.0 9.0 1.4 134.0 13.6 1.4 2 (rgb 255 90 190)))
       84 (nl! 4.0 1.4 1.3 60.0 13.6 1.3 (rgb 30 30 40) (+ 23 (+ (nk-face 0) (nk-var 33))))
+      86 (when (= class 0) (nu-vault!))
+      88 (nu-glass-room!)
+      81 (nu-throne!)
+      90 (do      ; the crossing: four pillars, and the glass you stand on over the avenue set in brass
+           (dotimes [q 4] (nu-pillar! (if (or (= q 0) (= q 3)) 13.0 51.0) (if (< q 2) 66.0 126.0) 1.5 t))
+           (nl! 15.4 0.0 63.4 48.6 0.22 64.6 (nu-brass) (+ 28 32)) (nl! 15.4 0.0 127.4 48.6 0.22 128.6 (nu-brass) (+ 28 32)) (nl! 15.4 0.0 64.6 16.6 0.22 127.4 (nu-brass) (+ 28 32)) (nl! 47.4 0.0 64.6 48.6 0.22 127.4 (nu-brass) (+ 28 32)))
       unit)))
+;; the head of the table: steps, a chair for somebody who is not there, and two bowls of fire
+(defn nu-throne! [] : Unit
+  (do
+    (nl! 20.0 0.0 131.0 44.0 0.7 143.0 (rgb 34 30 34) 28) (nl! 23.0 0.7 134.0 41.0 1.4 143.0 (rgb 34 30 34) 28)
+    (nl! 29.0 1.4 136.6 35.0 3.4 141.4 (rgb 122 26 36) 2) (nl! 29.0 3.4 140.4 35.0 11.4 141.6 (nu-brass) 28) (nl! 29.8 3.6 140.2 34.2 10.2 140.4 (rgb 122 26 36) (+ 2 32))
+    (nl! 28.2 1.4 136.6 29.0 4.8 141.6 (nu-brass) 28) (nl! 35.0 1.4 136.6 35.8 4.8 141.6 (nu-brass) 28)
+    (dotimes [e 2] (let [(x : F32) (if (= e 0) 24.6 39.4)] (na! x 139.0 1.0 1.0 1.4 4.2 (nu-brass) (+ 28 (nk-round))) (na! x 139.0 3.2 3.2 5.6 0.9 (nu-brass) (+ (+ 28 32) (nk-round))) (na! x 139.0 1.8 1.8 6.5 2.4 (rgb 255 170 70) (+ (+ 15 32) (nk-cone)))
+                                                          (na! x 139.0 0.9 0.9 6.5 3.4 (rgb 255 236 160) (+ (+ 15 32) (nk-cone)))))
+    (nl! 8.0 1.0 1.2 56.0 13.6 1.2 (nu-brass) (+ (+ 28 64) (+ (nk-face 0) (nk-var 2))))))
+;; everything in it is glass: panes along every way through, cases with a head in each, light in the floor and light in the corners. It is at the top of the tower
+(defn nu-glass-room! [] : Unit
+  (let [h (ri (nb-h)) g (rgb 190 226 240) st (+ (+ 21 64) (nk-var 88))]
+    (dotimes [j 9] (dotimes [i 4]
+      (let [(x : F32) (* 16.0 (f32 i)) (z : F32) (* 16.0 (f32 j)) q (hash4 h i j 71) shaft (and (= i 1) (or (= j 2) (= j 3)))]
+        ;; along the north side of the cell and along its west side, with the way through left open
+        (when (and (> j 0) (not (and (= i 1) (or (= j 2) (or (= j 3) (= j 4))))))
+          (when (< (bit-and q 7) 5) (nu-pane! (+ x 0.4) 0.0 (- z 0.15) (+ x 4.2) 12.6 (+ z 0.15) g st)) (when (< (bit-and (ushr q 3) 7) 5) (nu-pane! (+ x 11.8) 0.0 (- z 0.15) (+ x 15.6) 12.6 (+ z 0.15) g st)))
+        (when (and (> i 0) (not (or (and (or (= i 1) (= i 2)) (= j 2)) (and (= i 2) (= j 3)))))
+          (when (< (bit-and (ushr q 6) 7) 5) (nu-pane! (- x 0.15) 0.0 (+ z 0.4) (+ x 0.15) 12.6 (+ z 4.2) g st)) (when (< (bit-and (ushr q 9) 7) 5) (nu-pane! (- x 0.15) 0.0 (+ z 11.8) (+ x 0.15) 12.6 (+ z 15.6) g st)))
+        ;; light where four of them meet
+        (when (and (> i 0) (and (> j 0) (not (or (and (< i 3) (or (= j 2) (= j 3))) false)))) (na! x z 0.8 0.8 0.0 (nu-top) (case (bit-and (ushr q 12) 3) 0 (rgb 90 150 255) 1 (rgb 150 220 255) 2 (rgb 200 120 255) (rgb 226 244 255)) 15))
+        ;; and a head
+        (when (and (not shaft) (= (bit-and (ushr q 15) 3) 1))
+          (let [(cx : F32) (+ x 4.0) (cz : F32) (+ z 4.0) id (nu-next-id!)]
+            (na! cx cz 3.4 3.4 0.0 3.4 (rgb 20 22 30) 2) (na! cx cz 3.6 3.6 3.4 0.25 (rgb 150 220 255) (+ 15 32))
+            (when (not (nu-broken? id))
+              (nu-skull! (- cx 0.0) 3.8 cz (bit-and (ushr q 17) 1)))
+            (na-frail! cx cz 3.3 3.3 3.65 4.2 g (+ st 32)) unit)))))
+    ;; lines of light in the floor
+    (dotimes [i 3] (let [(x : F32) (* 16.0 (f32 (+ i 1)))] (nl! (- x 0.18) 0.04 0.6 (+ x 0.18) 0.04 (if (= i 2) 143.4 31.0) (rgb 90 150 255) (+ (nk-floor) 15)) (when (< i 2) (nl! (- x 0.18) 0.04 64.0 (+ x 0.18) 0.04 143.4 (rgb 90 150 255) (+ (nk-floor) 15)))))
+    (dotimes [j 8] (when (not (or (= j 1) (= j 2))) (let [(z : F32) (* 16.0 (f32 (+ j 1)))] (nl! 0.6 0.04 (- z 0.18) 63.4 0.04 (+ z 0.18) (rgb 90 150 255) (+ (nk-floor) 15)))))))
+;; a head of crystal, or of gold: a raptor's
+(defn nu-skull! [(x : F32) (y : F32) (z : F32) (gold : I32)] : Unit
+  (let [c (if (= gold 1) (rgb 240 192 84) (rgb 206 238 250)) st (if (= gold 1) (+ 28 32) (+ 2 32))]
+    (nl! (- x 0.55) (+ y 1.2) (- z 1.0) (+ x 0.55) (+ y 2.3) (+ z 0.3) c st) (nl! (- x 0.42) (+ y 1.2) (+ z 0.3) (+ x 0.42) (+ y 1.8) (+ z 1.35) c st) (nl! (- x 0.4) (+ y 0.6) (- z 0.6) (+ x 0.4) (+ y 0.95) (+ z 1.2) c st)
+    (nl! (- x 0.6) (+ y 1.7) (- z 0.35) (+ x 0.6) (+ y 2.0) (+ z 0.0) (rgb 30 26 34) (+ 2 32)) (nl! (- x 0.18) y (- z 0.5) (+ x 0.18) (+ y 0.6) (- z 0.2) (rgb 60 60 70) (+ 2 32))))
+;; under the west house: a wall across each of its four ends that stops short of the floor. North, two lamps close together, one warm and one cold, and what grows
+;; under them; south, somebody in a tank; east, gold; west, three stands: the first of something, the second, and none
+(defn nu-vault! [] : Unit
+  (do
+    ;; north: 64..80 x 0..32
+    (dotimes [e 2] (let [(x : F32) (if (= e 0) 67.6 76.4)] (dotimes [r 3] (let [(z : F32) (+ 4.0 (* 6.0 (f32 r))) h (+ (* 5 r) e)] (na! x z 3.0 3.0 0.0 1.6 (rgb 60 58 62) (+ 2 (nk-round))) (na! x z 3.4 3.4 1.5 (+ 2.2 (* 0.5 (f32 (bit-and h 3)))) (nu-leaf h) (+ (+ 2 32) (nk-cone))) (na! x z 2.4 2.4 3.0 (+ 2.4 (* 0.4 (f32 (bit-and h 3)))) (shade (nu-leaf (+ h 1)) 280) (+ (+ 2 32) (nk-cone)))))))
+    (dotimes [e 2] (let [(x : F32) (if (= e 0) 67.6 76.4)] (na! x 10.0 0.3 0.3 12.2 2.8 (rgb 60 58 62) (+ 2 32)) (nl! (- x 1.7) 11.6 4.6 (+ x 1.7) 12.3 15.4 (rgb 200 204 208) (+ 2 32)) (nl! (- x 1.3) 11.4 5.2 (+ x 1.3) 11.6 14.8 (if (= e 0) (rgb 255 204 115) (rgb 217 235 255)) (+ 15 32))))
+    ;; south: 64..80 x 112..144
+    (na! 72.0 134.0 8.6 8.6 0.0 1.4 (nu-dark) (+ 2 (nk-round))) (na-frail! 72.0 134.0 7.4 7.4 1.4 11.0 (rgb 90 226 196) (+ (+ 26 (nk-round)) (nk-var 2))) (na! 72.0 134.0 8.6 8.6 12.4 1.4 (nu-dark) (+ 2 (nk-round)))
+    ;; east: 112..144 x 64..80
+    (dotimes [r 5] (let [(x : F32) (+ 124.0 (* 4.2 (f32 (mod r 4)))) (z : F32) (if (< r 4) 67.4 76.8)] (na! x z 3.6 3.0 0.0 1.6 (rgb 96 70 44) 1) (na! x z 3.0 2.4 1.6 1.3 (rgb 236 190 74) 28) (when (!= (bit-and r 1) 0) (na! x z 1.8 1.6 2.9 1.1 (rgb 246 206 96) (+ 28 32)))))
+    ;; west: 0..32 x 64..80
+    (dotimes [r 3]
+      (let [(z : F32) (+ 67.2 (* 4.8 (f32 r)))]
+        (na! 5.0 z 3.0 3.0 0.0 3.6 (rgb 40 38 42) 28) (na! 5.0 z 3.3 3.3 3.6 0.3 (nu-brass) (+ 28 32)) (nu-word! 2 6.6 1.2 (- z 0.7) 6.6 2.9 (+ z 0.7) (+ 20 r) (rgb 255 222 150))
+        (when (< r 2) (na! 5.0 z 1.5 1.5 3.9 1.9 (if (= r 0) (rgb 236 140 60) (rgb 96 200 226)) (+ (+ 28 32) (if (= r 0) 0 (nk-round)))))
+        (na-frail! 5.0 z 2.9 2.9 3.9 3.4 (rgb 190 220 226) (+ (+ 21 64) 32)) unit))
+    unit))
 ;; the rest of a court, up and down, from where he is: every storey's edge, its rail, and the wall behind with its doors
 (defn nu-court! [(v : I32) (s : I32)] : Unit
   (when (= (nv-class v) 0)
@@ -238,14 +303,20 @@
                     (a0 : F32) (if (or (= e 1) (= e 3)) x0 48.0) (a1 : F32) (if (or (= e 1) (= e 3)) x1 96.0) way (case e 0 0 1 3 2 1 2) wall-c (nu-pal t 2)]
                 (nl! x0 0.0 z0 x1 0.0 z1 (nu-floor-color t 46) (+ (nk-floor) (nu-floor-kind t 46)))
                 (when (> q (nv-lo v)) (nl! x0 -1.0 z0 x1 -1.0 z1 (nu-pal (nu-theme v (- q 1)) 4) (+ (nk-ceil) (+ 22 (nk-var (nu-theme v (- q 1))))))
-                  ;; its edge, and the rail on it
-                  (case e 0 (nl! 48.0 -1.0 48.0 96.0 0.0 48.0 (nu-brass) (+ 28 (nk-face 0))) 1 (nl! 96.0 -1.0 48.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 3))) 2 (nl! 48.0 -1.0 96.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 1))) (nl! 48.0 -1.0 48.0 48.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 2))))
+                  ;; its edge (that of the storeys next to his is there already, nu-slab!), and the rail on it
+                  (when (> (abs-i (- q s)) 1) (case e 0 (nl! 48.0 -1.0 48.0 96.0 0.0 48.0 (nu-brass) (+ 28 (nk-face 0))) 1 (nl! 96.0 -1.0 48.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 3))) 2 (nl! 48.0 -1.0 96.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 1))) (nl! 48.0 -1.0 48.0 48.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 2)))))
                   (case e 0 (nl! 48.0 3.6 47.7 96.0 4.1 48.3 (nu-brass) (+ 28 32)) 1 (nl! 95.7 3.6 48.0 96.3 4.1 96.0 (nu-brass) (+ 28 32)) 2 (nl! 48.0 3.6 95.7 96.0 4.1 96.3 (nu-brass) (+ 28 32)) (nl! 47.7 3.6 48.0 48.3 4.1 96.0 (nu-brass) (+ 28 32))))
                 (case e 0 (nl! 32.0 0.0 32.0 112.0 15.0 32.0 wall-c (+ (+ 18 var) (nk-face 0))) 1 (nl! 112.0 0.0 32.0 112.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 3))) 2 (nl! 32.0 0.0 112.0 112.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 1)))
                         (nl! 32.0 0.0 32.0 32.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 2))))))))
         (recur (+ q 1))))))
 
 ;; ---- round it: the lake, the bridge, the portal, the roofs ------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nu-cypress! [(x : F32) (z : F32) (h : F32)] : Unit
+  (do (na! x z 3.4 3.4 0.0 1.8 (rgb 176 164 146) (+ 1 (nk-round))) (na! x z 3.0 3.0 1.8 h (rgb 46 88 62) (+ (+ 2 32) (nk-cone))) (na! x z 2.2 2.2 (+ 1.8 (* 0.34 h)) (* 0.78 h) (rgb 58 104 70) (+ (+ 2 32) (nk-cone)))))
+;; a round tower on the corner of a roof, with a pointed hat and a gold ball
+(defn nu-turret! [(x : F32) (z : F32) (y : F32) (r : F32) (h : F32) (c : I32)] : Unit
+  (do (na! x z (* 2.0 r) (* 2.0 r) (- y 10.0) (+ h 10.0) c (+ (+ 28 (nk-round)) (nk-var 3))) (na! x z (* 2.3 r) (* 2.3 r) (+ y h) 1.2 (nu-brass) (+ (+ 28 32) (nk-round)))
+      (na! x z (* 2.2 r) (* 2.2 r) (+ (+ y h) 1.2) (* 2.6 r) (rgb 52 88 92) (+ (+ 2 32) (nk-cone))) (na! x z 1.8 1.8 (+ (+ y h) (* 2.6 r)) 3.6 (rgb 240 200 100) (+ (+ 28 32) (nk-round)))))
 (defn nu-grounds! [] : Unit
   (let [st (rgb 206 198 184)]
     (rf! (nb-x) 0.0) (rf! (nb-z) 0.0) (rf! (nb-y) (rf (nu-ground)))
@@ -257,22 +328,42 @@
         (dotimes [k 5] (let [(z : F32) (- -240.0 (* 36.0 (f32 k)))] (na! (* m 32.6) z 3.0 3.0 0.0 4.6 st 1) (when (and (> k 0) (< k 4)) (na! (* m 32.6) z 0.7 0.7 4.6 9.0 (rgb 52 48 46) (+ 2 32)) (na! (* m 32.6) z 2.6 2.6 13.6 2.6 (rgb 255 232 190) (+ (+ 15 32) (nk-round))))))
         ;; what the four at its ends stand on
         (dotimes [k 2] (na! (* m 36.0) (if (= k 0) -236.0 -390.0) 9.0 9.0 0.0 7.0 (rgb 60 56 60) 1) (na! (* m 36.0) (if (= k 0) -236.0 -390.0) 9.6 9.6 7.0 0.7 (nu-brass) (+ 28 32)))
-        ;; the kerb of the lake on its three other sides
-        (na! (* m 177.0) -312.0 2.0 146.0 0.0 1.2 st 1) (na! (* m 107.0) -239.0 142.0 2.0 0.0 1.2 st 1) (na! (* m 107.0) -385.0 142.0 2.0 0.0 1.2 st 1)))
-    ;; over the avenue: the underside of the tower, its name over the way in, and on the other side
+        ;; the kerb of the lake on its three other sides, and what grows along it
+        (na! (* m 177.0) -312.0 2.0 146.0 0.0 1.2 st 1) (na! (* m 107.0) -239.0 142.0 2.0 0.0 1.2 st 1) (na! (* m 107.0) -385.0 142.0 2.0 0.0 1.2 st 1)
+        (dotimes [k 6] (nu-cypress! (* m (+ 56.0 (* 24.0 (f32 k)))) -391.0 (+ 15.0 (* 1.5 (f32 (bit-and (* k 5) 3))))))
+        (dotimes [k 5] (nu-cypress! (* m 183.0) (- -252.0 (* 30.0 (f32 k))) (+ 14.0 (* 1.7 (f32 (bit-and (* k 3) 3))))))
+        ;; a carpet from the kerb to the door
+        (nl! (if (= e 0) -32.0 22.0) 0.08 -526.0 (if (= e 0) -22.0 32.0) 0.08 -514.0 (rgb 140 24 36) (+ (nk-floor) (+ 17 (nk-var 84))))
+        (dotimes [k 2] (na! (* m 24.0) (if (= k 0) -511.0 -529.0) 1.2 1.2 0.0 3.6 (nu-brass) (+ 28 (nk-round))))
+        ;; two needles at the foot of the tower
+        (na! (* m 29.0) -443.0 5.4 5.4 0.0 4.0 (rgb 60 56 60) 1) (na! (* m 29.0) -443.0 2.8 2.8 4.0 24.0 (rgb 255 208 110) (+ (+ 28 (nk-cone)) 32)) (na! (* m 29.0) -443.0 4.4 4.4 4.0 0.9 (nu-brass) (+ 28 32))))
+    ;; over the avenue: the underside of the tower; over the way in half a sun, and its name
     (nl! -32.0 31.0 -592.0 32.0 31.0 -448.0 (rgb 40 36 48) (+ (nk-ceil) (+ 22 (nk-var 90))))
-    (when (< (rf (nu-cz)) 1000000.0) unit)
-    (nl! -31.0 33.0 -447.6 31.0 43.0 -447.6 (rgb 30 26 30) (+ 28 (nk-face 0))) (nu-word! 0 -30.0 34.6 -447.3 30.0 41.4 -447.3 0 (rgb 255 214 130))
-    (nl! -31.0 33.0 -592.4 31.0 43.0 -592.4 (rgb 30 26 30) (+ 28 (nk-face 1))) (nu-word! 1 -30.0 34.6 -592.7 30.0 41.4 -592.7 0 (rgb 255 214 130))
+    (nl! -31.0 43.0 -447.4 31.0 74.0 -447.4 (nu-brass) (+ (+ (+ 28 64) (nk-face 0)) (nk-var 2)))
+    (nl! -31.0 32.0 -447.5 31.0 43.0 -447.5 (rgb 30 26 30) (+ 2 (nk-face 0))) (nu-word! 0 -29.5 33.8 -447.2 29.5 41.4 -447.2 0 (rgb 255 222 150))
+    (nl! -31.0 32.0 -592.5 31.0 43.0 -592.5 (rgb 30 26 30) (+ 2 (nk-face 1))) (nu-word! 1 -29.5 33.8 -592.8 29.5 41.4 -592.8 0 (rgb 255 222 150))
+    ;; down the tower, in light, for whoever comes up the avenue
+    (nl! -8.0 88.0 -447.4 8.0 194.0 -447.4 (rgb 22 18 26) (+ 2 (nk-face 0))) (nl! -8.6 87.4 -447.45 8.6 194.6 -447.45 (rgb 96 236 226) (+ 15 (nk-face 0)))
+    (dotimes [k 6] (nu-word! 0 -6.0 (- 176.0 (* 17.0 (f32 k))) -447.2 6.0 (- 192.0 (* 17.0 (f32 k))) -447.2 (+ 10 k) (rgb 255 92 170)))
     ;; a parapet round every roof, and what a court ends in
     (dotimes [v (nu-main)]
       (let [(x0 : F32) (nv-x0 v) (x1 : F32) (nv-x1 v) (z0 : F32) (nv-z0 v) (z1 : F32) (nv-z1 v) (y : F32) (* 16.0 (f32 (nv-hi v))) c (nu-stone v) (mx : F32) (* 0.5 (+ x0 x1)) (mz : F32) (* 0.5 (+ z0 z1))]
         (nl! x0 y z0 x1 (+ y 3.4) (+ z0 1.4) c 1) (nl! x0 y (- z1 1.4) x1 (+ y 3.4) z1 c 1) (nl! x0 y (+ z0 1.4) (+ x0 1.4) (+ y 3.4) (- z1 1.4) c 1) (nl! (- x1 1.4) y (+ z0 1.4) x1 (+ y 3.4) (- z1 1.4) c 1)
         (case (nv-class v)
           0 (do (nu-skylight! mx mz y 26.0 5.0) (nu-skylight! mx mz (+ y 5.0) 18.0 5.0) (nu-skylight! mx mz (+ y 10.0) 10.0 5.0)
-                (nl! (- mx 28.0) (- y 0.2) (- mz 28.0) (+ mx 28.0) (+ y 14.8) (+ mz 28.0) 0 (+ 2 (+ 128 0))))
-          2 (do (nl! (- mx 26.0) y (- mz 40.0) (+ mx 26.0) (+ y 14.0) (+ mz 40.0) c 19) (nl! (- mx 18.0) (+ y 14.0) (- mz 26.0) (+ mx 18.0) (+ y 28.0) (+ mz 26.0) c 19) (nl! (- mx 9.0) (+ y 28.0) (- mz 9.0) (+ mx 9.0) (+ y 38.0) (+ mz 9.0) (nu-brass) 28))
-          (do (nl! (- mx 9.0) y (- mz 9.0) (+ mx 9.0) (+ y 9.0) (+ mz 9.0) c 1)))))))
+                (nl! (- mx 28.0) (- y 0.2) (- mz 28.0) (+ mx 28.0) (+ y 14.8) (+ mz 28.0) 0 (+ 2 (+ 128 0)))
+                (dotimes [k 4] (nu-turret! (if (or (= k 0) (= k 3)) (+ x0 7.0) (- x1 7.0)) (if (< k 2) (+ z0 7.0) (- z1 7.0)) y 7.0 15.0 c)))
+          ;; the tower goes in by steps, each with a band of gold and a band of light, to a drum, and what stands on it
+          2 (do (nl! (- mx 28.0) y (- mz 48.0) (+ mx 28.0) (+ y 26.0) (+ mz 48.0) c (+ 28 (nk-var 3))) (nl! (- mx 28.8) (+ y 26.0) (- mz 48.8) (+ mx 28.8) (+ y 27.4) (+ mz 48.8) (nu-brass) (+ 28 32)) (nl! (- mx 28.4) (+ y 24.4) (- mz 48.4) (+ mx 28.4) (+ y 25.4) (+ mz 48.4) (rgb 255 92 170) (+ (+ 15 32) (nk-sides)))
+                (nl! (- mx 21.0) (+ y 27.4) (- mz 32.0) (+ mx 21.0) (+ y 54.0) (+ mz 32.0) c (+ 28 (nk-var 3))) (nl! (- mx 21.8) (+ y 54.0) (- mz 32.8) (+ mx 21.8) (+ y 55.4) (+ mz 32.8) (nu-brass) (+ 28 32)) (nl! (- mx 21.4) (+ y 52.4) (- mz 32.4) (+ mx 21.4) (+ y 53.4) (+ mz 32.4) (rgb 96 236 226) (+ (+ 15 32) (nk-sides)))
+                (na! mx mz 32.0 32.0 (+ y 55.4) 24.0 c (+ (+ 28 (nk-round)) (nk-var 3))) (na! mx mz 34.4 34.4 (+ y 79.4) 1.8 (nu-brass) (+ (+ 28 32) (nk-round))) (na! mx mz 32.8 32.8 (+ y 77.4) 1.2 (rgb 255 214 130) (+ (+ 15 32) (nk-round)))
+                (dotimes [k 4] (nu-turret! (+ mx (if (or (= k 0) (= k 3)) -28.0 28.0)) (+ mz (if (< k 2) -66.0 66.0)) y 4.0 14.0 c)))
+          (case v
+            6 (do (nl! (- mx 48.0) y (- mz 48.0) (+ mx 48.0) (+ y 9.0) (+ mz 48.0) (rgb 176 226 190) (+ 28 (nk-var 4))) (nl! (- mx 30.0) (+ y 9.0) (- mz 30.0) (+ mx 30.0) (+ y 17.0) (+ mz 30.0) (rgb 176 226 190) (+ 28 (nk-var 4))) (nl! (- mx 12.0) (+ y 17.0) (- mz 12.0) (+ mx 12.0) (+ y 23.0) (+ mz 12.0) (rgb 176 226 190) (+ 28 (nk-var 4))))
+            9 (dotimes [k 3] (let [(cx : F32) (+ mx (- (* 34.0 (f32 k)) 34.0))] (na! cx (- mz 30.0) 13.0 13.0 y 44.0 (rgb 150 96 82) (+ 1 (nk-round))) (na! cx (- mz 30.0) 13.8 13.8 (+ y 30.0) 3.0 (rgb 110 255 226) (+ (+ 15 32) (nk-round))) (na! cx (- mz 30.0) 14.4 14.4 (+ y 43.0) 1.4 (rgb 60 56 60) (+ (+ 2 32) (nk-round)))))
+            8 (do (na! mx mz 30.0 30.0 y 14.0 c (+ 1 (nk-round))) (na! mx mz 30.6 30.6 (+ y 9.0) 1.6 (rgb 255 84 64) (+ (+ 15 32) (nk-round))) (na! mx mz 2.0 2.0 (+ y 14.0) 26.0 (rgb 80 84 90) (+ 2 (nk-cone))))
+            10 (do (nl! (- mx 40.0) y (- mz 40.0) (+ mx 40.0) (+ y 16.0) (+ mz 40.0) c (+ 28 (nk-var 3))) (na! mx mz 88.0 88.0 (+ y 16.0) 22.0 (rgb 64 104 96) (+ (+ 2 (nk-cone)) 32)))
+            (do (nl! (- mx 9.0) y (- mz 9.0) (+ mx 9.0) (+ y 9.0) (+ mz 9.0) c 1) (dotimes [k 4] (nu-turret! (if (or (= k 0) (= k 3)) (+ x0 6.0) (- x1 6.0)) (if (< k 2) (+ z0 6.0) (- z1 6.0)) y 5.0 9.0 c)))))))))
 ;; one step of the glass over a court: four panes and the brass they stand in, and a pane lying on them
 (defn nu-skylight! [(x : F32) (z : F32) (y : F32) (r : F32) (h : F32)] : Unit
   (let [st (+ (+ (+ 20 64) 32) (nk-var 45)) c (nu-brass)]
@@ -280,4 +371,4 @@
     (nl! (- x r) (+ y h) (- z r) (+ x r) (+ y h) (+ z r) c (+ (+ (+ 21 64) (nk-floor)) (nk-var 45))) (nl! (- x r) (+ y h) (- z r) (+ x r) (+ y h) (+ z r) c (+ (+ (+ 21 64) (nk-ceil)) (nk-var 45)))
     (dotimes [k 4] (let [a (if (or (= k 0) (= k 3)) -1 1) b (if (< k 2) -1 1) (px : F32) (+ x (* (f32 a) r)) (pz : F32) (+ z (* (f32 b) r))] (na! px pz 0.8 0.8 y h c (+ 28 32))))))
 (defn nu-words [(n : I32)] : String
-  (case n 0 "NEWELL UNIVERSITY" 1 "THE LOBBY" 2 "THE LOUNGE" "NEWELL"))
+  (case n 0 "NEWELL UNIVERSITY" 1 "THE LOBBY" 2 "THE LOUNGE" 10 "N" 11 "E" 12 "W" 13 "E" 14 "L" 15 "L" 20 "1" 21 "2" 22 "3" "NEWELL"))

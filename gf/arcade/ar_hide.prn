@@ -38,7 +38,7 @@
     (loop [k 1]
       (when (< k (map-count))
         (let [(x0 : F32) (arw-x0 k) (x1 : F32) (arw-x1 k) (z0 : F32) (arw-z0 k) (z1 : F32) (arw-z1 k) (top : F32) (arw-y1 k)]
-          (when (and (and (> (+ x reach) x0) (< (- x reach) x1)) (and (and (> (+ z reach) z0) (< (- z reach) z1)) (and (> top (+ y 1.0)) (< (arw-y0 k) (+ y 1.5)))))
+          (when (and (and (= (load32 (ng-box k)) 0) (and (> (+ x reach) x0) (< (- x reach) x1))) (and (and (> (+ z reach) z0) (< (- z reach) z1)) (and (> top (+ y 1.0)) (< (arw-y0 k) (+ y 1.5)))))
             (dotimes [f 4]
               (let [(nx : F32) (face-nx f) (nz : F32) (face-nz f) across (< f 2)                                  ; the side looks along x: he may stand anywhere along z
                     (lo : F32) (if across z0 x0) (hi : F32) (if across z1 x1) (mine : F32) (if across z x) (face : F32) (case f 0 x1 1 x0 2 z1 z0)

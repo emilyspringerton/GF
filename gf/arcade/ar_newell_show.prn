@@ -15,7 +15,47 @@
 (defn g-nu0 [] : I32 965) (defn g-nv0 [] : I32 966)      ; F32: where this face begins in its cell, and over its floor
 (defn g-ns [] : I32 967)             ; F32: seconds
 (defn g-nm [] : I32 968)             ; 1: something polished is in the picture
+(defn g-out [] : I32 973)            ; 1: it stands outside
+(defn g-fhi [] : I32 974)            ; the front being drawn: how many storeys it has
 (defn g-nw [] : I32 969)             ; which way the face looks: 0 up 1 down 2 +x 3 -x 4 +z 5 -z
+
+;; ---- it is always evening there -----------------------------------------------------------------------------------------------------------------------------------------------------
+;; The nearer you come to the university the later it gets: the sky goes violet and then dark blue, the haze catches the last of the sun, what has no light
+;; of its own goes dim, and every window and lamp comes on. 300 units off it is the city's own noon.
+(defn g-dusk [] : I32 970)           ; F32: 0 the city's day, 1 the evening
+(defn g-evening [] : I32 971)        ; so much of the sun is left, of 256
+(defn g-sun [] : I32 972)            ; ... for what is being drawn now
+(defn nu-dusk! [] : Unit
+  (let [(x : F32) (gf (g-cam-x)) (z : F32) (gf (g-cam-z)) on (if (rw-on?) (!= (ri (nu-on)) 0) false)
+        (d : F32) (len2 (fmax2 0.0 (- (fabs x) 416.0)) (fmax2 0.0 (fmax2 (- -832.0 z) (- z -208.0)))) (k : F32) (if on (town-smooth (clamp-f (- 1.0 (/ d 330.0)) 0.0 1.0)) 0.0)]
+    (gf! (g-dusk) k) (gi! (g-evening) (- 256 (i32 (* 122.0 k)))) (gi! (g-sun) (gi (g-evening)))))
+(defn nu-late [(kind : I32)] : I32 (if (= kind 28) (+ 176 (shr (* 80 (- (gi (g-evening)) 134)) 7)) (gi (g-evening))))      ; gold stands in lamplight
+(defn nu-evening [(day : I32) (late : I32)] : I32 (let [(k : F32) (gf (g-dusk))] (if (<= k 0.0) day (mix day late (i32 (* 256.0 k))))))
+;; a moon over the tower, and stars: put where there is still only sky
+(defn nu-dir! [(dx : F32) (dy : F32) (dz : F32)] : F32      ; where a direction is on the picture: g-sx, g-sy; how far in front
+  (project-point (+ (gf (g-cam-x)) (* 1000.0 dx)) (+ (gf (g-cam-y)) (* 1000.0 dy)) (+ (gf (g-cam-z)) (* 1000.0 dz))))
+(defn nu-moon! [] : Unit
+  (let [(k : F32) (gf (g-dusk))]
+    (when (> k 0.12)
+      (dotimes [i 90]
+        (let [h (h32 (+ 4711 i)) (a : F32) (* 0.0062832 (f32 (bit-and h 1023))) (e : F32) (+ 0.12 (* 0.0012 (f32 (bit-and (ushr h 10) 1023)))) (c : F32) (cosf e) (d : F32) (nu-dir! (* c (cosf a)) (sinf e) (* c (sinf a)))]
+          (when (> d 10.0)
+            (let [sx (i32 (gf (g-sx))) sy (i32 (gf (g-sy)))]
+              (when (inside? sx sy) (when (= (loadf32 (+ (zb-base) (shl (+ (* sy 640) sx) 2))) 0.0) (put-px-a sx sy (rgb 255 246 226) (i32 (* k (f32 (+ 70 (bit-and (ushr h 20) 127)))))))))))) 
+      (when (> (nu-dir! 0.197 0.485 -0.852) 10.0)
+        (let [cx (i32 (gf (g-sx))) cy (i32 (gf (g-sy))) r (i32 (* 0.15 (gf (g-proj-scale)))) a (i32 (* 236.0 k)) r2 (* r r)]
+          (loop [y (max-i 0 (- cy r))]
+            (when (< y (min-i 360 (+ cy r)))
+              (loop [x (max-i 0 (- cx r))]
+                (when (< x (min-i 640 (+ cx r)))
+                  (let [dx (- x cx) dy (- y cy) q (+ (* dx dx) (* dy dy))]
+                    (when (< q r2)
+                      (when (= (loadf32 (+ (zb-base) (shl (+ (* y 640) x) 2))) 0.0)
+                        ;; its seas
+                        (let [(u : F32) (/ (f32 dx) (f32 r)) (v : F32) (/ (f32 dy) (f32 r)) (s : F32) (+ (sinf (+ (* 5.1 u) (* 2.3 v))) (sinf (- (* 4.3 v) (* 3.1 u))))]
+                          (put-px-a x y (if (> s 0.75) (rgb 226 200 176) (rgb 252 232 204)) a)))))
+                  (recur (+ x 1))))
+              (recur (+ y 1)))))))))
 
 (defn nu-colors! [(t : I32)] : Unit
   (when (!= t (gi (g-nt))) (gi! (g-nt) t) (gi! (g-na) (nu-pal t 1)) (gi! (g-nl) (nu-pal t 5)) (gi! (g-ng) (nu-pal t 6))))
@@ -27,9 +67,10 @@
   (when (case way 0 (> (gf (g-cam-y)) y1) 1 (< (gf (g-cam-y)) y0) 2 (> (gf (g-cam-x)) x1) 3 (< (gf (g-cam-x)) x0) 4 (> (gf (g-cam-z)) z1) (< (gf (g-cam-z)) z0))
     (let [k (case way 0 256 1 214 2 206 3 236 4 246 196) (y : F32) (- y0 (rf (nu-ground)))]
       (gi! (g-nw) way) (gi! (o-col) c)
+      ;; what stands outside has only what is left of the day; what has a lamp in it is lit (its surface sees to that)
       (gf! (g-nu0) (if (or (= way 2) (= way 3)) (nu-mod16 z0) (nu-mod16 x0)))
       (gf! (g-nv0) (if (< way 2) (nu-mod16 z0) (nu-mod16 y)))
-      (set-surface! (shade c k) kind (if (or (= way 2) (= way 3)) (- z1 z0) (- x1 x0)) (if (< way 2) (- z1 z0) (- y1 y0)))
+      (set-surface! (shade c (if (!= (gi (g-out)) 0) (shr (* k (nu-late kind)) 8) k)) kind (if (or (= way 2) (= way 3)) (- z1 z0) (- x1 x0)) (if (< way 2) (- z1 z0) (- y1 y0)))
       (let [(w : F32) (gf (g-pw)) (h : F32) (gf (g-ph))]
         (case way
           0 (draw-quad! x0 y1 z0 x1 y1 z0 x1 y1 z1 x0 y1 z1 w h)
@@ -56,17 +97,36 @@
   (let [st (nri i 7) kind (bit-and st 31) shape (bit-and (ushr st 8) 15) var (ushr st 16) c (nri i 6)
         (hw : F32) (* 0.5 (nrf i 3)) (hh : F32) (* 0.5 (nrf i 4)) (hd : F32) (* 0.5 (nrf i 5)) (x : F32) (nrf i 0) (y : F32) (nrf i 1) (z : F32) (nrf i 2)
         (x0 : F32) (- x hw) (y0 : F32) (- y hh) (z0 : F32) (- z hd) (x1 : F32) (+ x hw) (y1 : F32) (+ y hh) (z1 : F32) (+ z hd)]
-    (gi! (g-nv) var)
+    (gi! (g-nv) var) (gi! (g-out) (bit-and st 4096))
+    (when (= kind 19) (nu-lights! (bit-and var 31)))
     (when (or (< kind 19) (or (= kind 20) (or (= kind 21) (or (= kind 22) (or (= kind 25) (= kind 27)))))) (nu-colors! var))
     (case shape
       1 (nu-face! 0 x0 y0 z0 x1 y1 z1 c kind false)
       2 (nu-face! 1 x0 y0 z0 x1 y1 z1 c kind false)
       3 (nu-face! 4 x0 y0 z0 x1 y1 z1 c kind true) 4 (nu-face! 5 x0 y0 z0 x1 y1 z1 c kind true) 5 (nu-face! 2 x0 y0 z0 x1 y1 z1 c kind true) 6 (nu-face! 3 x0 y0 z0 x1 y1 z1 c kind true)
-      7 (nu-oct! x y0 z hw y1 c kind)
+      7 (nu-oct! x y0 z hw y1 c kind) 10 (nu-cone! x y0 z hw y1 c kind)
       (do
         (dotimes [w 4] (nu-face! (+ w 2) x0 y0 z0 x1 y1 z1 c kind false))
         (when (!= shape 8)
           (nu-face! 0 x0 y0 z0 x1 y1 z1 c (nu-top-kind kind) false) (when (!= shape 9) (nu-face! 1 x0 y0 z0 x1 y1 z1 c (if (>= kind 16) 2 kind) false)))))))
+;; ... and to a point
+(defn nu-cone! [(x : F32) (y0 : F32) (z : F32) (r : F32) (y1 : F32) (c : I32) (kind : I32)] : Unit
+  (do
+    (gi! (o-col) c) (gf! (g-nu0) 0.0) (gf! (g-nv0) 0.0) (gi! (g-nw) 4)
+    (dotimes [k 8]
+      (let [(a : F32) (* 0.7853982 (- (f32 k) 0.5)) (b : F32) (+ a 0.7853982) (m : F32) (+ a 0.3926991) (nx : F32) (cosf m) (nz : F32) (sinf m) (up : F32) (/ (* 0.92 r) (fmax2 0.1 (- y1 y0)))]
+        (when (> (+ (+ (* nx (- (gf (g-cam-x)) (+ x (* 0.92 (* r nx))))) (* nz (- (gf (g-cam-z)) (+ z (* 0.92 (* r nz)))))) (* up (- (gf (g-cam-y)) y0))) 0.0)
+          (let [b0 (i32 (+ 196.0 (* 46.0 (- (* 0.8 nz) (* 0.6 nx)))))]
+            (set-surface! (shade c (if (!= (gi (g-out)) 0) (shr (* b0 (nu-late kind)) 8) b0)) kind r (- y1 y0)))
+          (pv-set! 0 (+ x (* r (cosf a))) y0 (+ z (* r (sinf a))) 0.0 0.0) (pv-set! 1 (+ x (* r (cosf b))) y0 (+ z (* r (sinf b))) r 0.0) (pv-set! 2 x y1 z (* 0.5 r) (- y1 y0))
+          (draw-poly! 3))))))
+;; the lights of a front, a colour for every storey: what is lit behind its windows is what that storey is
+(defn nu-lit-at [(s : I32)] : I32 (+ 5100032 (shl s 2)))
+(defn nu-lights! [(v : I32)] : Unit
+  (when (< v (nu-main))
+    (let [hi (nv-hi v)]
+      (gi! (g-fhi) hi)
+      (dotimes [s hi] (let [t (nu-theme v s)] (store32! (nu-lit-at s) (case t 71 (rgb 214 92 236) 67 (rgb 92 160 255) 66 (rgb 172 240 246) 87 (rgb 110 232 232) 72 (rgb 176 240 130) 82 (rgb 96 255 218) 80 (rgb 255 108 84) 88 (rgb 150 200 255) 84 (rgb 255 120 104) (nu-pal t 5))))))))
 ;; what a box with such sides has on top
 (defn nu-top-kind [(kind : I32)] : I32 (case kind 19 7 20 21 23 2 24 2 18 2 27 2 26 2 kind))
 
@@ -74,23 +134,103 @@
   (let [(dx : F32) (- (nrf i 0) (gf (g-cam-x))) (dz : F32) (- (nrf i 2) (gf (g-cam-z))) (r : F32) (* 0.5 (len2 (nrf i 3) (nrf i 5)))
         (f : F32) (+ (* dx sx) (* dz sz)) (side : F32) (fabs (+ (* dx (gf (g-cam-cy))) (* dz (gf (g-cam-sy)))))]
     (and (and (> (+ f r) 0.0) (< (- f r) (gf (g-fog-far)))) (< side (+ (* (fmax2 0.0 (+ f r)) (* k 1.05)) (* r 1.5))))))
-;; near, middling, far; then the floors and ceilings, which are behind everything that stands on them; then the storeys over and under, which are behind
-;; those. Or, thru, what is seen through
-(defn nu-off [] : I32 325)           ; run word, for a slow machine and for measuring: 1 no polish, 2 nothing seen through, 4 nothing at all
+;; ---- what of a storey can be seen from here -----------------------------------------------------------------------------------------------------------------------------------------------
+;; Of a storey full of rooms most is behind walls. For every cell of the open storeys the plan is asked, on a line from its middle and from its corners to the
+;; eye, whether a wall lies across it; a door, a rail and a window let you through. What stands only in cells that say no is not drawn at all.
+;; 0x4E1C00: a byte for every cell, 128 a slot
+(defn nu-seen-cell [(k : I32) (c : I32)] : I32 (+ 5118976 (+ (* k 128) c)))
+(defn nu-lets? [(w : I32) (glass : Bool)] : Bool (cond (= w 1) false (= w 7) glass :else true))
+;; from (a, b) to the eye (ex, ez), all in cells from the corner of the storey in slot k
+(defn nu-line-of-sight? [(k : I32) (w : I32) (d : I32) (glass : Bool) (a : F32) (b : F32) (ex : F32) (ez : F32)] : Bool
+  (let [(dx : F32) (- ex a) (dz : F32) (- ez b) (ax : F32) (fmax2 0.000001 (fabs dx)) (az : F32) (fmax2 0.000001 (fabs dz)) (sx : F32) (/ 1.0 ax) (sz : F32) (/ 1.0 az) i (i32 a) j (i32 b)
+        (tx : F32) (* sx (if (> dx 0.0) (- (f32 (+ i 1)) a) (- a (f32 i)))) (tz : F32) (* sz (if (> dz 0.0) (- (f32 (+ j 1)) b) (- b (f32 j)))) ans 2]
+    (loop [g 0]
+      (when (and (= ans 2) (< g 40))
+        (if (< tx tz)
+            (cond (>= tx 1.0) (set! ans 1) (not (nu-lets? (nz k (nz-w (if (> dx 0.0) (+ i 1) i) j)) glass)) (set! ans 0) :else (do (set! i (if (> dx 0.0) (+ i 1) (- i 1))) (set! tx (+ tx sx)) (when (or (< i 0) (>= i w)) (set! ans 1))))
+            (cond (>= tz 1.0) (set! ans 1) (not (nu-lets? (nz k (nz-n i (if (> dz 0.0) (+ j 1) j))) glass)) (set! ans 0) :else (do (set! j (if (> dz 0.0) (+ j 1) (- j 1))) (set! tz (+ tz sz)) (when (or (< j 0) (>= j d)) (set! ans 1)))))
+        (recur (+ g 1))))
+    (!= ans 0)))
+(defn nu-out [] : I32 342)           ; 1: something of what is outside can be seen
+;; is there a window, or a way out, in a cell that can be seen? (from outside, or from between two storeys: yes)
+(defn nu-window-seen? [] : Bool
+  (if (or (< (ri (nu-v)) 0) (= (ri (nu-op-n)) 0)) true
+      (let [v (ri (nu-op-v 0)) s (ri (nu-op-s 0)) w (nv-w v) d (nv-d v) (over : F32) (- (gf (g-cam-y)) (nu-floor-of s)) glass (and (>= s 0) (= (nu-shut? (nu-theme v s)) 0)) hit false]
+        (if (or (or (< over -0.5) (> over 15.5)) (or (or (< (gf (g-cam-x)) (nv-x0 v)) (> (gf (g-cam-x)) (nv-x1 v))) (or (< (gf (g-cam-z)) (nv-z0 v)) (> (gf (g-cam-z)) (nv-z1 v))))) true
+            (do
+              (dotimes [j d] (dotimes [i w]
+                (when (!= (load8 (nu-seen-cell 0 (+ (* j 9) i))) 0)
+                  (dotimes [q 4] (let [e (nu-side-of 0 i j q)] (when (or (= e 8) (or (= e 9) (and glass (= e 7)))) (set! hit true)))))))
+              hit)))))
+;; the storeys over and under are seen through the court and nowhere else: the part of the picture it takes up, at height y. false: not in the picture
+(defn nu-hole! [(y : F32)] : Bool
+  (let [v (max-i 0 (ri (nu-v))) (l : F32) 10000.0 (r : F32) -10000.0 (t : F32) 10000.0 (b : F32) -10000.0 all false]
+    (dotimes [q 4]
+      (let [(dd : F32) (project-point (+ (nv-x0 v) (if (or (= q 0) (= q 3)) 48.0 96.0)) y (+ (nv-z0 v) (if (< q 2) 48.0 96.0)))]
+        (if (< dd 1.0) (set! all true) (do (set! l (fmin2 l (gf (g-sx)))) (set! r (fmax2 r (gf (g-sx)))) (set! t (fmin2 t (gf (g-sy)))) (set! b (fmax2 b (gf (g-sy))))))))
+    (cond (or all (!= (bit-and (ri (nu-off)) 8) 0)) (do (cut-off!) true) (or (or (> l 640.0) (< r 0.0)) (or (> t 360.0) (< b 0.0))) false
+          :else (do (cut! (i32 (- l 2.0)) (i32 (- t 2.0)) (i32 (- 637.0 r)) (i32 (- 357.0 b))) true))))
+(defn nu-outside? [] : Bool (or (< (ri (nu-v)) 0) (!= (ri (nu-out)) 0)))
+(defn nu-look-out! [] : Unit
+  (do (nu-seen-cells!) (ri! (nu-out) (b2i (or (!= (bit-and (ri (nu-off)) 8) 0) (nu-window-seen?))))))
+(defn nu-seen-cells! [] : Unit
+  (dotimes [k (ri (nu-op-n))]
+    (let [v (ri (nu-op-v k)) s (ri (nu-op-s k)) w (nv-w v) d (nv-d v) (over : F32) (- (gf (g-cam-y)) (nu-floor-of s)) glass (and (>= s 0) (= (nu-shut? (nu-theme v s)) 0)) (ex : F32) (* 0.0625 (- (gf (g-cam-x)) (nv-x0 v))) (ez : F32) (* 0.0625 (- (gf (g-cam-z)) (nv-z0 v))) all (or (< over -0.5) (> over 15.5))]
+      (dotimes [j d] (dotimes [i w]
+        (let [c (+ (* j 9) i) (x : F32) (f32 i) (z : F32) (f32 j) yes all]
+          (dotimes [q 5] (when (not yes) (set! yes (nu-line-of-sight? k w d glass (+ x (case q 0 0.5 1 0.06 3 0.06 0.94)) (+ z (case q 0 0.5 1 0.06 2 0.06 0.94)) ex ez))))
+          (store8! (nu-seen-cell k c) (b2i yes)))))
+      ;; and whatever is open to one that can be seen: a slit of it may show
+      (when (not all)
+        (dotimes [j d] (dotimes [i w]
+          (let [c (+ (* j 9) i)]
+            (when (= (load8 (nu-seen-cell k c)) 0)
+              (when (or (if (> i 0) (and (= (load8 (nu-seen-cell k (- c 1))) 1) (nu-lets? (nz k (nz-w i j)) glass)) false) (or (if (< (+ i 1) w) (and (= (load8 (nu-seen-cell k (+ c 1))) 1) (nu-lets? (nz k (nz-w (+ i 1) j)) glass)) false)
+                        (or (if (> j 0) (and (= (load8 (nu-seen-cell k (- c 9))) 1) (nu-lets? (nz k (nz-n i j)) glass)) false) (if (< (+ j 1) d) (and (= (load8 (nu-seen-cell k (+ c 9))) 1) (nu-lets? (nz k (nz-n i (+ j 1))) glass)) false))))
+                (store8! (nu-seen-cell k c) 2))))))))))
+;; row i, of the storey in its slot: does it stand only where nobody looks?
+(defn nu-hid? [(i : I32) (st : I32)] : Bool
+  (if (or (!= (bit-and st 4096) 0) (!= (bit-and (ri (nu-off)) 8) 0)) false
+      (let [k (bit-and (ushr st 14) 3) v (ri (nu-op-v k)) (y : F32) (- (nrf i 1) (nu-floor-of (ri (nu-op-s k)))) (h : F32) (* 0.5 (nrf i 4))]
+        (if (or (< (- y h) -0.3) (> (+ y h) 15.3)) false
+            (let [(X : F32) (nv-x0 v) (Z : F32) (nv-z0 v) (hw : F32) (+ 0.7 (* 0.5 (nrf i 3))) (hd : F32) (+ 0.7 (* 0.5 (nrf i 5)))
+                  i0 (max-i 0 (i32 (* 0.0625 (- (- (nrf i 0) hw) X)))) i1 (min-i (- (nv-w v) 1) (i32 (* 0.0625 (- (+ (nrf i 0) hw) X)))) j0 (max-i 0 (i32 (* 0.0625 (- (- (nrf i 2) hd) Z)))) j1 (min-i (- (nv-d v) 1) (i32 (* 0.0625 (- (+ (nrf i 2) hd) Z)))) seen 0]
+              (loop [j j0] (when (<= j j1) (loop [a i0] (when (<= a i1) (set! seen (bit-or seen (load8 (nu-seen-cell k (+ (* j 9) a))))) (recur (+ a 1)))) (recur (+ j 1))))
+              (= seen 0))))))
+;; What is near comes first, eight units at a time; then the floors and ceilings, which are behind everything that stands on them; then the storeys over and
+;; under and the other houses, which are behind those: so nearly every pixel is worked out once. What is seen through comes the other way round, the
+;; farthest first. 0x4E2000: 32 lists, the first row of each; 0x4E2100: for every row the next in its list
+(defn nd-first [(b : I32)] : I32 (+ 5120000 (shl b 2))) (defn nd-next [(i : I32)] : I32 (+ 5120256 (shl i 2)))
+(defn nu-off [] : I32 325)           ; run word, for a slow machine (the page sets it, sp_quality) and for measuring: 1 no polish, 2 nothing seen through, 4 nothing at all, 8 also what cannot be seen
+(defn nu-fresh! [] : Unit (when (!= (ri (nu-new)) 0) (when (> (ri (nu-n)) 0) (nu-follow! (p-x 0) (p-y 0) (p-z 0)))))      ; what broke since the last tick
 (defn nu-draw! [(thru : Bool)] : Unit
   (when (= (bit-and (ri (nu-off)) (if thru 6 4)) 0) (nu-draw-all! thru)))
 (defn nu-draw-all! [(thru : Bool)] : Unit
-  (let [(sx : F32) (* (gf (g-cam-sy)) (gf (g-cam-cp))) (sz : F32) (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))) (k : F32) (/ 330.0 (gf (g-proj-scale))) n (ri (nu-n)) (lo : F32) (+ (rf (nu-ground)) (* 16.0 (floor (* 0.0625 (- (gf (g-cam-y)) (rf (nu-ground))))))) in (>= (ri (nu-v)) 0)]
+  (do
     (gi! (g-nt) -1) (gf! (g-ns) (* 0.001 (f32 (bit-and (gi (g-ticker)) 1048575))))
-    (dotimes [pass (if thru 1 5)]
+    (when (not thru) (nu-look-out!))
+    (let [(sx : F32) (* (gf (g-cam-sy)) (gf (g-cam-cp))) (sz : F32) (* (- 0.0 (gf (g-cam-cy))) (gf (g-cam-cp))) (k : F32) (/ 330.0 (gf (g-proj-scale))) n (ri (nu-n)) (lo : F32) (+ (rf (nu-ground)) (* 16.0 (floor (* 0.0625 (- (gf (g-cam-y)) (rf (nu-ground))))))) v (ri (nu-v)) in (>= v 0) out (!= (ri (nu-out)) 0) court (if in (= (nv-class v) 0) false)]
+      (zero-words! (nd-first 0) 32)
       (dotimes [i n]
-        (let [st (nri i 7)]
-          (when (and (= (bit-and st 128) 0) (= (!= (bit-and st 64) 0) thru))
-            (let [(d : F32) (- (len2 (- (nrf i 0) (gf (g-cam-x))) (- (nrf i 2) (gf (g-cam-z)))) (* 0.4 (fmax2 (nrf i 3) (nrf i 5)))) shape (bit-and (ushr st 8) 15) other (or (> (- (nrf i 1) (* 0.5 (nrf i 4))) (+ lo 15.5)) (< (+ (nrf i 1) (* 0.5 (nrf i 4))) (- lo 0.5))) ring (cond (or other (and in (= (bit-and st 31) 19))) 4 (or (= shape 1) (= shape 2)) 3 (< d 34.0) 0 (< d 100.0) 1 :else 2)]
-              (when (and (or thru (= ring pass)) (nu-seen-row? i sx sz k))
+        (let [st (nri i 7) yard (!= (bit-and st 4096) 0)]
+          (when (and (= (bit-and st 128) 0) (and (= (!= (bit-and st 64) 0) thru) (or (not yard) (or out (nu-over-him? i v)))))
+            (when (nu-seen-row? i sx sz k)
+              (let [(dx : F32) (fabs (- (nrf i 0) (gf (g-cam-x)))) (dz : F32) (fabs (- (nrf i 2) (gf (g-cam-z)))) (d : F32) (len2 (fmax2 0.0 (- dx (* 0.5 (nrf i 3)))) (fmax2 0.0 (- dz (* 0.5 (nrf i 5))))) shape (bit-and (ushr st 8) 15)
+                    other (or (> (- (nrf i 1) (* 0.5 (nrf i 4))) (+ lo 15.5)) (< (+ (nrf i 1) (* 0.5 (nrf i 4))) (- lo 0.5)))
+                    b (cond (or other (and in (= (bit-and st 31) 19))) 26 (or (= shape 1) (= shape 2)) (if thru 0 25) :else (min-i 24 (i32 (* 0.125 d))))]
                 ;; a cup on a desk a street away is nobody's business
-                (when (< d (+ 90.0 (* 30.0 (+ (nrf i 3) (+ (nrf i 4) (nrf i 5)))))) (nu-row! i))))))))
-    unit))
+                (when (< d (+ 90.0 (* 30.0 (+ (nrf i 3) (+ (nrf i 4) (nrf i 5)))))) (when (not (nu-hid? i st)) (store32! (nd-next i) (load32 (nd-first b))) (store32! (nd-first b) (+ i 1)))))))))
+      (dotimes [q 27]
+        (loop [i (- (load32 (nd-first (if thru (- 26 q) q))) 1)]
+          (when (>= i 0)
+            (if (and (= q (if thru 0 26)) (and court (= (bit-and (nri i 7) 4096) 0)))
+                (when (nu-hole! (if (> (nrf i 1) (+ lo 8.0)) (+ lo 15.0) lo)) (nu-row! i) (cut-off!))
+                (nu-row! i))
+            (recur (- (load32 (nd-next i)) 1)))))
+      unit)))
+;; what stands on the roof of the building he is in, to be seen up its court
+(defn nu-over-him? [(i : I32) (v : I32)] : Bool
+  (if (< v 0) true (and (and (> (nrf i 0) (nv-x0 v)) (< (nrf i 0) (nv-x1 v))) (and (> (nrf i 2) (nv-z0 v)) (< (nrf i 2) (nv-z1 v))))))
 
 ;; ---- the lifts ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn nu-lifts-draw! [(alpha : F32) (thru : Bool)] : Unit
@@ -118,6 +258,62 @@
 ;; a pane with no thickness, from whichever side: way 0 stands along z, 1 along x
 (defn nu-both! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (way : I32)] : Unit
   (if (= way 0) (do (nu-face! 2 x0 y0 z0 x1 y1 z1 c 21 false) (nu-face! 3 x0 y0 z0 x1 y1 z1 c 21 false)) (do (nu-face! 4 x0 y0 z0 x1 y1 z1 c 21 false) (nu-face! 5 x0 y0 z0 x1 y1 z1 c 21 false))))
+
+;; ---- what is not made of boxes: the gold raptors, the thread in the west house, the light in the east ------------------------------------------------------------------------------------------------------------
+(defn nu-solid-tint [(c : I32)] : I32 (bit-or (bit-and c 16777215) -33554432))      ; a top byte of 254: ar_model.prn md-color
+;; every statue stands the same way, so it is worked out once a picture (the first one that can be seen)
+(defn g-posed [] : I32 975)
+(defn nu-statue! [(x : F32) (y : F32) (z : F32) (yaw : F32) (scale : F32) (c : I32) (far : F32)] : Unit
+  (when (and (seen? x (+ y scale) z (* 1.4 scale)) (< (len3 (- x (gf (g-cam-x))) (- y (gf (g-cam-y))) (- z (gf (g-cam-z)))) far))
+    (when (= (gi (g-posed)) 0) (gi! (g-posed) 1) (md-sample! 0 (rc-attack1) 620.0) (md-build!))
+    (let [sun (gi (g-sun))]      ; lit from its foot
+      (gi! (g-sun) 256) (md-place! x y z yaw scale 0.0 0.0 0.45) (gi! (g-md-tint) (nu-solid-tint c)) (md-draw!) (gi! (g-md-tint) 0) (gi! (g-sun) sun))))
+(defn nu-sights! [(alpha : F32)] : Unit
+  (when (> (ri (nu-n)) 0)
+    (let [(g : F32) (rf (nu-ground)) gold (rgb 236 186 74) v (ri (nu-v)) s (ri (nu-s)) (t : F32) (* 0.001 (f32 (bit-and (now) 1048575)))]
+      (gi! (g-posed) 0)
+      (when (< v 0)
+        ;; four at the ends of the bridge, and the one on top of it all
+        (nu-statue! -36.0 (+ g 7.7) -236.0 0.0 7.0 gold 330.0) (nu-statue! 36.0 (+ g 7.7) -236.0 0.0 7.0 gold 330.0)
+        (nu-statue! -36.0 (+ g 7.7) -390.0 0.0 7.0 gold 260.0) (nu-statue! 36.0 (+ g 7.7) -390.0 0.0 7.0 gold 260.0)
+        (nu-statue! 0.0 (+ g 306.6) -520.0 180.0 36.0 gold 900.0))
+      (when (= v 0) (nu-thread! t) (when (= s 0) (dotimes [k 2] (nu-statue! (+ -176.0 (if (= k 0) 48.0 96.0)) g (+ -592.0 14.0) 180.0 6.4 gold 120.0))))
+      (when (= v 1) (nu-beam! t))
+      (when (and (= v 0) (= s -1)) (nu-lamplight!))
+      (nu-paper-draw!)
+      ;; in the galleries, one of them in white stone
+      (when (and (>= v 0) (= (nu-theme (max-i v 0) s) 77)) (nu-statue! (+ (nv-x0 v) 20.0) (+ (nu-floor-of s) 0.0) (+ (nv-z0 v) 60.0) 270.0 7.4 (rgb 236 230 214) 150.0)))))
+;; the light of the two lamps in the vault, one next to the other
+(defn nu-lamplight! [] : Unit
+  (let [(x : F32) (+ (nv-x0 0) 72.0) (z : F32) (+ (nv-z0 0) 10.0) (y : F32) (nu-floor-of -1)]
+    (when (seen? x (+ y 6.0) z 16.0)
+      (dotimes [e 2]
+        (let [(lx : F32) (+ x (if (= e 0) -4.4 4.4)) c (if (= e 0) (rgb 255 196 96) (rgb 206 230 255))]
+          (dotimes [k 3] (gi! (g-pa) 26) (set-surface! c 15 0.0 0.0) (gi! (o-col) c)
+            (let [(w : F32) (+ 1.6 (* 1.1 (f32 k))) (d : F32) (+ 5.4 (* 0.8 (f32 k)))]
+              (draw-quad! (- lx w) (+ y 0.1) (- z d) (+ lx w) (+ y 0.1) (- z d) (+ lx w) (+ y 0.1) (+ z d) (- lx w) (+ y 0.1) (+ z d) 1.0 1.0)
+              (draw-quad! (- lx w) (+ y 0.1) (+ z d) (+ lx w) (+ y 0.1) (+ z d) (+ lx 1.2) (+ y 11.4) (+ z 4.6) (- lx 1.2) (+ y 11.4) (+ z 4.6) 1.0 1.0)
+              (draw-quad! (+ lx w) (+ y 0.1) (- z d) (- lx w) (+ y 0.1) (- z d) (- lx 1.2) (+ y 11.4) (- z 4.6) (+ lx 1.2) (+ y 11.4) (- z 4.6) 1.0 1.0)))))
+      (gi! (g-pa) 255))))
+;; a thread of life from the vault to the glass over the court, turning: two strands, and the rungs in four colours
+(defn nu-thread! [(t : F32)] : Unit
+  (let [(g : F32) (rf (nu-ground)) (cx : F32) -104.0 (cz : F32) -520.0 (y0 : F32) (fmax2 -14.0 (- (- (gf (g-cam-y)) g) 46.0)) k0 (ffloor-i (/ y0 2.6))]
+    (dotimes [q 40]
+      (let [k (+ k0 q) (y : F32) (* 2.6 (f32 k)) (a : F32) (+ (* 0.42 (f32 k)) (* 0.35 t)) (b : F32) (+ a 0.42) (r : F32) 6.4 (x : F32) (* r (cosf a)) (z : F32) (* r (sinf a)) (x2 : F32) (* r (cosf b)) (z2 : F32) (* r (sinf b))]
+        (when (and (> y -14.5) (< y 150.0))
+          (when (seen? cx (+ g y) cz 9.0)
+            (rod! (+ cx x) (+ g y) (+ cz z) (+ cx x2) (+ g (+ y 2.6)) (+ cz z2) 0.42 (rgb 255 214 120)) (rod! (- cx x) (+ g y) (- cz z) (- cx x2) (+ g (+ y 2.6)) (- cz z2) 0.42 (rgb 236 176 80))
+            (let [c (case (bit-and (h32 k) 3) 0 (rgb 96 240 220) 1 (rgb 255 104 170) 2 (rgb 255 196 84) (rgb 110 160 255)) d (case (bit-and (h32 k) 3) 0 (rgb 255 104 170) 1 (rgb 96 240 220) 2 (rgb 110 160 255) (rgb 255 196 84))]
+              (rod! (+ cx (* 0.9 x)) (+ g y) (+ cz (* 0.9 z)) cx (+ g y) cz 0.24 c) (rod! cx (+ g y) cz (- cx (* 0.9 x)) (+ g y) (- cz (* 0.9 z)) 0.24 d))))))))
+;; the reactor under the east house, and its light going up through all of it
+(defn nu-beam! [(t : F32)] : Unit
+  (let [(g : F32) (rf (nu-ground)) (x : F32) 104.0 (z : F32) -520.0 (p : F32) (+ 1.0 (* 0.12 (sinf (* 3.0 t))))]
+    (gi! (g-nv) 0) (gi! (g-out) 0)
+    (nu-oct! x (- g 16.0) z 9.0 (- g 13.0) (rgb 70 76 80) 2) (nu-oct! x (- g 13.0) z 6.0 (- g 11.0) (rgb 110 255 226) 15)
+    (dotimes [k 9]
+      (let [(y : F32) (+ -12.0 (* 160.0 (fract (+ (* 0.05 t) (/ (f32 k) 9.0)))))]
+        (when (seen? x (+ g y) z 12.0) (ground-ring! x (+ g y) z (+ 8.0 (* 1.6 (sinf (+ (* 0.9 (f32 k)) (* 2.0 t))))) 1.0 (rgb 150 255 236)))))
+    (gi! (g-pa) 70) (nu-oct! x (- g 11.0) z (* 3.2 p) (+ g 150.0) (rgb 120 255 230) 15) (gi! (g-pa) 120) (nu-oct! x (- g 11.0) z (* 1.4 p) (+ g 150.0) (rgb 226 255 250) 15) (gi! (g-pa) 255)))
 
 ;; ---- surfaces -----------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn nu-shine [(c : I32)] : I32 (bit-or (bit-and c 16777215) -33554432))        ; polished: 254
@@ -158,24 +354,36 @@
           (< v 4.2) (let [(b : F32) (fract (* u 0.5))] (shade base (if (< b (+ 0.10 (* z 0.002))) 120 (- lit 34))))
           (and (> du 6.4) (< du (+ 6.4 (+ e 0.05)))) (shade base (+ lit 40))
           :else (mix (shade base lit) (gi (g-nl)) (clamp-i (i32 (/ 420.0 (+ 6.0 d2))) 0 90)))))
-;; the front of a building, storey by storey: a pier every cell, a brass line at every floor, windows, some of them lit
+;; the front of a building: piers that go up all of it, a cell apart, lit from the street; between them a window and a panel of bronze for every storey, every
+;; third floor a belt of stone, under the roof a zigzag of gold, and at the bottom arches. The laboratories' wing has narrower windows, the glass
+;; house hardly anything else, containment slits, the power house louvres with what it makes behind them, the theatre a row of bulbs
+(defn nu-warm [(c : I32) (h : F32)] : I32 (mix c (rgb 255 186 112) (i32 (* (gf (g-dusk)) (/ 150.0 (+ 1.0 (* 0.035 h)))))))
 (defn ns-front [(u : F32) (v0 : F32) (raw : F32) (z : F32) (base : I32)] : I32
   (if (= (gi (g-nv)) 1000)
       ;; the wall of the bridge: arches, dark
-      (let [(fu : F32) (- (fract (* u 0.0625)) 0.5) (h : F32) v0 (a : F32) (* 16.0 (fabs fu)) (y : F32) (- 6.0 (* 0.13 (* a a)))] (if (and (< a 6.0) (< (- h 7.0) (- y 6.0))) (rgb 22 40 48) (shade base (if (< (fract (* h 0.5)) 0.08) 190 236))))
-      (let [(su : F32) (* u 0.0625) (sv : F32) (* v0 0.0625) (fu : F32) (fract su) (fv : F32) (fract sv) (du : F32) (fabs (- fu 0.5)) iu (i32 (floor su)) iv (i32 (floor (/ (+ v0 (* 16.0 (f32 (ushr (gi (g-nv)) 5)))) 16.0)))]
-        (cond (> z 560.0) (shade base 210)
-              (> fv 0.93) (shade (nu-brass) (if (> fv 0.965) 256 190))
-              (> du 0.40) (shade base (if (> du 0.47) 284 (if (< du 0.42) 170 246)))
-              (< fv 0.13) (shade base (if (< (fract (* u 0.5)) 0.5) 196 176))
-              (or (< du (+ 0.012 (* z 0.00004))) (> du 0.385)) (rgb 66 54 44)
-              (and (> fv 0.70) (< fv 0.72)) (rgb 66 54 44)
-              :else (let [r (bit-and (nu-h2 (+ iu (* 977 (gi (g-nw)))) (+ iv (* 131 (bit-and (gi (g-nv)) 31)))) 15)]
-                      (if (< r 6) (mix (case r 0 (rgb 255 196 116) 1 (rgb 150 236 226) 2 (rgb 255 226 172) 3 (rgb 255 212 140) 4 (rgb 232 150 220) (rgb 255 236 200)) (rgb 40 30 30) (i32 (* 190.0 (- 0.95 fv))))
-                          (mix (rgb 36 50 66) (rgb 150 178 198) (i32 (* 150.0 (* fv fv))))))))))
+      (let [(fu : F32) (- (fract (* u 0.0625)) 0.5) (a : F32) (* 16.0 (fabs fu)) (y : F32) (- 6.0 (* 0.13 (* a a)))] (if (and (< a 6.0) (< (- v0 7.0) (- y 6.0))) (rgb 14 26 34) (nu-warm (shade base (if (< (fract (* v0 0.5)) 0.08) 190 236)) 12.0)))
+      (let [vol (bit-and (gi (g-nv)) 31) (h : F32) (- (+ v0 (* 16.0 (f32 (ushr (gi (g-nv)) 5)))) (if (>= (gi (g-nv)) 32) 16.0 0.0)) (sv : F32) (* h 0.0625) (su : F32) (* u 0.0625) (fu : F32) (fract su) (fv : F32) (fract sv) (du : F32) (fabs (- fu 0.5)) iu (i32 (floor su)) iv (clamp-i (i32 (floor sv)) 0 15)
+            hi (gi (g-fhi)) top (>= iv (- hi 1)) lit (load32 (nu-lit-at iv)) r (bit-and (nu-h2 (+ iu (* 977 (gi (g-nw)))) (+ iv (* 131 vol))) 15) (pier : F32) (case vol 6 0.465 9 0.36 8 0.30 3 0.42 0.395)]
+        (cond
+          (> z 620.0) (nu-warm (shade base 200) h)
+          (> du pier)      ; a pier, with a groove down it
+            (nu-warm (shade base (cond (and top (> fv 0.86)) 330 (> z 170.0) 224 (> du 0.485) 250 (< (fabs (- du (+ pier 0.045))) 0.012) 150 :else 224)) h)
+          (and top (> fv 0.84)) (let [(q : F32) (fabs (- (fract (* 3.0 fu)) 0.5))] (if (< (fabs (- (- fv 0.84) (* 0.22 q))) 0.028) (nu-brass) (nu-warm (shade base (if (> fv 0.97) 300 160)) h)))
+          (and (= (mod iv 3) 2) (> fv 0.93)) (nu-warm (shade base 290) h)
+          (or (< fv 0.15) (> fv 0.93))      ; the panel under a window
+            (let [(q : F32) (fabs (- (fract (* 4.0 fu)) 0.5)) (p : F32) (if (< fv 0.5) fv (- fv 1.0))] (if (and (< z 230.0) (< (fabs (- (+ p 0.05) (* 0.16 q))) 0.018)) (shade (nu-brass) 210) (shade (rgb 74 58 46) (- 256 (i32 (* 90.0 (gf (g-dusk))))))))
+          ;; at the bottom, arches
+          (and (= iv 0) (> (+ (* 7.6 (* du du)) (* 5.4 (* (fmax2 0.0 (- fv 0.52)) (fmax2 0.0 (- fv 0.52))))) 0.98)) (nu-warm (shade base 232) h)
+          (= vol 8) (if (and (> fv 0.42) (< fv 0.62)) (if (< (fract (* 6.0 fu)) 0.3) (rgb 30 26 28) (mix (rgb 40 18 18) lit (if (< r 9) 210 60))) (nu-warm (shade base 206) h))
+          (= vol 9) (if (< (fract (* 9.0 fv)) 0.42) (shade (rgb 82 92 98) (- 256 (i32 (* 90.0 (gf (g-dusk)))))) (mix (rgb 18 30 32) lit (+ 90 (i32 (* 80.0 (sinf (+ (* 1.3 (gf (g-ns))) (* 0.6 (f32 iv)))))))))
+          (and (= vol 10) (and (= iv 0) (> fv 0.74))) (let [(q : F32) (fract (* 8.0 fu)) on (= (mod (+ (i32 (* 8.0 fu)) (i32 (* 5.0 (gf (g-ns))))) 3) 0)] (if (< (+ (* (- q 0.5) (- q 0.5)) (* 9.0 (* (- fv 0.84) (- fv 0.84)))) 0.06) (if on (rgb 255 244 190) (rgb 190 120 60)) (rgb 96 20 30)))
+          (if (> z 190.0) false (or (< du (if (= vol 6) 0.014 0.018)) (or (< (fabs (- du 0.205)) 0.010) (< (fabs (- fv (if (= iv 0) 0.52 0.70))) 0.012)))) (rgb 44 36 32)
+          :else
+            (let [(g : F32) (- 1.0 fv) on (< r (if (= vol 6) 14 (if (= iv 0) 13 8))) sky (mix (rgb 30 38 62) (if (> (gf (g-dusk)) 0.5) (rgb 146 92 128) (rgb 120 154 186)) (i32 (* 170.0 (* fv fv))))]
+              (if on (mix (mix (rgb 40 24 26) lit (i32 (+ 90.0 (* 150.0 (- 1.0 (* 0.8 (fabs (- fv 0.45)))))))) sky (if (= (bit-and r 3) 1) 90 24)) sky))))))
 ;; a wall of windows seen from inside, or close to: what is glass lets you through
-(defn ns-window [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
-  (let [(fu : F32) (fract (* u 0.125)) (e : F32) (+ 0.03 (* z 0.0003)) up (= (gi (g-nw)) 0)]
+(defn ns-window [(u : F32) (v9 : F32) (z : F32) (base : I32)] : I32
+  (let [(v : F32) (if (> v9 16.0) (- v9 16.0) v9) (fu : F32) (fract (* u 0.125)) (e : F32) (+ 0.03 (* z 0.0003)) up (= (gi (g-nw)) 0)]
     (cond (and (not up) (< v 1.6)) (shade (rgb 120 88 62) (if (> v 1.3) 300 230))
           (and (not up) (> v 14.0)) (shade base (if (> v 14.4) 200 256))
           (or (< fu e) (> fu (- 1.0 e))) (shade base 236)
@@ -183,17 +391,60 @@
           (< (fract (+ (* 0.045 u) (* 0.06 v))) 0.16) (nu-glass (rgb 236 246 250) 46)
           :else (nu-glass (rgb 150 190 206) 22))))
 (defn ns-glass [(u : F32) (v : F32) (z : F32)] : I32
+  (if (>= (gi (g-nv)) 2000) (if (= (gi (g-nv)) 2003) (ns-deck u v z) (ns-teeth u v z))
   (let [(w : F32) (gf (g-pw)) (h : F32) (gf (g-ph)) (d : F32) (fmin2 (fmin2 u (- w u)) (fmin2 v (- h v)))]
-    (cond (< d (+ 0.12 (* z 0.0012))) (nu-glass (rgb 230 250 250) 170) (< (fract (* 0.07 (+ u (* 1.3 v)))) 0.14) (nu-glass (rgb 244 252 255) 64) :else (nu-glass (rgb 150 214 220) 28))))
+    (cond (< d (+ 0.12 (* z 0.0012))) (nu-glass (rgb 230 250 250) 170) (< (fract (* 0.07 (+ u (* 1.3 v)))) 0.14) (nu-glass (rgb 244 252 255) 64) :else (nu-glass (rgb 150 214 220) 28)))))
+;; ... underfoot: thick panes in brass, clear enough to see the avenue
+(defn ns-deck [(u0 : F32) (v0 : F32) (z : F32)] : I32
+  (let [(u : F32) (+ u0 (gf (g-nu0))) (v : F32) (+ v0 (gf (g-nv0))) (fu : F32) (fract (* 0.125 u)) (fv : F32) (fract (* 0.125 v)) (e : F32) (+ 0.022 (* z 0.0002)) (m : F32) (fmin2 (fmin2 fu (- 1.0 fu)) (fmin2 fv (- 1.0 fv)))]
+    (cond (< m e) (shade (nu-brass) 236) (< m (* 2.2 e)) (nu-glass (rgb 226 246 250) 150) (< (fract (* 0.06 (+ u (* 1.3 v)))) 0.12) (nu-glass (rgb 236 250 255) 60) :else (nu-glass (rgb 120 190 206) 40))))
+;; what is left of one: teeth in its frame (2000 a window, 2001 a rail), and the rest on the floor (2002)
+(defn nu-tooth [(a : F32) (h : I32)] : F32 (let [q (i32 (floor a)) (f : F32) (- a (floor a))] (* (- 1.0 (* 2.0 (fabs (- f 0.5)))) (+ 0.25 (* 0.11 (f32 (bit-and (nu-h2 q h) 7)))))))
+(defn ns-teeth [(u0 : F32) (v0 : F32) (z : F32)] : I32
+  (let [var (gi (g-nv)) (u : F32) (+ u0 (gf (g-nu0)))]
+    (if (= var 2002)
+        (let [(v : F32) (+ v0 (gf (g-nv0))) (su : F32) (* u 0.8) (sv : F32) (* v 0.8) iu (i32 (floor su)) iv (i32 (floor sv)) h (nu-h2 iu iv) (fu : F32) (- su (floor su)) (fv : F32) (- sv (floor sv)) (a : F32) (if (= (bit-and h 1) 0) fu (- 1.0 fu)) (b : F32) (if (= (bit-and h 2) 0) fv (- 1.0 fv))]
+          (if (or (> z 110.0) (> (bit-and (ushr h 3) 15) 5)) (nu-glass 0 0) (if (< (+ a (* b (+ 1.0 (* 0.2 (f32 (bit-and (ushr h 8) 7)))))) 0.62) (nu-glass (if (= (bit-and (ushr h 5) 3) 0) (rgb 255 255 255) (rgb 176 224 232)) 170) (nu-glass 0 0))))
+        (let [(cu : F32) (- u (* 16.0 (floor (* 0.0625 u)))) (h : F32) (gf (g-ph)) (up : F32) (- h v0) win (= var 2000) (t : F32) (- v0 (* (if win 2.6 1.2) (nu-tooth (* 0.71 u) 5))) (s : F32) (if win (fmin2 (- up (* 3.6 (nu-tooth (* 0.53 u) 9))) (fmin2 (- cu (* 2.4 (nu-tooth (* 0.47 v0) 3))) (- (- 16.0 cu) (* 2.6 (nu-tooth (* 0.61 v0) 7))))) (fmin2 (- cu (* 1.2 (nu-tooth (* 0.9 v0) 3))) (- (- 16.0 cu) (* 1.2 (nu-tooth (* 0.8 v0) 7))))) (d : F32) (fmin2 t s)]
+          (cond (and win (or (< (fmin2 cu (- 16.0 cu)) 0.22) (or (< v0 0.25) (< up 0.3)))) (shade (nu-brass) 220)
+                (< d (+ -0.16 (* z -0.001))) (nu-glass (rgb 168 214 224) 92) (< d 0.0) (nu-glass (rgb 240 254 255) 210) :else (nu-glass 0 0))))))
+;; ---- a pane coming down -----------------------------------------------------------------------------------------------------------------------------------------------------------
+;; (x0, y0, z0) to (x1, y1, z1) is where it was; what was in a tank (r over 1.5) runs out after it
+(defn nu-falls! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (r : F32) (t : F32) (seed : I32)] : Unit
+  (let [(s : F32) (* 1.3 t) (w : F32) (- x1 x0) (h : F32) (- y1 y0) (d : F32) (- z1 z0) wet (> r 1.5) flat (and (not wet) (and (> w 3.0) (> d 3.0))) (big : F32) (if (> h 8.0) 1.0 0.62)]
+    (when (seen? (* 0.5 (+ x0 x1)) (* 0.5 (+ y0 y1)) (* 0.5 (+ z0 z1)) 12.0)
+      (dotimes [k 26]
+        (let [a (h32 (+ (* 31 seed) k)) b (h32 (+ a 7)) (p : F32) (* 0.00390625 (f32 (bit-and a 255))) (q : F32) (* 0.00390625 (f32 (bit-and (ushr a 8) 255))) (e : F32) (- (* 0.0078125 (f32 (bit-and (ushr a 16) 255))) 1.0) (g : F32) (- (* 0.0078125 (f32 (bit-and b 255))) 1.0)
+              (late : F32) (* 0.10 q) (f : F32) (fmax2 0.0 (- s late)) (y : F32) (- (+ y0 (* q h)) (* 46.0 (* f f))) (down : F32) (+ y0 0.12) lies (<= y down) (o : F32) (* (if lies 0.55 1.0) (* 9.0 (* (- 1.0 (* 0.4 t)) f)))
+              (x : F32) (+ (+ x0 (* p w)) (* o (if (> w d) (* 0.25 e) e))) (z : F32) (+ (+ z0 (* (if (> w d) 0.5 p) d)) (* o (if (> w d) g (* 0.25 g)))) (sz : F32) (* big (* (- 1.0 (* 0.7 (fmax2 0.0 (- (* 4.0 t) 3.0)))) (+ 0.35 (* 0.0035 (f32 (bit-and (ushr b 8) 255))))))]
+          (gi! (g-pa) (if (= (bit-and k 3) 0) 230 150))
+          (fr! x (if lies down y) z (* 1.4 (f32 (bit-and b 255))) (if lies 1.5708 (+ e (* 7.0 (* g s)))) sz) (fb! 0.0 0.0 0.0 0.9 1.1 0.05 (if (= (bit-and k 3) 0) (rgb 255 255 255) (rgb 178 226 236)))))
+      (when wet
+        (dotimes [k 14] (let [a (h32 (+ (* 17 seed) k)) (e : F32) (* 0.0245437 (f32 (bit-and a 255))) (o : F32) (* (+ 2.0 (* 0.05 (f32 (bit-and (ushr a 8) 127)))) (* 3.0 (* s (- 1.4 s)))) (y : F32) (fmax2 0.3 (+ (- 5.0 (* 0.02 (f32 (bit-and (ushr a 16) 127)))) (- (* 9.0 s) (* 34.0 (* s s)))))]
+          (gi! (g-pa) (i32 (* 190.0 (- 1.0 t)))) (fr! (+ (* 0.5 (+ x0 x1)) (* o (cosf e))) (+ (- y0 1.2) y) (+ (* 0.5 (+ z0 z1)) (* o (sinf e))) (* 57.3 e) 0.0 1.0) (fb! 0.0 0.0 0.0 0.5 0.7 0.5 (rgb 120 236 220)))))
+      (gi! (g-pa) 255))))
 ;; coffers, a lamp in each
 (defn ns-ceiling [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
   (let [(fu : F32) (fract (* u 0.0625)) (fv : F32) (fract (* v 0.0625)) (du : F32) (fabs (- fu 0.5)) (dv : F32) (fabs (- fv 0.5)) (m : F32) (fmax2 du dv) (q : F32) (+ (* du du) (* dv dv))]
     (cond (> m 0.43) (shade base (if (> m 0.485) 150 214)) (> m 0.405) (shade (nu-brass) 230) (< m 0.09) (gi (g-nl)) (< m 0.105) (nu-brass)
           :else (mix (shade base 150) (gi (g-nl)) (clamp-i (i32 (- 170.0 (* 900.0 q))) 10 170)))))
 (defn ns-gold [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
+  (if (>= (gi (g-nv)) 2) (case (gi (g-nv)) 2 (ns-sun u v z base) 5 (if (< (fract (* 0.22 (+ u (+ v v)))) 0.5) (rgb 240 190 50) (rgb 34 30 32)) (ns-crown u v z base))
   (if (= (gi (g-nv)) 1)      ; a pillar of stone: veins, and the light running down it
       (shade base (i32 (+ 190.0 (+ (* 6.0 v) (if (< (fract (+ (* 0.3 u) (+ (* 0.11 v) (* 0.5 (fabs (- (fract (* 0.09 v)) 0.5)))))) 0.06) 70.0 0.0)))))
-      (shade base (i32 (+ 176.0 (* 190.0 (fabs (- (fract (+ (* 0.05 u) (* 0.19 v))) 0.5))))))))
+      (shade base (i32 (+ 176.0 (* 190.0 (fabs (- (fract (+ (* 0.05 u) (* 0.19 v))) 0.5)))))))))
+;; what stands on the roofs: 3 stone with a row of tall lit windows, 4 glass and thin ribs
+(defn ns-crown [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
+  (let [(h : F32) (/ (- v (gf (g-nv0))) (gf (g-ph))) (fu : F32) (fract (* u (if (= (gi (g-nv)) 4) 0.25 0.1875))) (d : F32) (fabs (- fu 0.5)) up (= (gi (g-nw)) 0)]
+    (cond up base
+          (= (gi (g-nv)) 4) (if (or (> d 0.44) (< (fract (* v 0.2)) 0.10)) (shade base 200) (mix (rgb 40 74 60) (rgb 176 240 150) (i32 (+ 90.0 (* 120.0 (- 1.0 h))))))
+          (and (< d 0.24) (and (> h 0.22) (< h 0.80))) (if (< d 0.03) (rgb 60 44 36) (mix (rgb 255 206 128) (rgb 160 84 44) (i32 (* 220.0 h))))
+          :else (nu-warm (shade base (if (> d 0.46) 170 236)) 14.0))))
+;; half a sun, twice as wide as it is high: rays, and a ring round its heart
+(defn ns-sun [(u9 : F32) (v9 : F32) (z : F32) (base : I32)] : I32
+  (let [(x : F32) (- (/ (- u9 (gf (g-nu0))) (gf (g-pw))) 0.5) (y : F32) (* 0.5 (/ (- v9 (gf (g-nv0))) (gf (g-ph)))) (r : F32) (sqrt (+ (* x x) (* y y))) (a : F32) (* 0.3183099 (atan2f y x)) (t : F32) (fract (* 11.0 a))]
+    (cond (> r 0.5) (nu-glass 0 0) (> r 0.475) (rgb 255 226 150) (< r 0.10) (rgb 255 236 176) (< r 0.125) (rgb 90 60 30) (and (> r 0.29) (< r 0.31)) (rgb 90 60 30)
+          (< t (if (> r 0.30) 0.5 0.62)) (mix (rgb 255 214 120) (rgb 196 120 50) (i32 (* 420.0 r))) :else (mix (rgb 60 30 34) (rgb 110 52 40) (i32 (* 400.0 r))))))
 (defn ns-tile [(u : F32) (v : F32) (u0 : F32) (v0 : F32) (z : F32) (base : I32)] : I32
   (if (= (gi (g-nw)) 0)
       (let [lit (i32 (+ 180.0 (* 90.0 (nu-pool (fract (* u 0.0625)) (fract (* v 0.0625)))))) (fu : F32) (fract (* u 0.25)) (fv : F32) (fract (* v 0.25)) (e : F32) (+ 0.025 (* z 0.0008))]
@@ -241,8 +492,10 @@
             (let [(q : F32) (- y (* 0.25 (sinf (+ (* 6.0 x) (f32 (bit-and a 15))))))] (cond (< q -0.18) c1 (< q 0.02) c2 (< q 0.16) c3 (< r2 0.02) (rgb 250 236 200) :else (mix c1 (rgb 250 236 214) 190))))))))
 (defn nu-hue [(k : I32)] : I32 (case k 0 (rgb 196 62 50) 1 (rgb 34 60 88) 2 (rgb 230 176 74) 3 (rgb 38 110 104) 4 (rgb 234 222 200) 5 (rgb 120 48 78) 6 (rgb 26 26 32) (rgb 214 118 62)))
 ;; the lake: what little it has of its own, in ripples
+;; (a sine near enough, for what is asked at every pixel)
+(defn nu-wave [(x : F32)] : F32 (let [(a : F32) (* x 0.1591549) (t : F32) (- (* 2.0 (- a (floor a))) 1.0)] (* -4.0 (* t (- 1.0 (fabs t))))))
 (defn ns-water [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
-  (let [(t : F32) (gf (g-ns)) (w : F32) (+ (sinf (+ (* 0.35 u) (* 1.1 t))) (sinf (- (+ (* 0.5 v) (* 0.2 u)) (* 0.8 t))))]
+  (let [(t : F32) (gf (g-ns)) (w : F32) (+ (nu-wave (+ (* 0.35 u) (* 1.1 t))) (nu-wave (- (+ (* 0.5 v) (* 0.2 u)) (* 0.8 t))))]
     (gi! (g-nm) 1)
     (bit-or (bit-and (shade base (if (> w 1.6) 330 (i32 (+ 236.0 (* 26.0 w))))) 16777215) -50331648)))      ; 253
 ;; words on a sign: the font's own dots, eight to a letter's width; what is not a dot is not there
@@ -321,3 +574,25 @@
         (recur (+ y 1))))))
 ;; ... and without: the marks taken off
 (defn nu-dull! [] : Unit (loop [i 0] (when (< i 921600) (let [a (+ (fb-base) i)] (store32! a (bit-or (load32 a) (opaque))) (recur (+ i 4))))))
+
+;; ---- on the phone's map: the plan of the storey he is on, walls, doors and lifts; from the street, what stands where --------------------------------------------------------------------------
+;; 0x4E1300: which volume has each of the 52 x 39 cells on that storey, + 1
+(defn nu-grid-at [(i : I32) (j : I32)] : I32 (+ 5116672 (+ (* j 52) i)))
+(defn nu-grid-key [] : I32 341)
+(defn nu-map! [] : Unit
+  (let [s (if (>= (ri (nu-v)) 0) (ri (nu-s)) 0) key (+ 100 s)]
+    (when (and (!= (ri (nu-on)) 0) (!= key (ri (nu-grid-key)))) (ri! (nu-grid-key) key) (dotimes [j 39] (dotimes [i 52] (store8! (nu-grid-at i j) (+ 1 (nu-cell-vol i j s))))))))
+(defn nu-map-wall? [(w : I32) (along : F32)] : Bool (case w 1 true 7 true 12 true 5 true 3 (< (fract (* 0.25 along)) 0.5) 2 (> (fabs (- along 8.0)) 3.8) 8 (> (fabs (- along 8.0)) 5.5) 9 (> (fabs (- along 8.0)) 5.5) false))
+(defn nu-map-color [(u : F32) (v : F32)] : I32
+  (let [i (clamp-i (i32 (* 0.0625 (- u (nu-x0)))) 0 51) j (clamp-i (i32 (* 0.0625 (- v (nu-z0)))) 0 38) vol (- (load8 (nu-grid-at i j)) 1) s (if (>= (ri (nu-v)) 0) (ri (nu-s)) 0) k -1]
+    (if (< vol 0)
+        (cond (< (nu-lie u v) (- (rf (nu-ground)) 4.0)) (rgb 40 92 112)
+              (or (< (fabs (- u (* 208.0 (floor (+ (* u 0.0048076923) 0.5))))) 10.0) (< (fabs (- v (* 208.0 (floor (+ (* v 0.0048076923) 0.5))))) 10.0)) (rgb 122 120 122) :else (rgb 74 68 66))
+        (do
+          (dotimes [q (ri (nu-op-n))] (when (and (= (ri (nu-op-v q)) vol) (= (ri (nu-op-s q)) s)) (set! k q)))
+          (if (< k 0) (if (>= vol (nu-main)) (rgb 150 170 176) (rgb 176 138 70))
+              (let [ci (- i (nv-i vol)) cj (- j (nv-j vol)) (a : F32) (- (- u (nu-x0)) (* 16.0 (f32 i))) (b : F32) (- (- v (nu-z0)) (* 16.0 (f32 j))) t (nz-type k ci cj)
+                    ;; (a point of the map is three units: a wall with nothing behind it needs all of them)
+                    (w0 : F32) (if (= ci 0) 3.1 1.7) (w1 : F32) (if (= ci (- (nv-w vol) 1)) 12.9 14.3) (n0 : F32) (if (= cj 0) 3.1 1.7) (n1 : F32) (if (= cj (- (nv-d vol) 1)) 12.9 14.3)]
+                (cond (or (and (< a w0) (nu-map-wall? (nz k (nz-w ci cj)) b)) (or (and (> a w1) (nu-map-wall? (nz k (nz-w (+ ci 1) cj)) b)) (or (and (< b n0) (nu-map-wall? (nz k (nz-n ci cj)) a)) (and (> b n1) (nu-map-wall? (nz k (nz-n ci (+ cj 1))) a))))) (rgb 226 184 100)
+                      (or (= t 76) (and (= (nv-class vol) 0) (and (= cj 4) (or (= ci 3) (= ci 5))))) (rgb 96 236 226) (= t 79) (rgb 26 26 34) (>= t 65) (if (and (>= t 97) (<= t 122)) (rgb 96 80 70) (rgb 84 64 58)) :else (rgb 112 96 82))))))))

@@ -203,8 +203,11 @@
         (when (and (live? i) (and (< kd 11) (and (!= kd 6) (and (!= kd 7) (= (be i (b-held)) 0)))))
           (let [k (nu-slot-of x y z) here (nu-here? x z) mine (= (be i (b-side)) 1)]
             (cond
+              ;; one of yours behind a wall that only you go under
+              (and mine (if (>= k 0) (>= (nu-dist k (nu-ci k x) (nu-cj k z)) (nu-far)) false)) (when (and in (> (be-hero i) 24.0)) (nu-by-you! i))
               ;; stuck behind something: he, too, finds another way
               (>= k 0) (when (and (and in (not mine)) (and (and (< (bf i (b-moved)) 0.02) (> (be-hero i) 14.0)) (and (!= kd 3) (and (!= kd 4) (< (rr 100) 20))))) (nu-stairs! i mine))
+              (= (be i (b-ally)) 12) (when (or here (> (be-hero i) 200.0)) (be-away! i))      ; one who never saw you: he is where you left him
               (and here (>= (nu-at x y z) 0)) (if (and in (or mine (< (rr 10) 6))) (nu-stairs! i mine) (when (not in) (if mine (nu-by-you! i) (be-away! i))))
               (and in (or mine (and (!= (ri (nu-s)) 0) (and (!= kd 3) (< (rr 100) 9))))) (when (or (not mine) (or (!= (ri (nu-s)) 0) (> (be-hero i) 60.0))) (nu-stairs! i mine))
               :else unit)))))))
@@ -218,5 +221,6 @@
 (defn nu-people! [] : Unit
   (when (> (ri (nu-n)) 0)
     (let [in (>= (ri (nu-v)) 0) key (h32 (+ (ri (nu-key)) (+ (* 64 (ffloor-i (/ (p-x 0) (if in 16.0 24.0)))) (ffloor-i (/ (p-z 0) (if in 16.0 24.0))))))]
-      (when (!= key (ri (nu-fkey))) (ri! (nu-fkey) key) (nu-field!)))
+      (when (!= key (ri (nu-fkey))) (ri! (nu-fkey) key) (nu-field!) (nu-paper-look!))
+      (when in (nu-welcome!) (nu-paper-tick!) (nu-lamps-tick!)))
     (when (= (mod (now) 512) 0) (nu-strays!))))
