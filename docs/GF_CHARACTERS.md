@@ -2,8 +2,8 @@
 
 *2026-12-26. Session `sess-20261225-1231-bcf1ed43`. The founder's spec came with two files and no other words: the text below, and the tiger shark's model.*
 
-You pick who you are on the first screen. **The raptor** casts frost from an action bar. **The land shark** is not in the game yet. **The raptor with guns** is ARCADE as it was
-before this, whole: six guns, a bow, a hammer, and its own teeth.
+You pick who you are on the first screen. **The raptor** casts frost from an action bar. **The land shark** rides a skateboard and has to get close: he charges, bites, spins and slams.
+**The armed raptor** is ARCADE as it was before this, whole: six guns, a bow, a hammer, and its own teeth.
 
 | File (`gf/arcade/`) | What |
 |---|---|
@@ -12,6 +12,8 @@ before this, whole: six guns, a bow, a hammer, and its own teeth.
 | `ar_frost.prn` | the raptor's six spells and his two ultimates |
 | `ar_shark.prn` | the land shark's five blows and his auto-attack |
 | `ar_kit_show.prn` | what it all looks like |
+| `ar_skater.prn`, `shark_data.prn` | the land shark as you see him: which of his animations is which move; himself and his board, packed |
+| `gf/tools/skater.py` | what made the skateboard, and the sixteen animations he does on it. Out of it come `gf/art/skateboard.glb` and `gf/art/tigershark_skater_rigged.glb` (his own seventeen first, then the new ones); `gf/art/tigershark_rigged.glb` is the model as it came |
 | `gf/tests/arcade_kit_test.mjs` | a check for every line of the spec, by its name, and whole runs by a machine that presses what it likes |
 
 ## The spec, word for word
@@ -171,6 +173,16 @@ before this, whole: six guns, a bow, a hammer, and its own teeth.
 | BEH-16, BEH-17 | `blizzard!`: like Requiem it goes through walls, and it stays where it was called up | he walks away from it, and it goes on there |
 | MET-12, MET-13, BEH-18 | `kr-bz-r`, `kr-bz-ms`, `kr-bz-every` | eight times in 8 s, to 66 units |
 | BEH-19 | `block!`: nothing hurts him, throws him or pulls him | four zombies at his throat |
+| BEH-20 | the bar, five buttons. A sixth square has no button in it, only auto-attack's clock: dark while there is nobody in reach | |
+| POL-03 | nothing to run out of, here either | ten minutes of all five, held |
+| BEH-21 | `swing-tick!`, as in World of Warcraft: the clock runs whether anybody is there or not, a blow that is ready falls the moment somebody is, on the move too; the global cooldown and Mortal Strike have no say in it | every 1,242 ms; not behind him, not out of reach |
+| BEH-22 | the draft at the start of a run has these two cards | nothing hurts him; every zombie near him flies |
+| Charge | `charge-tick!`: the engine moves him, walls and kerbs as ever, 150 units a second, and what is lower than his chest he jumps. Whoever he gets to sees stars (`be-stun!`) | from 45 units, not from 47; 400 ms in which nobody walks, bites or shoots; over a car; from anywhere in sixteen cities, never inside anything |
+| Mortal Strike | `be-wound!`, asked by whatever mends somebody | a bug that eats gets better, one he struck does not, for 6,000 ms |
+| Thunderclap | `be-halve!` on everybody in the ring | to 27 units, half as far in the same time, for 4,000 ms; and nobody is hurt: it is the slow |
+| Whirlwind | `whirl-tick!`: eight times round | to 27 units, for 2,742 ms, and he goes as fast as without it |
+| Berserk | in `be-hurt!` and `hero-hurt!`, whoever deals it | half as much again dealt, 40% more taken, for 10,000 ms |
+| the skateboard, the riding, the spin | `skater.py`, played by `ar_skater.prn`: standing, pushing, rolling, low and fast, ollie, kickflip, powerslide, Charge, bite, claw, Mortal Strike, Thunderclap, Whirlwind, Berserk; and he swims like what he is, the board on his back. Dead, it rolls away from under him | the tool checks every frame (wheels on the ground, feet on the board, nothing jumps), the pictures were looked at, and in the game each has the right one |
 | the rules files | nothing in `gf/arcade/rules/` was touched; `gf/tools/rules_sync.py --check` says so in every test | |
 | INV-01 | `aim-pick` and `loose!`, unchanged: he only reaches as far as `kr-reach-u` | the one the aim has is the one it hits, unless somebody steps in between |
 
@@ -188,9 +200,14 @@ First answers, to be played with. Each is one line in `ar_kit_rules.prn`.
 | Blizzard | 60, 90 or 130 a second, at 100, 200 or 300 Flow |
 | Glacial Prison | 4, 5 or 6 s. He cannot do anything in it, and the same button lets him out sooner. At 200 Flow it heals 40, at 300 it ends in a Frost Nova |
 | Keys | 1 to 6 in the order the spec names them, Z the ultimate. The left mouse button, F and a pad's right trigger are the wand. On a pad: LT Blink, RB Frostbolt, X Cone, Y Nova, LB Lance |
-| Pressing too early | a press in the last 400 ms waits its turn, World of Warcraft's spell queue. A button held down goes again as soon as it may |
+| The shark's global cooldown | the same 742 ms, on all five buttons |
+| Auto-attack | 95 damage every 1,242 ms, a bite and a claw by turns, as far as the raptor's claws reach (11 units from his middle to their skin). It does not push anybody: a warrior who throws people out of his own reach is none |
+| Mortal Strike, Whirlwind | 320; 45 each time round, 360 in all |
+| Charge | at whoever you mean, if he is in front of you and in sight. On the way he can do nothing else. Out of the water too |
+| The shark's keys | 1 to 5 in the order the spec names them, Z the ultimate. The left mouse button, F and a pad's right trigger are Mortal Strike. On a pad: LB Charge, X Thunderclap, Y Whirlwind, LT Berserk |
+| Pressing too early | a press in the last 400 ms waits its turn, World of Warcraft's spell queue. A button held down goes again as soon as it may. Somebody not in front of you or too far off has 160 ms to be so after all, then the bar says what is in the way |
 | Damage as you level | as the guns: 4% a level |
-| Strength | a bot with guns and the same bot with the bar, 14 cities each: it lived 289 s and 285 s, and killed 87 and 90 a minute |
+| Strength | a bot, 14 cities each, plays each of the three as they are meant to be played (the shark goes in, hits, and leaves BIG RIG and THE DUCK alone). With guns it lived 289 s and killed 87 a minute; the raptor 285 s and 90; the shark 324 s and 95. So no number had to be changed |
 
-Two things follow from having no guns. **Last Round**, the power that is about the last bullet in a magazine, is not offered. THE DUCK leaves no sword in his hand: what the blade did, the
-wand does from then on. The pack on his back fires while he fights, as it did while you held the trigger.
+Some things follow from having no guns. **Last Round**, the power that is about the last bullet in a magazine, is offered to neither, and the one about your next shot not to the shark. THE DUCK leaves
+no sword in his hand: what the blade did, the raptor's wand and the shark's teeth do from then on. The pack on his back fires while he fights, as it did while you held the trigger.

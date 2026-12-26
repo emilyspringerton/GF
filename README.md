@@ -7,8 +7,8 @@
 > `.github/workflows/pages.yml` on every push that changes the game).
 >
 > **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**
-> It is **ARCADE**: a raptor in an endless city where everybody wants you dead. It casts frost from an action bar, the way a Frost Mage does in World of Warcraft: Blink, Frostbolt, Cone of Cold, Frost Nova,
-> Ice Lance and a wand, with nothing to run out of ([`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md)). Or play it with guns, teeth and claws. On its back is a pack that shoots. Pick an ultimate, level up, take parts and
+> It is **ARCADE**: an endless city where everybody wants you dead. You are a raptor that casts frost from an action bar, the way a Frost Mage does in World of Warcraft; or a **land shark on a skateboard** who
+> has to get close, with a warrior's bar: Charge, Mortal Strike, Thunderclap, Whirlwind, Berserk, and teeth that do their own work ([`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md)); or a raptor with guns. On your back is a pack that shoots. Pick an ultimate, level up, take parts and
 > powers, splice the horde's DNA into yourself, raise a horde of your own, drive cars, carry fares, and meet The Men, BIG RIG and THE DUCK. At the end of the avenue you start on stands **Newell University**: twelve blocks, 81 storeys and more floor than the Louvre shows its
 > pictures on, all of it open, with working lifts, laboratories, offices, a library, a gaming lounge, and glass that breaks. A seed is the
 > same city as in SHANKPIT. Offline, 1 MB of WebAssembly written in PARENA with its own renderer, no imports. On foot it moves exactly as SURVIVAL does

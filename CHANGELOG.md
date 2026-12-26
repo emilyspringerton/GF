@@ -1,5 +1,15 @@
 ## 2026-12-26
 
+- **feat(gf): the land shark, on a skateboard** (the founder's spec again, its second character; every line of it in [`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md)).
+  - **A warrior's bar**: Charge, Mortal Strike, Thunderclap, Whirlwind, Berserk, on cooldowns alone; and an auto-attack nobody has to press, on its own clock, as World of Warcraft has it. His ultimates are
+    Unbreakable Will and Grand Slam. On the page he has a square that shows when his next bite comes.
+  - **A skateboard, and sixteen animations on it**, made by `gf/tools/skater.py` for the founder's tiger shark: he pushes, rolls, tucks, slides, ollies, now and then a kickflip; he charges over the nose of it,
+    spins on its back wheels for Whirlwind, and slams it for Thunderclap. In the water he swims, the board on his back; when he dies it rolls away. The models are in `gf/art/`, to open in any 3D program.
+  - Berserk burns in his stripes; a claw leaves three cuts in the air, a bite two rows of teeth.
+  - **Three to pick from on the first screen**: Raptor, Land shark, Armed raptor (which was "With guns"). The one you pick is the one doing the course behind the menu.
+  - Played by a bot in 14 cities he does as well as the raptor and the guns, so the first numbers stand.
+  - The bar says "Not in front of you" and "Too far away" sooner: after 160 ms, not 400.
+  - 190 checks now, one or more for every line of the spec; and one that the packed models are what the tools make of `gf/art/`.
 - **feat(gf): the raptor casts frost** (founder: "GF raptor character spec v0", word for word in [`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md) with where each line of it is and how it is checked).
   - **An action bar in the style of World of Warcraft**: Blink, Frostbolt, Cone of Cold, Frost Nova, Ice Lance, Wand. A global cooldown of 742 ms that starts when you press, a cooldown of its own for
     whoever has one, a cast bar, no mana. Two rows of three under the thumb on a tablet, one row and the keys 1 to 6 with a keyboard, and a pad has them all. A button held down goes again as soon as it may.

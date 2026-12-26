@@ -1,0 +1,155 @@
+;; gf/arcade/ar_skater.prn -- the land shark, on his skateboard. (Founder 2026-12-26: "a skateboard model, and riding animations for the
+;; tigershark, including the Whirlwind spin on the board": gf/tools/skater.py made them, and the model is his.)
+;;
+;; What ar_raptor.prn is to the raptor: which of his animations is which of ARCADE's moves.
+;;     standing      skate_idle; when it takes long, a kickflip on the spot        going             two pushes, then he rolls and carves (cruise)
+;;     running       the same, but low between the pushes, arms behind him (tuck)  in the air        an ollie; every other time a kickflip
+;;     kneeling      low, a hand on the nose; sliding is a powerslide              over              an ollie over it
+;;     up            climb, the board on his back                                  in the water      swim, the board on his back
+;;     Charge        charge; Whirlwind whirl; Mortal Strike strike; Thunderclap clap; Berserk roar; auto-attack bite and claw, by turns
+;;     dead          death: the board shoots out from under him
+;; Drawing only: how he moves is the engine's, and the same as everybody's. A blow lands when the rules say so (ar_shark.prn); the picture is timed
+;; to that: he winds up before his next bite, because it is known when that comes.
+
+(defn sk-scale [] : F32 3.3)            ; model units to ours: 6.5 high, 6.9 on his board
+(defn sk-nose [] : F32 2.9)
+(defn sk-roll [] : I32 29)              ; in his drawing row: ms he has been going
+(defn sk-hops [] : I32 17)              ; how often he has left the ground
+(defn sk-c [] : I32 14) (defn sk-ct [] : I32 15) (defn sk-w [] : I32 16)      ; the blow laid over the rest: which clip, when in it, how much of it
+(defn sk-sub [] : F32 (* 16.0 (gf (g-arv-alpha))))
+(defn sk-since [(ms : I32)] : F32 (+ (f32 (- (now) ms)) (sk-sub)))
+
+;; going: pushes, and what is between them
+(defn sk-go! [(speed : F32)] : Unit
+  (let [m (mod (i32 (apf 0 (sk-roll))) 4000) fast (!= (abi 0 (ab-run)) 0)]
+    (apf! 0 (sk-roll) (+ (apf 0 (sk-roll)) (gf (g-ra-dt))))
+    (cond (< speed 0.22) (ra-run! 0 (sc-skate-cruise) 0.8)
+          (< m 1600) (ra-run! 0 (sc-skate-push) 1.15)
+          fast (ra-run! 0 (sc-skate-tuck) 1.0)
+          :else (ra-run! 0 (sc-skate-cruise) 1.0))))
+;; off the ground: by how fast he rises or falls. The board goes round while he is at the top of it
+(defn sk-air! [(v : F32)] : Unit
+  (if (and (= (bit-and (i32 (apf 0 (sk-hops))) 1) 0) (and (< v 0.60) (> v -0.62)))
+      (ra-hold! 0 (sc-skate-kickflip) (+ 110.0 (* 430.0 (- 0.60 v))))
+      (ra-hold! 0 (sc-skate-ollie) (if (> v 0.0) (- 540.0 (* 300.0 (clamp-f (/ v 0.95) 0.0 1.0))) (+ 540.0 (* 390.0 (clamp-f (/ v -1.2) 0.0 1.0)))))))
+
+;; the clip and its time, and how he is tipped; returns how much higher than his feet he is drawn
+(defn sk-pose! [(t : F32) (y : F32) (speed : F32) (hill : F32)] : F32
+  (let [st (abi 0 (ab-st)) air (abi 0 (ab-air)) run (rw-on?) (lift : F32) 0.0 (tip : F32) 0.0]      ; (off a run his words are whatever the last one left)
+    (cond
+      (= st (st-up))
+        (if (< t (* (ar-up-rise) 0.86)) (ra-hold! 0 (sc-climb) (* t 1400.0))
+            (ra-hold! 0 (sc-skate-ollie) (+ 900.0 (* 300.0 (clamp-f (/ (- t 0.6) 0.4) 0.0 1.0)))))
+      (and run (whirling?)) (ra-hold! 0 (sc-skate-whirl) (* 1.0008 (sk-since (ri (kw-whirl-from)))))
+      (= st (st-over))
+        (let [(up : F32) (sinf (* 3.14159 (clamp-f (* t 1.04) 0.0 1.0)))]
+          (ra-hold! 0 (sc-skate-ollie) (+ 270.0 (* 640.0 t)))
+          (set! lift (* up (fmax2 0.0 (+ (- (abf 0 (ab-top)) y) 0.1))))
+          (set! tip (* 0.35 (- 0.5 t))))
+      (= st (st-pounce)) (do (ra-hold! 0 (sc-skate-charge) 0.0) (set! tip (* 0.42 (- 0.5 t))))
+      (and run (kit-goes?)) (do (ra-run! 0 (sc-skate-charge) 1.0) (set! tip hill))
+      (and run (swimming?))
+        (do (ra-run! 0 (sc-swim) (+ 0.45 (* 1.3 speed))) (set! tip (clamp-f (atan2f (rf (sw-vy)) (fmax2 0.25 speed)) -1.1 1.1)))
+      (> air 2) (do (sk-air! (p-vy 0)) (set! tip (clamp-f (* 0.16 (p-vy 0)) -0.22 0.16)))
+      (!= (p-crouching 0) 0)
+        (if (> speed 0.72) (do (ra-run! 0 (sc-skate-powerslide) 1.0) (set! tip hill))
+            (do (ra-run! 0 (sc-skate-low) 1.0) (set! tip hill)))
+      (> (abf 0 (ab-land)) 0.12) (do (ra-hold! 0 (sc-skate-ollie) (- 1200.0 (* 250.0 (fmin2 1.0 (abf 0 (ab-land)))))) (set! tip hill))
+      (> speed 0.03) (do (sk-go! speed) (set! tip hill))
+      :else
+        (do (set! tip hill) (apf! 0 (ra-still) (+ (apf 0 (ra-still)) (gf (g-ra-dt))))
+            (if (and (> (apf 0 (ra-still)) 7000.0) (and (= (apf 0 (sk-w)) 0.0) (< (fabs hill) 0.1)))
+                (do (ra-run! 0 (sc-skate-kickflip) 1.0) (when (> (apf 0 (ra-t)) 790.0) (apf! 0 (ra-still) 0.0)))
+                (ra-run! 0 (sc-skate-idle) 1.0))))
+    (when (> speed 0.03) (apf! 0 (ra-still) 0.0))
+    (when (<= speed 0.03) (apf! 0 (sk-roll) 0.0))
+    (ra-to! 0 (ra-tip) tip 80.0)
+    lift))
+
+;; ---- his blows, laid over whatever his legs do ------------------------------------------------------------------------------------------------------------
+;; w of clip c at t; from the hips up, or all of him. What is cut short goes away again by itself
+(defn sk-lay! [(c : I32) (t : F32) (w : F32) (all : Bool)] : Unit
+  (do (apf! 0 (sk-c) (f32 c)) (apf! 0 (sk-ct) t) (apf! 0 (sk-w) w)
+      (when (> w 0.001) (md-sample! 1 c t) (md-lay! (arcl-smooth w) all))))
+(defn sk-blows! [(speed : F32)] : Unit
+  (let [did (ri (kw-did)) (ms : F32) (sk-since (ri (kw-did-ms))) (len : F32) (case did 2 690.0 3 690.0 5 900.0 0.0)
+        on (and (rw-on?) (and (= (abi 0 (ab-st)) (st-foot)) (not (or (whirling?) (kit-goes?))))) feet (and (<= (abi 0 (ab-air)) 2) (and (= (p-crouching 0) 0) (not (swimming?)))) still (and feet (< speed 0.12))
+        n (ri (kw-swing-n)) (after : F32) (sk-since (ri (kw-swing-ms))) (before : F32) (- (f32 (- (ri (kw-swing-next)) (now))) (sk-sub))]
+    (cond
+      (not on) (apf! 0 (sk-w) 0.0)
+      (and (< ms len) (>= ms 0.0))
+        (sk-lay! (case did 2 (sc-skate-strike) 3 (sc-skate-clap) (sc-skate-roar)) (if (= did 5) (+ 150.0 ms) (+ 330.0 ms)) (* (clamp-f (/ (+ ms 16.0) 60.0) 0.0 1.0) (clamp-f (/ (- len ms) 220.0) 0.0 1.0)) feet)
+      (and (> n 0) (and (< after 460.0) (>= after 0.0)))
+        (sk-lay! (+ (sc-skate-bite) (bit-and (- n 1) 1)) (+ (sk-hits (- n 1)) after) (clamp-f (/ (- 460.0 after) 220.0) 0.0 1.0) still)
+      (and (> (ri (kw-prey)) 0) (< before 240.0))
+        (sk-lay! (+ (sc-skate-bite) (bit-and n 1)) (- (sk-hits n) (fmax2 0.0 before)) (fmin2 (+ (apf 0 (sk-w)) (ra-ease 70.0)) (clamp-f (/ (- 260.0 before) 100.0) 0.0 1.0)) still)
+      (> (apf 0 (sk-w)) 0.0) (sk-lay! (i32 (apf 0 (sk-c))) (apf 0 (sk-ct)) (fmax2 0.0 (- (apf 0 (sk-w)) (ra-ease 140.0))) false)
+      :else unit)))
+;; when in the clip the blow lands: his bite, his claw
+(defn sk-hits [(n : I32)] : F32 (if (= (bit-and n 1) 0) 260.0 300.0))
+
+;; ---- all of him ----------------------------------------------------------------------------------------------------------------------------------------------------
+;; him and his board, where the joints are now (md-build!), and mesh 0 again behind him
+(defn sk-put! [(x : F32) (y : F32) (z : F32) (yaw : F32) (tip : F32) (roll : F32) (pivot : F32)] : Unit
+  (do (md-place! x y z yaw (sk-scale) tip roll pivot) (md-draw!)
+      (md-mesh! 2) (md-place! x y z yaw (sk-scale) tip roll pivot) (md-draw!) (md-mesh! 0)))
+(defn sk-draw! [(alpha : F32)] : Unit
+  (let [(y : F32) (+ (lerp-pos 0 1 alpha) (if (driving?) (if (in-boat?) 0.2 (car-sit (ri (rw-car)))) 0.0))
+        st (abi 0 (ab-st)) busy (!= st (st-foot))
+        out (if busy (do (gf! (g-aro-x) (lerp-pos 0 0 alpha)) (gf! (g-aro-z) (lerp-pos 0 2 alpha)) 0) (arw-outside! (lerp-pos 0 0 alpha) y (lerp-pos 0 2 alpha) (arw-tall 0)))
+        (x : F32) (+ (gf (g-aro-x)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rx))) 0.0)) (z : F32) (+ (gf (g-aro-z)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rz))) 0.0))
+        (speed : F32) (cond (driving?) 0.0 (= st (st-cover)) (rf (cv-go)) :else (len2 (p-vx 0) (p-vz 0)))
+        (t : F32) (/ (+ (f32 (max-i 0 (- (abi 0 (ab-k)) 1))) alpha) (f32 (max-i 1 (abi 0 (ab-n)))))]
+    (ra-fresh! 0 2.0 (sc-skate-idle))
+    ;; one more time off the ground
+    (if (and (> (abi 0 (ab-air)) 2) (= st (st-foot))) (when (= (apf 0 13) 0.0) (apf! 0 13 1.0) (apf! 0 (sk-hops) (+ 1.0 (apf 0 (sk-hops))))) (apf! 0 13 0.0))
+    (ra-heading! 0 speed)
+    (let [(yaw : F32) (apf 0 (ra-yaw)) swims (and (rw-on?) (swimming?))
+          (hill : F32) (if (and (= st (st-foot)) (and (<= (abi 0 (ab-air)) 2) (< (fabs (- y (gnd-y x z))) 0.5))) (atan2f (gnd-slope x z (fwd-x yaw) (fwd-z yaw)) 1.0) 0.0)
+          (lift : F32) (sk-pose! t y speed hill) c (i32 (apf 0 (ra-clip)))
+          (back : F32) (cond (= c (sc-climb)) 0.75 (or (= st (st-over)) swims) 0.0 (= st (st-up)) 0.5 :else (ra-crowded 0 x y z (sk-nose)))]
+      (ra-to! 0 (ra-back) back 65.0)
+      (apf! 0 (ra-mix) (fmin2 1.0 (+ (apf 0 (ra-mix)) (/ (gf (g-ra-dt)) (cond busy 90.0 (= c (sc-skate-charge)) 70.0 (= c (sc-skate-whirl)) 110.0 :else 170.0)))))
+      (md-mesh! 1)
+      (md-sample! 0 c (apf 0 (ra-t)))
+      (when (< (apf 0 (ra-mix)) 1.0) (md-sample! 1 (i32 (apf 0 (ra-was))) (apf 0 (ra-was-t))) (md-blend! (arcl-smooth (apf 0 (ra-mix)))))
+      (sk-blows! speed)
+      (md-build!)
+      (let [(bx1 : F32) (- x (* (fwd-x yaw) (apf 0 (ra-back)))) (bz1 : F32) (- z (* (fwd-z yaw) (apf 0 (ra-back)))) (by1 : F32) (+ y lift)]
+        (ap-shadow! x y z)
+        (when (and (rw-on?) (kit-goes?)) (sk-streaks! bx1 by1 bz1 yaw))
+        (when (and (= c (sc-skate-powerslide)) (not (in-boat?))) (sk-smoke! bx1 by1 bz1 yaw))
+        (when (and (rw-on?) (raging?)) (sk-rage! bx1 by1 bz1))
+        ;; he leans into a turn from the wheels up
+        (sk-put! bx1 by1 bz1 yaw (apf 0 (ra-tip)) (* (if swims 1.6 1.15) (apf 0 (ra-roll))) (if swims 0.72 0.0))
+        (gi! (g-md-tint) 0) (gi! (g-md-much) 0)))))
+
+;; the air he leaves behind him, charging
+(defn sk-streaks! [(x : F32) (y : F32) (z : F32) (yaw : F32)] : Unit
+  (let [(fx : F32) (fwd-x yaw) (fz : F32) (fwd-z yaw) (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (w : F32) (* 0.02 (f32 (bit-and (now) 4095)))]
+    (dotimes [k 7]
+      (let [(a : F32) (- (kh k 5) 0.5) (h1 : F32) (+ 0.7 (* 5.6 (kh k 6))) (o : F32) (* 3.4 a) (l : F32) (+ 5.0 (* 7.0 (fract (+ (kh k 7) w))))]
+        (gi! (g-pa) 120)
+        (rod! (- (+ x (* o rx)) (* 1.4 fx)) (+ y h1) (- (+ z (* o rz)) (* 1.4 fz)) (- (+ x (* o rx)) (* l fx)) (+ y h1) (- (+ z (* o rz)) (* l fz)) 0.07 (rgb 250 250 246))))
+    (gi! (g-pa) 255)
+    (dotimes [k 5] (let [(q : F32) (fract (+ (* 0.2 (f32 k)) (* 0.6 w)))] (glow! (- x (* (+ 1.0 (* 3.0 q)) fx)) (+ y (+ 0.2 (* 0.9 (* q (kh k 9))))) (- z (* (+ 1.0 (* 3.0 q)) fz)) (* 0.34 (- 1.2 q)) (rgb 255 196 96) (i32 (* 220.0 (- 1.0 q))))))))
+;; what the wheels leave of themselves on the street, going sideways
+(defn sk-smoke! [(x : F32) (y : F32) (z : F32) (yaw : F32)] : Unit
+  (dotimes [k 6]
+    (let [(q : F32) (fract (+ (* 0.1667 (f32 k)) (* 0.0019 (f32 (bit-and (now) 1048575))))) (o : F32) (* 1.4 (if (= (bit-and k 1) 0) 1.0 -1.0)) (b : F32) (+ 0.4 (* 5.0 q))]
+      (glow! (+ (- x (* b (fwd-x yaw))) (* o (right-x yaw))) (+ y (+ 0.3 (* 1.2 q))) (+ (- z (* b (fwd-z yaw))) (* o (right-z yaw))) (+ 0.3 (* 0.8 q)) (rgb 214 214 218) (i32 (* 84.0 (- 1.0 q)))))))
+;; Berserk: red, and it burns off him
+(defn sk-rage! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [(w : F32) (* 0.001 (+ (f32 (bit-and (now) 1048575)) (sk-sub))) left (- (ri (kw-rage-till)) (now)) (in : F32) (clamp-f (* 0.002 (f32 left)) 0.0 1.0)]
+    (gi! (g-md-tint) (bit-or (bit-and (rgb 255 70 26) 16777215) -50331648)) (gi! (g-md-much) (max-i 1 (i32 (* in (+ 205.0 (* 50.0 (sinf (* 9.0 w))))))))
+    (dotimes [k 9]
+      (let [(q : F32) (fract (+ (* 1.1 w) (kh k 21))) (e : F32) (* 6.2832 (+ (kh k 22) (* 0.2 w))) (o : F32) (* 1.5 (+ 0.5 (kh k 23)))]
+        (glow! (+ x (* o (cosf e))) (+ y (+ 1.4 (* 6.2 q))) (+ z (* o (sinf e))) (* 0.50 (- 1.1 q)) (if (= (bit-and k 1) 0) (rgb 255 150 50) (rgb 255 70 40)) (i32 (* in (* 130.0 (- 1.0 q)))))))))
+
+;; down for good, and the board goes its own way
+(defn sk-dead! [(alpha : F32)] : Unit
+  (let [ms (- (now) (ri (rw-end-ms))) (t : F32) (+ (f32 ms) (* 16.0 alpha)) (x : F32) (p-x 0) (z : F32) (p-z 0) (floor : F32) (arw-floor x z (+ (p-y 0) 0.8)) (y : F32) (fmax2 floor (- (p-y 0) (* 0.00007 (* t t))))]
+    (when (not (driving?))
+      (md-mesh! 1) (md-sample! 0 (sc-death) (fmin2 t (- (f32 (sc-ms (sc-death))) 20.0))) (md-build!)
+      (ap-shadow! x floor z)
+      (sk-put! x y z (apf 0 (ra-yaw)) 0.0 0.0 0.0))))

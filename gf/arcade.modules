@@ -57,8 +57,10 @@ gf/arcade/ar_move.prn
 gf/arcade/ar_camera.prn
 gf/arcade/ar_body.prn
 gf/arcade/raptor_data.prn
+gf/arcade/shark_data.prn
 gf/arcade/ar_model.prn
 gf/arcade/ar_raptor.prn
+gf/arcade/ar_skater.prn
 gf/arcade/ar_beings.prn
 gf/arcade/ar_rogue.prn
 gf/arcade/ar_fight.prn

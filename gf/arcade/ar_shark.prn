@@ -25,6 +25,13 @@
                   (when (and (< (be-hero i) best) (nu-clear? (p-x 0) (+ (p-y 0) 4.0) (p-z 0) (bf i (b-x)) (be-chest i) (bf i (b-z)))) (set! best (be-hero i)) (set! at i)))))
             at))))
 
+;; what a blow leaves on him: 0 Mortal Strike's, 1 a claw's, 2 a bite's; on the side he was hit from. It does not push him, as the raptor's claws do:
+;; a warrior who throws everybody out of his own reach is none
+(defn blow! [(i : I32) (kind : I32) (r : F32) (ms : I32)] : Unit
+  (let [(dx : F32) (- (bf i (b-x)) (p-x 0)) (dz : F32) (- (bf i (b-z)) (p-z 0)) (l : F32) (fmax2 0.1 (len2 dx dz)) (o : F32) (/ (fmin2 (* 0.8 l) (+ 0.5 (bf i (b-r)))) l)]
+    (flash! 26 (- (bf i (b-x)) (* o dx)) (fmin2 (be-chest i) (+ (p-y 0) 6.5)) (- (bf i (b-z)) (* o dz)) (yaw-to dx dz) (f32 kind) 0.0 r ms)
+    (kit-blade! i)))
+
 (defn shark-why [(k : I32)] : I32
   (let [a (ri (rw-aim))]
     (cond (kit-goes?) 7
@@ -35,9 +42,8 @@
   (case k
     0 (do (ri! (kw-ch-at) (ri (rw-aim))) (ri! (kw-ch-ms) (now)) (ri! (kw-ch-till) (+ (now) 900)) (ri! (kw-ch-stuck) 0) (snd-ui! 46))
     1 (let [i (melee-pick)]
-        (ri! (kw-ms-ms) (now)) (ri! (kw-swing-next) (max-i (ri (kw-swing-next)) (+ (now) 500)))      ; (one blow at a time)
-        (when (>= i 0) (be-wound! i (kr-ms-ms)) (flash! 26 (bf i (b-x)) (be-chest i) (bf i (b-z)) (gf (g-face)) 0.0 0.0 3.2 320) (gi! (g-shake) (max-i (gi (g-shake)) 5))
-          (kit-blade! i) (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 0.5 0) (kit-hurt! i (kit-dmg (kr-ms-dmg)))) (snd-ui! 47))
+        (ri! (kw-ms-ms) (now))
+        (when (>= i 0) (be-wound! i (kr-ms-ms)) (blow! i 0 3.4 380) (gi! (g-shake) (max-i (gi (g-shake)) 5)) (kit-hurt! i (kit-dmg (kr-ms-dmg)))) (snd-ui! 47))
     2 (let [(r : F32) (f32 (kr-clap-r))]
         (ri! (kw-clap-ms) (now))
         (dotimes [i (be-n)] (when (foe? i) (when (and (< (- (be-hero i) (bf i (b-r))) r) (< (fabs (- (bf i (b-y)) (p-y 0))) 13.0)) (be-halve! i (kr-clap-ms)))))
@@ -55,6 +61,7 @@
             (when (covered?) (arcv-let-go!))
             (set-p-in-fwd! 0 0.0) (set-p-in-strafe! 0 0.0) (set-p-crouching! 0 0)
             (set-p-vx! 0 (* v ux)) (set-p-vz! 0 (* v uz))
+            (when (swimming?) (rf! (sw-vx) (* v ux)) (rf! (sw-vz) (* v uz)))      ; (in the water ar_sea.prn moves him)
             (when (and (!= (p-on-ground 0) 0) (> (arw-face! (p-x 0) (+ (p-y 0) 1.8) (p-z 0) ux uz (fmin2 9.0 d)) 0))
               (when (= (arw-face! (p-x 0) (+ (p-y 0) 6.2) (p-z 0) ux uz (fmin2 12.0 d)) 0) (set-p-vy! 0 0.95) (set-p-on-ground! 0 0)))
             unit)))))
@@ -67,7 +74,7 @@
         (< (- (be-hero i) (bf i (b-r))) 3.4)
           (do (ri! (kw-ch-till) 0) (ri+! (kw-ch-n) 1) (set-p-vx! 0 (* 0.12 (p-vx 0))) (set-p-vz! 0 (* 0.12 (p-vz 0)))
               (be-stun! i (kr-charge-ms)) (when (and (= (be i (b-kind)) 1) (= (be i (b-act)) 1)) (be! i (b-act) 0))      ; (a bite he had begun is off)
-              (flash! 24 (bf i (b-x)) (+ (bf i (b-y)) (bf i (b-h))) (bf i (b-z)) 0.0 0.0 0.0 1.6 (kr-charge-ms)) (gi! (g-hitmark) 12) (gi! (g-shake) (max-i (gi (g-shake)) 6)) (ri! (kw-swing-next) (min-i (ri (kw-swing-next)) (now))) (snd-ui! 30))
+              (flash! 24 (bf i (b-x)) (+ (bf i (b-y)) (bf i (b-h))) (bf i (b-z)) 0.0 0.0 0.0 1.6 (kr-charge-ms)) (gi! (g-hitmark) 12) (gi! (g-shake) (max-i (gi (g-shake)) 6)) (snd-ui! 30))
         :else (do (ri! (kw-ch-stuck) (if (< got 0.5) (+ (ri (kw-ch-stuck)) 1) 0)) (when (> (ri (kw-ch-stuck)) 5) (ri! (kw-ch-till) 0)))))))
 
 ;; ---- Whirlwind: eight times round, and he goes where he likes meanwhile -------------------------------------------------------------------------------------------------
@@ -85,14 +92,15 @@
         (flash! 23 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 r 360) (snd-ui! 6)))))
 
 ;; ---- auto-attack [BEH-21]: on its own clock, while there is somebody in reach and in front ----------------------------------------------------------------------------------
+;; As World of Warcraft has it: the clock runs whether anybody is there or not, a blow that is ready falls the moment somebody comes within reach,
+;; and nothing on the bar has a say in it, neither the global cooldown nor Mortal Strike. Only while he spins or charges he has no hand free
 (defn swing-tick! [] : Unit
   (let [i (if (or (whirling?) (or (kit-goes?) (or (driving?) (not (or (= (abi 0 (ab-st)) (st-foot)) (covered?)))))) -1 (melee-pick)) next (ri (kw-swing-next))]
     (ri! (kw-prey) (+ i 1))
     (when (and (>= i 0) (>= (now) next))
       (ri! (kw-swing-next) (+ (if (< (- (now) next) 16) next (now)) (kr-swing-ms)))      ; (what is left over of a tick is not lost)
       (ri! (kw-swing-ms) (now)) (ri+! (kw-swing-n) 1) (ri! (kw-shot) 1)
-      (flash! 26 (bf i (b-x)) (be-chest i) (bf i (b-z)) (gf (g-face)) 1.0 0.0 1.8 220)
-      (kit-blade! i) (be-knock! i (- (bf i (b-x)) (p-x 0)) (- (bf i (b-z)) (p-z 0)) 0.25 0)
+      (blow! i (- 2 (bit-and (- (ri (kw-swing-n)) 1) 1)) 2.3 240)
       (kit-hurt! i (kit-dmg (kr-swing-dmg))) (snd-ui! 51))))
 
 (defn shark-after! [] : Unit (do (charge-tick!) (whirl-tick!) (swing-tick!)))

@@ -23,7 +23,8 @@ SHANKPHONE_WEB=/tmp/web gradle -p shankphone/android :app:assembleRelease       
 ```
 
 **Who you play** is picked on the first screen ([`docs/GF_CHARACTERS.md`](../docs/GF_CHARACTERS.md)); the page remembers it. The raptor has an action bar: six square buttons in the corner, or one row along the
-bottom and the keys 1 to 6. What is dark on a button is how long it still takes, red is *not in front of you*, a glow is *now*. Hold one and it goes again as soon as it may.
+bottom and the keys 1 to 6. What is dark on a button is how long it still takes, red is *not in front of you*, a glow is *now*. Hold one and it goes again as soon as it may. The land shark has five, and a
+smaller square that is no button: how long till his next bite, dark while nobody is in reach.
 
 **Controls.** Left thumb: a stick that starts where you touch; pushed right up for a moment, he runs. Right thumb: drag to look; while you walk it
 steers. With guns, hold *Fire* and go on dragging (a finger held on the bar can do that too): the thumb that shoots also aims, and somebody close to where you look is taken to be who you meant.

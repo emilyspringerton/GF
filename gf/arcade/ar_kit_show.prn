@@ -25,7 +25,7 @@
 
 ;; ---- what flashes: kinds 16 and up of ar_beings.prn's flash! ----------------------------------------------------------------------------------------------------------------
 ;; 16 splinters of ice, r how much of it  17 the wand's spark  18 Cone of Cold: x1 the way it goes, r how far  19 Frost Nova, r  20 where a Blink went
-;; 21 snow, all round  22 a block of ice bursts  23 the board going round, r  24 stars  25 Thunderclap, r  26 a blow: x1 the way it goes, r how big  27 a Blizzard begins, r
+;; 21 snow, all round  22 a block of ice bursts  23 the board going round, r  24 stars  25 Thunderclap, r  26 a blow: x1 the way it goes, y1 whose (0 Mortal Strike, 1 a claw, 2 a bite), r how big  27 a Blizzard begins, r
 (defn shards! [(x : F32) (y : F32) (z : F32) (n : I32) (out : F32) (big : F32) (t : F32) (s : I32)] : Unit
   (dotimes [k n]
     (let [(e : F32) (* 6.2832 (+ (/ (f32 k) (f32 n)) (* 0.1 (kh k s)))) (o : F32) (* out (* (+ 0.4 (* 0.6 (kh (+ k 40) s))) (- 1.0 (* (- 1.0 t) (- 1.0 t))))) (u : F32) (* out (- (* (+ 0.5 (kh (+ k 80) s)) t) (* 1.5 (* t t))))
@@ -60,14 +60,32 @@
     25 (do (gi! (g-pa) a) (ground-ring! x (+ y 0.3) z (* r (fmin2 1.0 (* 2.4 t))) 2.2 (rgb 255 236 190)) (gi! (g-pa) (/ a 3)) (ground-ring! x (+ y 0.2) z (* r (fmin2 1.0 (* 2.4 t))) (* 0.7 (* r (fmin2 1.0 (* 2.4 t)))) (rgb 220 190 150)) (gi! (g-pa) a)
            (dotimes [k 7] (let [(e : F32) (* 0.8976 (+ (f32 k) (kh k s))) (o : F32) (* r (fmin2 0.8 (* 2.0 t))) (px : F32) (+ x (* o (cosf e))) (pz : F32) (+ z (* o (sinf e))) (mx : F32) (+ x (* (* 0.5 o) (cosf (+ e 0.16)))) (mz : F32) (+ z (* (* 0.5 o) (sinf (+ e 0.16))))] (rod! x (ring-y x (+ y 0.2) z) z mx (ring-y mx (+ y 0.2) mz) mz 0.16 (rgb 70 60 56)) (rod! mx (ring-y mx (+ y 0.2) mz) mz px (ring-y px (+ y 0.2) pz) pz 0.10 (rgb 70 60 56))))
            (gi! (g-pa) 255))
-    26 (let [(side : F32) (if (> y1 0.5) (if (= (bit-and s 1) 0) 1.0 -1.0) 1.0) (rx : F32) (right-x x1) (rz : F32) (right-z x1)]      ; a white arc across him
-         (gi! (g-pa) a)
-         (dotimes [k 6]
-           (let [(p : F32) (+ -1.1 (* 0.38 (f32 k))) (q : F32) (+ p 0.38) (w : F32) (* (* 0.34 r) (sinf (* 0.52 (+ 0.6 (f32 k)))))]
-             (rod! (+ x (* (* side (* r (sinf p))) rx)) (+ y (* r (* 0.7 (cosf p)))) (+ z (* (* side (* r (sinf p))) rz)) (+ x (* (* side (* r (sinf q))) rx)) (+ y (* r (* 0.7 (cosf q)))) (+ z (* (* side (* r (sinf q))) rz)) (* 0.3 w) (if (> y1 0.5) (rgb 250 250 244) (rgb 255 96 70)))))
-         (gi! (g-pa) 255))
+    26 (blow-draw! x y z x1 (i32 y1) r t a s)
     27 (do (gi! (g-pa) (max-i 40 a)) (ground-ring! x (+ y 0.3) z (* r (- 1.0 (* (- 1.0 t) (- 1.0 t)))) 1.6 (ice)) (gi! (g-pa) 255))
     unit))
+
+;; a cut in the air before him, r long, leaning over by `lean`, so thick in the middle
+(defn cut-draw! [(x : F32) (y : F32) (z : F32) (yaw : F32) (r : F32) (lean : F32) (wide : F32) (col : I32)] : Unit
+  (let [(rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (c : F32) (cosf lean) (s : F32) (sinf lean) (fx : F32) (fwd-x yaw) (fz : F32) (fwd-z yaw)]
+    (dotimes [k 6]
+      (let [(p : F32) (+ -1.2 (* 0.4 (f32 k))) (q : F32) (+ p 0.4) (a0 : F32) (* r (sinf p)) (b0 : F32) (* (* 0.45 r) (- (cosf p) 0.7)) (a1 : F32) (* r (sinf q)) (b1 : F32) (* (* 0.45 r) (- (cosf q) 0.7))
+            (u0 : F32) (- (* a0 c) (* b0 s)) (v0 : F32) (+ (* a0 s) (* b0 c)) (u1 : F32) (- (* a1 c) (* b1 s)) (v1 : F32) (+ (* a1 s) (* b1 c)) (o0 : F32) (* -0.5 (* r (- 1.0 (cosf p)))) (o1 : F32) (* -0.5 (* r (- 1.0 (cosf q))))]
+        (rod! (+ x (+ (* u0 rx) (* o0 fx))) (+ y v0) (+ z (+ (* u0 rz) (* o0 fz))) (+ x (+ (* u1 rx) (* o1 fx))) (+ y v1) (+ z (+ (* u1 rz) (* o1 fz))) (* wide (cosf (+ p 0.2))) col)))))
+(defn blow-draw! [(x : F32) (y : F32) (z : F32) (yaw : F32) (kind : I32) (r : F32) (t : F32) (a : I32) (s : I32)] : Unit
+  (let [(rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (fade : F32) (- 1.0 (* t t))]
+    (gi! (g-pa) (i32 (* 255.0 fade)))
+    (case kind
+      0 (do (cut-draw! x y z yaw (* r (+ 0.8 (* 0.3 t))) -0.9 (* 0.30 fade) (rgb 255 66 46)) (cut-draw! x y z yaw (* r (+ 0.7 (* 0.3 t))) 0.9 (* 0.24 fade) (rgb 255 236 214))
+            (glow! x y z (* r (+ 0.4 (* 0.5 t))) (rgb 255 70 50) (i32 (* 110.0 fade))))
+      1 (dotimes [k 3] (let [(o : F32) (* (* 0.36 r) (- (f32 k) 1.0))] (cut-draw! (+ x (* o rx)) (+ y (* 0.3 o)) (+ z (* o rz)) yaw r -0.85 (* 0.15 fade) (rgb 252 250 240))))
+      ;; jaws: they shut, and that is that
+      (let [(open : F32) (* r (fmax2 0.0 (- 0.55 (* 3.2 t))))]
+        (dotimes [side 2]
+          (let [(d : F32) (if (= side 0) 1.0 -1.0)]
+            (dotimes [k 6]
+              (let [(e : F32) (* 0.34 (- (f32 k) 2.5)) (e1 : F32) (+ e 0.34) (em : F32) (+ e 0.17) (u0 : F32) (* r (sinf (- e 0.17))) (u1 : F32) (* r (sinf (- e1 0.17))) (um : F32) (* r (sinf (- em 0.17))) (h0 : F32) (+ y (* d (+ open (* (* 0.75 r) (cosf (* 1.5 (- e 0.17))))))) (h1 : F32) (+ y (* d (+ open (* (* 0.75 r) (cosf (* 1.5 (- e1 0.17))))))) (hm : F32) (+ y (* d (+ (* 0.9 open) (* 0.04 r))))]
+                (sp-tri! (+ x (* u0 rx)) h0 (+ z (* u0 rz)) (+ x (* u1 rx)) h1 (+ z (* u1 rz)) (+ x (* um rx)) hm (+ z (* um rz)) (if (= side 0) (rgb 250 248 236) (rgb 232 228 212)))))))))
+    (gi! (g-pa) 255)))
 
 ;; ---- who is held, who is slow, who is meant -----------------------------------------------------------------------------------------------------------------------------------------
 (defn held-draw! [(alpha : F32)] : Unit

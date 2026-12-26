@@ -146,7 +146,7 @@
       (when (> q 0)
         (let [k (- q 1) w (kit-why k)]
           (cond (= w 0) (do (ri! (kw-queue) 0) (kit-go! k))
-                (> (- (now) (ri (kw-queue-ms))) (kr-ahead-ms)) (do (ri! (kw-queue) 0) (kit-no! k w))
+                (> (- (now) (ri (kw-queue-ms))) (if (and (>= w 4) (<= w 7)) (kr-ahead-ms) (kr-grace-ms))) (do (ri! (kw-queue) 0) (kit-no! k w))
                 :else unit))))
     ;; behind something he comes out for it, as for a gun: cover asks the trigger, and the way you aim (ar_cover.prn)
     (when (and (covered?) (or (casting?) (> (ri (kw-due)) 0))) (aim-turn! (rf (rw-aim-yaw)) (rf (rw-aim-pitch))))

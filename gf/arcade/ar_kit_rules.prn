@@ -7,6 +7,7 @@
 ;; ---- whoever has a bar -------------------------------------------------------------------------------------------------------------------------------
 (defn kr-gcd-ms [] : I32 742)                 ; [MET-01] the global cooldown; it starts when you press [BEH-05]. OPEN for the shark: the same
 (defn kr-ahead-ms [] : I32 400)               ; a press this early waits its turn: World of Warcraft's spell queue
+(defn kr-grace-ms [] : I32 160)               ; and so long for you to turn, stop or get near, before the bar says what is in the way
 (defn kr-front-deg [] : I32 90)               ; [BEH-07] in front of him: so far to either side of the way he faces, as in World of Warcraft
 (defn kr-half-pct [] : I32 50)                ; [MET-08, BEH-18, Thunderclap] half speed
 
@@ -42,6 +43,7 @@
 ;; ---- the land shark ------------------------------------------------------------------------------------------------------------------------------------------------
 (defn kr-melee-u [] : I32 11)                 ; from his middle to somebody's skin: as far as the raptor's claws ever went
 (defn kr-charge-u [] : I32 46)
+(defn kr-see-u [] : I32 70)                   ; so far off he can mean somebody: further than he can charge, so that the bar can say it is too far
 (defn kr-charge-ms [] : I32 400)              ; the stun
 (defn kr-charge-cd [] : I32 12000)
 (defn kr-charge-v [] : F32 2.4)               ; units a tick: 150 a second

@@ -10,7 +10,7 @@
 ;; how high he is over the ground: what a wave, a foot or a beak asks
 (defn hero-off [] : F32 (- (p-y 0) (gnd-y (p-x 0) (p-z 0))))
 (defn hero-eye [] : F32 (+ (p-y 0) (+ (hero-lift) (c-eye-height))))
-(defn gun-reach [(w : I32)] : F32 (case w 0 13.0 1 170.0 2 130.0 3 62.0 4 260.0 5 14.0 6 200.0 7 13.0 8 (f32 (kr-reach-u)) 9 (f32 (kr-charge-u)) 100.0))      ; (8 the raptor's bar, 9 the land shark's: ar_kit.prn)
+(defn gun-reach [(w : I32)] : F32 (case w 0 13.0 1 170.0 2 130.0 3 62.0 4 260.0 5 14.0 6 200.0 7 13.0 8 (f32 (kr-reach-u)) 9 (f32 (kr-see-u)) 100.0))      ; (8 the raptor's bar, 9 the land shark's: ar_kit.prn)
 (defn aim-yaw-now [] : F32 (if (arv-tp?) (rf (rw-aim-yaw)) (p-yaw 0)))
 
 ;; the one you mean: near the line you look along, near you, in sight

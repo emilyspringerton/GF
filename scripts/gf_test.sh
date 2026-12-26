@@ -47,4 +47,7 @@ echo "== arcade kit (the action bar: every line of the spec, whole runs)"; node 
 echo "== arcade newell (the university: every floor, every lift, and they find you)"; node gf/tests/arcade_newell_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade music (Meadow, Zombie Night)"; node gf/tests/arcade_music_test.mjs "$W/web/music.wasm" | tail -1
 echo "== rules (copied, not edited)"; python3 gf/tools/rules_sync.py --check && echo ok
+echo "== models (what gf/tools/glb_pack.py makes of gf/art, not edited)"
+python3 -I gf/tools/glb_pack.py gf/art/velociraptor_rigged.glb "$W/raptor.prn" >/dev/null && cmp "$W/raptor.prn" gf/arcade/raptor_data.prn && echo "the raptor: ok"
+python3 -I gf/tools/glb_pack.py gf/art/tigershark_skater_rigged.glb "$W/shark.prn" --names sd sc --unit 10000 --prop board --clips "$(python3 -c "import re;print(','.join(m.replace('-','_') for m in re.findall(r'defn sc-([\w-]+) \[\] ', open('gf/arcade/shark_data.prn').read())))")" >/dev/null && cmp "$W/shark.prn" gf/arcade/shark_data.prn && echo "the shark: ok"
 echo "== phone (the page the app carries)"; node shankphone/tools/verify.mjs "$W/web" | tail -1

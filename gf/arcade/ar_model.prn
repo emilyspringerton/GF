@@ -1,30 +1,54 @@
 ;; gf/arcade/ar_model.prn -- a rigged model, drawn by the game's own renderer: bones that turn, corners that go along with one or two of them,
 ;; flat faces lit by the sun, and one animation easing into another.
 ;;
-;; The model is in the wasm itself (raptor_data.prn, packed by gf/tools/glb_pack.py). Nothing here knows what it is a model of: ar_raptor.prn
-;; says which clip and when. Order of a frame: md-sample! (a pose from a clip, into slot 0 or 1), md-blend! (slot 1 into slot 0), md-build!
-;; (where every joint is), md-place! (every corner, in the world), md-draw!.
+;; The models are in the wasm itself (raptor_data.prn and shark_data.prn, packed by gf/tools/glb_pack.py). ar_raptor.prn and ar_skater.prn say
+;; which clip and when. Order of a frame: md-mesh! (whose), md-sample! (a pose from a clip, into slot 0 or 1), md-blend! (slot 1 into slot 0),
+;; md-build! (where every joint is), md-place! (every corner, in the world), md-draw!; and what he carries after him: md-mesh!, md-place!, md-draw!.
 
-(defn md-data [] : I32 3047424)       ; 0x2E8000: the model, unpacked (58 KB)
-(defn md-rest [] : I32 3112960)       ; 0x2F8000: every joint's place at rest, 3 F32 each
+(defn md-rest-at [] : I32 3112960)    ; 0x2F8000: every joint's place at rest, 3 F32 each: the raptor's, and 512 bytes on the shark's
 (defn md-pose [] : I32 3113984)       ; 0x2F8400: two poses: the hips' place, then a quaternion a joint (4 F32 each)
 (defn md-joint [] : I32 3115008)      ; 0x2F8800: every joint now: a 3 x 3 turn and a place (12 F32 each)
 (defn md-at [] : I32 3116544)         ; 0x2F8E00: every corner, in the world (3 F32 each)
 (defn md-kf [(a : I32) (k : I32)] : F32 (loadf32 (+ a (shl k 2))))
 (defn md-kf! [(a : I32) (k : I32) (v : F32)] : Unit (storef32! (+ a (shl k 2)) v))
 
+;; ---- whose ------------------------------------------------------------------------------------------------------------------------------------
+(defn g-md-mesh [] : I32 892)         ; G word: 0 the raptor, 1 the land shark, 2 his skateboard (one skeleton, two meshes). Always 0 again when the shark is drawn
+(defn md-mesh! [(m : I32)] : Unit (gi! (g-md-mesh) m))
+(defn md-raptor? [] : Bool (= (gi (g-md-mesh)) 0))
+(defn md-data [] : I32 (if (md-raptor?) 3047424 5144576))      ; 0x2E8000, 0x4E8000: the model, unpacked (58 KB, 63 KB)
+(defn md-rest [] : I32 (if (md-raptor?) (md-rest-at) (+ (md-rest-at) 512)))
+(defn md-unit [] : F32 (if (md-raptor?) 0.00005 0.0001))       ; what a packed length counts
+(defn md-joints [] : I32 (if (md-raptor?) (rd-joints) (sd-joints)))
+(defn md-hips [] : I32 (if (md-raptor?) (rd-hips) (sd-hips)))
+(defn md-prop [] : I32 (if (md-raptor?) -1 (sd-prop)))         ; the joint of what he carries: it moves as well as turns; -1 nothing
+(defn md-corners [] : I32 (case (gi (g-md-mesh)) 0 (rd-corners) 1 (sd-corners) (sd-corners2)))
+(defn md-faces [] : I32 (case (gi (g-md-mesh)) 0 (rd-faces) 1 (sd-faces) (sd-faces2)))
+(defn md-at-faces [] : I32 (case (gi (g-md-mesh)) 0 (rd-at-faces) 1 (sd-at-faces) (sd-at-faces2)))
+(defn md-at-joints [] : I32 (if (md-raptor?) (rd-at-joints) (sd-at-joints)))
+(defn md-at-keys [] : I32 (if (md-raptor?) (rd-at-keys) (sd-at-keys)))
+(defn md-first [(c : I32)] : I32 (if (md-raptor?) (rc-first c) (sc-first c)))
+(defn md-keys [(c : I32)] : I32 (if (md-raptor?) (rc-keys c) (sc-keys c)))
+(defn md-ms [(c : I32)] : I32 (if (md-raptor?) (rc-ms c) (sc-ms c)))
+(defn md-loop [(c : I32)] : I32 (if (md-raptor?) (rc-loop c) (sc-loop c)))
+;; from the hips up: what bites and claws, while the legs go on running
+(defn md-upper? [(j : I32)] : Bool
+  (if (md-raptor?) (or (and (>= j 2) (<= j 7)) (or (and (>= j 11) (<= j 14)) (and (>= j 20) (<= j 23))))
+      (or (and (>= j 2) (<= j 6)) (or (and (>= j 9) (<= j 12)) (and (>= j 17) (<= j 20))))))
+
 ;; ---- unpacking, once -------------------------------------------------------------------------------------------------------------------------
 (defn md-letter [(c : I32)] : I32
   (cond (>= c 97) (- c 61) (>= c 65) (- c 55) (>= c 48) (- c 48) (= c 43) 62 :else 63))
 (defn md-i16 [(a : I32)] : F32
   (let [v (bit-or (load8 a) (shl (load8 (+ a 1)) 8))] (f32 (if (>= v 32768) (- v 65536) v))))
-(defn md-joint-at [(j : I32)] : I32 (+ (+ (md-data) (rd-at-joints)) (* j 7)))
-(defn md-offset [(j : I32) (k : I32)] : F32 (* (md-i16 (+ (md-joint-at j) (+ 1 (* k 2)))) 0.00005))
-(defn md-load! [] : Unit
-  (let [out (md-data)]
-    (dotimes [p (rd-parts)]
-      (let [s (rd-part p)
-            n (rd-part-len p)]
+(defn md-joint-at [(j : I32)] : I32 (+ (+ (md-data) (md-at-joints)) (* j 7)))
+(defn md-offset [(j : I32) (k : I32)] : F32 (* (md-i16 (+ (md-joint-at j) (+ 1 (* k 2)))) (md-unit)))
+(defn md-load! [] : Unit (do (md-mesh! 1) (md-unpack!) (md-mesh! 0) (md-unpack!)))
+(defn md-unpack! [] : Unit
+  (let [out (md-data) rap (md-raptor?)]
+    (dotimes [p (if rap (rd-parts) (sd-parts))]
+      (let [s (if rap (rd-part p) (sd-part p))
+            n (if rap (rd-part-len p) (sd-part-len p))]
         (loop [i 0]
           (when (< i n)
             (let [v (bit-or (bit-or (md-letter (load8 (+ s i))) (shl (md-letter (load8 (+ s (+ i 1)))) 6))
@@ -32,7 +56,7 @@
               (store8! out (bit-and v 255)) (store8! (+ out 1) (bit-and (shr v 8) 255)) (store8! (+ out 2) (bit-and (shr v 16) 255))
               (set! out (+ out 3)))
             (recur (+ i 4))))))
-    (dotimes [j (rd-joints)]
+    (dotimes [j (md-joints)]
       (let [p (load8 (md-joint-at j))]
         (dotimes [k 3]
           (md-kf! (+ (md-rest) (* j 12)) k (+ (md-offset j k) (if (= p 255) 0.0 (md-kf (+ (md-rest) (* p 12)) k)))))))))
@@ -45,20 +69,23 @@
 (defn md-w [(x : F32) (y : F32) (z : F32)] : F32 (sqrt (fmax2 0.0 (- 1.0 (+ (+ (* x x) (* y y)) (* z z))))))
 
 ;; clip c at t ms, into slot s: between its two nearest keys
+(defn md-carry [] : I32 116)          ; where a pose keeps what he carries: three F32 after the last joint's
 (defn md-sample! [(s : I32) (c : I32) (t : F32)] : Unit
-  (let [n (rc-keys c)
-        (len : F32) (f32 (rc-ms c))
-        (tt : F32) (if (= (rc-loop c) 1) (- t (* len (floor (/ t len)))) (clamp-f t 0.0 len))
+  (let [n (md-keys c)
+        (len : F32) (f32 (md-ms c))
+        (tt : F32) (if (= (md-loop c) 1) (- t (* len (floor (/ t len)))) (clamp-f t 0.0 len))
         (p : F32) (* (/ tt len) (f32 (- n 1)))
         k (clamp-i (i32 p) 0 (- n 2))
         (u : F32) (clamp-f (- p (f32 k)) 0.0 1.0)
-        size (+ 6 (* 6 (rd-joints)))
-        a (+ (+ (md-data) (rd-at-keys)) (* (+ (rc-first c) k) size))
+        m (md-joints) all (+ 6 (* 6 m)) size (+ all (if (>= (md-prop) 0) 6 0)) (un : F32) (md-unit)
+        a (+ (+ (md-data) (md-at-keys)) (* (+ (md-first c) k) size))
         b (+ a size)
         o (md-slot s)]
     (dotimes [i 3]
-      (md-kf! o i (* 0.00005 (+ (* (- 1.0 u) (md-i16 (+ a (* i 2)))) (* u (md-i16 (+ b (* i 2))))))))
-    (dotimes [j (rd-joints)]
+      (md-kf! o i (* un (+ (* (- 1.0 u) (md-i16 (+ a (* i 2)))) (* u (md-i16 (+ b (* i 2))))))))
+    (when (> size all)
+      (dotimes [i 3] (md-kf! o (+ (md-carry) i) (* un (+ (* (- 1.0 u) (md-i16 (+ a (+ all (* i 2))))) (* u (md-i16 (+ b (+ all (* i 2))))))))))
+    (dotimes [j m]
       (let [pa (+ a (+ 6 (* j 6)))
             pb (+ b (+ 6 (* j 6)))
             (s1 : F32) 0.0000305185
@@ -73,19 +100,20 @@
 (defn md-blend! [(w : F32)] : Unit
   (let [a (md-slot 1) b (md-slot 0) (h : F32) (- 1.0 w)]
     (dotimes [i 3] (md-kf! b i (+ (* h (md-kf a i)) (* w (md-kf b i)))))
-    (dotimes [j (rd-joints)]
+    (when (>= (md-prop) 0) (dotimes [i 3] (let [k (+ (md-carry) i)] (md-kf! b k (+ (* h (md-kf a k)) (* w (md-kf b k)))))))
+    (dotimes [j (md-joints)]
       (let [pa (+ a (+ 16 (* j 16))) pb (+ b (+ 16 (* j 16)))
             (d : F32) (+ (+ (* (md-kf pa 0) (md-kf pb 0)) (* (md-kf pa 1) (md-kf pb 1))) (+ (* (md-kf pa 2) (md-kf pb 2)) (* (md-kf pa 3) (md-kf pb 3))))
             (g : F32) (if (< d 0.0) (- 0.0 h) h)]
         (md-q! pb (+ (* g (md-kf pa 0)) (* w (md-kf pb 0))) (+ (* g (md-kf pa 1)) (* w (md-kf pb 1)))
                   (+ (* g (md-kf pa 2)) (* w (md-kf pb 2))) (+ (* g (md-kf pa 3)) (* w (md-kf pb 3))))))))
 
-;; slot 1 laid over slot 0, w of it: every joint, or only from the hips up (what bites and claws, while the legs go on running)
-(defn md-upper? [(j : I32)] : Bool (or (and (>= j 2) (<= j 7)) (or (and (>= j 11) (<= j 14)) (and (>= j 20) (<= j 23)))))
+;; slot 1 laid over slot 0, w of it: every joint, or only from the hips up
 (defn md-lay! [(w : F32) (all : Bool)] : Unit
   (let [a (md-slot 1) b (md-slot 0) (h : F32) (- 1.0 w)]
     (when all (dotimes [i 3] (md-kf! b i (+ (* w (md-kf a i)) (* h (md-kf b i))))))
-    (dotimes [j (rd-joints)]
+    (when (and all (>= (md-prop) 0)) (dotimes [i 3] (let [k (+ (md-carry) i)] (md-kf! b k (+ (* w (md-kf a k)) (* h (md-kf b k)))))))
+    (dotimes [j (md-joints)]
       (when (or all (md-upper? j))
         (let [pa (+ a (+ 16 (* j 16))) pb (+ b (+ 16 (* j 16)))
               (d : F32) (+ (+ (* (md-kf pa 0) (md-kf pb 0)) (* (md-kf pa 1) (md-kf pb 1))) (+ (* (md-kf pa 2) (md-kf pb 2)) (* (md-kf pa 3) (md-kf pb 3))))
@@ -108,15 +136,15 @@
 ;; ---- where every joint is -------------------------------------------------------------------------------------------------------------------------
 (defn md-jm [(j : I32)] : I32 (+ (md-joint) (* j 48)))
 (defn md-build! [] : Unit
-  (dotimes [j (rd-joints)]
+  (dotimes [j (md-joints)]
     (let [q (+ (md-slot 0) (+ 16 (* j 16)))
           (x : F32) (md-kf q 0) (y : F32) (md-kf q 1) (z : F32) (md-kf q 2) (w : F32) (md-kf q 3)
           m (md-jm j)
           p (load8 (md-joint-at j))
-          hips (= j (rd-hips))
-          (tx : F32) (if hips (md-kf (md-slot 0) 0) (md-offset j 0))
-          (ty : F32) (if hips (md-kf (md-slot 0) 1) (md-offset j 1))
-          (tz : F32) (if hips (md-kf (md-slot 0) 2) (md-offset j 2))
+          moves (or (= j (md-hips)) (= j (md-prop))) at (if (= j (md-hips)) 0 (md-carry))
+          (tx : F32) (if moves (md-kf (md-slot 0) at) (md-offset j 0))
+          (ty : F32) (if moves (md-kf (md-slot 0) (+ at 1)) (md-offset j 1))
+          (tz : F32) (if moves (md-kf (md-slot 0) (+ at 2)) (md-offset j 2))
           (a0 : F32) (- 1.0 (* 2.0 (+ (* y y) (* z z)))) (a1 : F32) (* 2.0 (- (* x y) (* z w))) (a2 : F32) (* 2.0 (+ (* x z) (* y w)))
           (a3 : F32) (* 2.0 (+ (* x y) (* z w))) (a4 : F32) (- 1.0 (* 2.0 (+ (* x x) (* z z)))) (a5 : F32) (* 2.0 (- (* y z) (* x w)))
           (a6 : F32) (* 2.0 (- (* x z) (* y w))) (a7 : F32) (* 2.0 (+ (* y z) (* x w))) (a8 : F32) (- 1.0 (* 2.0 (+ (* x x) (* y y))))]
@@ -132,20 +160,20 @@
                 (md-kf! m (+ 9 r) (+ (md-kf o (+ 9 r)) (+ (+ (* e tx) (* f ty)) (* g tz)))))))))))
 
 ;; ---- every corner, in the world: scaled, tipped back by `pitch` and over by `roll` about a point `pivot` up, then turned and put down ----------------
-(defn md-corner [(c : I32)] : I32 (+ (md-data) (* c 9)))
 (defn md-place! [(x : F32) (y : F32) (z : F32) (yaw : F32) (scale : F32) (pitch : F32) (roll : F32) (pivot : F32)] : Unit
   (let [(r : F32) (* (- 0.0 yaw) 0.0174533) (c : F32) (cosf r) (s : F32) (sinf r)
-        (cp : F32) (cosf pitch) (sp : F32) (sinf pitch) (cr : F32) (cosf roll) (sr : F32) (sinf roll)]
-    (dotimes [i (rd-corners)]
-      (let [a (md-corner i)
-            (vx : F32) (* 0.00005 (md-i16 a)) (vy : F32) (* 0.00005 (md-i16 (+ a 2))) (vz : F32) (* 0.00005 (md-i16 (+ a 4)))
+        (cp : F32) (cosf pitch) (sp : F32) (sinf pitch) (cr : F32) (cosf roll) (sr : F32) (sinf roll)
+        n (md-corners) first (+ (md-data) (if (= (gi (g-md-mesh)) 2) (sd-at-corners2) 0)) (un : F32) (md-unit) rest (md-rest)]
+    (dotimes [i n]
+      (let [a (+ first (* i 9))
+            (vx : F32) (* un (md-i16 a)) (vy : F32) (* un (md-i16 (+ a 2))) (vz : F32) (* un (md-i16 (+ a 4)))
             (px : F32) 0.0 (py : F32) 0.0 (pz : F32) 0.0]
         (dotimes [k 2]
           (let [j (load8 (+ a (+ 6 k)))
                 (w1 : F32) (* (f32 (load8 (+ a 8))) 0.00392157)
                 (w : F32) (if (= k 0) w1 (- 1.0 w1))]
             (when (> w 0.001)
-              (let [m (md-jm j) q (+ (md-rest) (* j 12))
+              (let [m (md-jm j) q (+ rest (* j 12))
                     (ux : F32) (- vx (md-kf q 0)) (uy : F32) (- vy (md-kf q 1)) (uz : F32) (- vz (md-kf q 2))]
                 (set! px (+ px (* w (+ (md-kf m 9) (+ (+ (* (md-kf m 0) ux) (* (md-kf m 1) uy)) (* (md-kf m 2) uz))))))
                 (set! py (+ py (* w (+ (md-kf m 10) (+ (+ (* (md-kf m 3) ux) (* (md-kf m 4) uy)) (* (md-kf m 5) uz))))))
@@ -166,11 +194,14 @@
     (rf! k (+ x (* scale (+ (* c (- 0.0 sx)) (* s rz))))) (rf! (+ k 1) (+ y (* scale sy))) (rf! (+ k 2) (+ z (* scale (- (* s (- 0.0 sx)) (* c rz)))))))
 
 (defn g-md-tint [] : I32 861)          ; a colour laid over the animal's own, 0 none: the ones that are not you
-;; (with a top byte of 254 the colour is all there is: a statue)
-(defn md-color [(k : I32)] : I32 (let [t (gi (g-md-tint))] (cond (= t 0) (rd-color k) (= (ushr t 24) 254) (shade (bit-or t (opaque)) (+ 200 (* 14 (bit-and k 3)))) :else (mix (rd-color k) t 150))))
+;; (with a top byte of 254 the colour is all there is: a statue. With 253 it is the shark's stripes, gills and eyes that burn in it: Berserk)
+(defn g-md-much [] : I32 893)         ; how much of it, of 255; 0: 150
+(defn md-color [(k : I32)] : I32
+  (let [t (gi (g-md-tint)) c (if (md-raptor?) (rd-color k) (sd-color k)) much (gi (g-md-much))]
+    (cond (= t 0) c (= (ushr t 24) 254) (shade (bit-or t (opaque)) (+ 200 (* 14 (bit-and k 3)))) (= (ushr t 24) 253) (if (or (= k 1) (or (= k 5) (= k 6))) (mix c (bit-or t (opaque)) much) c) :else (mix c t (if (= much 0) 150 much)))))
 (defn md-draw! [] : Unit
-  (dotimes [f (rd-faces)]
-    (let [e (+ (+ (md-data) (rd-at-faces)) (* f 4))
+  (dotimes [f (md-faces)]
+    (let [e (+ (+ (md-data) (md-at-faces)) (* f 4))
           a (+ (md-at) (* (load8 e) 12)) b (+ (md-at) (* (load8 (+ e 1)) 12)) c (+ (md-at) (* (load8 (+ e 2)) 12))
           (ax : F32) (md-kf a 0) (ay : F32) (md-kf a 1) (az : F32) (md-kf a 2)
           (ux : F32) (- (md-kf b 0) ax) (uy : F32) (- (md-kf b 1) ay) (uz : F32) (- (md-kf b 2) az)

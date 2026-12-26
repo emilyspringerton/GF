@@ -134,15 +134,21 @@
           (md-lay! (arcl-smooth w) still)
           (if still w 0.0)))))
 
-;; how far its nose would be in a wall
-(defn ra-crowded [(p : I32) (x : F32) (y : F32) (z : F32)] : F32
+;; how far its nose, so long, would be in a wall
+(defn ra-crowded [(p : I32) (x : F32) (y : F32) (z : F32) (nose : F32)] : F32
   (let [(dx : F32) (fwd-x (apf p (ra-yaw))) (dz : F32) (fwd-z (apf p (ra-yaw)))
-        (near : F32) (ra-nose)]
+        (near : F32) nose]
     (dotimes [k 3]
       (when (> (arw-face! x (+ y (case k 0 1.6 1 3.2 4.6)) z dx dz near) 0) (set! near (gf (g-arw-t)))))
-    (- (ra-nose) near)))
+    (- nose near)))
+;; the first picture of him, or of somebody else than the last time (tag 1 the raptor, 2 the shark): nothing to ease over from
+(defn ra-fresh! [(p : I32) (tag : F32) (idle : I32)] : Unit
+  (when (!= (apf p 30) tag)
+    (dotimes [k 14] (apf! p (+ 18 k) 0.0))
+    (apf! p 30 tag) (apf! p (ra-clip) (f32 idle)) (apf! p (ra-was) (f32 idle)) (apf! p (ra-yaw) (p-yaw p)) (apf! p (ra-aim) (p-yaw p)) (apf! p (ra-mix) 1.0)))
 
-(defn ra-draw! [(p : I32) (alpha : F32)] : Unit
+(defn ra-draw! [(p : I32) (alpha : F32)] : Unit (if (and (= p 0) (= (who-shown) 2)) (sk-draw! alpha) (ra-draws! p alpha)))
+(defn ra-draws! [(p : I32) (alpha : F32)] : Unit
   (let [(y : F32) (+ (lerp-pos p 1 alpha) (if (and (= p 0) (driving?)) (if (in-boat?) 0.2 (car-sit (ri (rw-car)))) 0.0))
         st (abi p (ab-st))
         busy (!= st (st-foot))
@@ -151,13 +157,12 @@
         (x : F32) (+ (gf (g-aro-x)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rx))) 0.0)) (z : F32) (+ (gf (g-aro-z)) (if (= st (st-cover)) (* (rf (cv-out)) (rf (cv-rz))) 0.0))
         (speed : F32) (if (= st (st-cover)) (rf (cv-go)) (len2 (p-vx p) (p-vz p)))
         (t : F32) (/ (+ (f32 (max-i 0 (- (abi p (ab-k)) 1))) alpha) (f32 (max-i 1 (abi p (ab-n)))))]
-    (when (= (apf p 30) 0.0)
-      (do (apf! p 30 1.0) (apf! p (ra-yaw) (p-yaw p)) (apf! p (ra-aim) (p-yaw p)) (apf! p (ra-mix) 1.0)))
+    (ra-fresh! p 1.0 (rc-idle-stand))
     (ra-heading! p speed)
     (let [(lift : F32) (ra-pose! p t y speed)
           c (i32 (apf p (ra-clip)))
           climbing (and (= st (st-up)) (= c (rc-climb)))
-          (back : F32) (cond climbing 1.15 (= st (st-over)) 0.0 (= st (st-up)) 0.6 :else (ra-crowded p x y z))]
+          (back : F32) (cond climbing 1.15 (= st (st-over)) 0.0 (= st (st-up)) 0.6 :else (ra-crowded p x y z (ra-nose)))]
       (ra-to! p (ra-back) back (if busy 60.0 70.0))
       (apf! p (ra-mix) (fmin2 1.0 (+ (apf p (ra-mix)) (/ (gf (g-ra-dt)) (if busy 90.0 130.0)))))
       (md-sample! 0 c (apf p (ra-t)))
@@ -174,7 +179,8 @@
         (md-draw!)))))
 
 ;; down for good: the engine draws nobody who is dead, so the run does (ar_show.prn). Where he fell, or under it if that was in the air
-(defn ra-dead! [(alpha : F32)] : Unit
+(defn ra-dead! [(alpha : F32)] : Unit (if (= (who-shown) 2) (sk-dead! alpha) (ra-lies! alpha)))
+(defn ra-lies! [(alpha : F32)] : Unit
   (let [ms (- (now) (ri (rw-end-ms))) (t : F32) (+ (f32 ms) (* 16.0 alpha)) (x : F32) (p-x 0) (z : F32) (p-z 0) (floor : F32) (arw-floor x z (+ (p-y 0) 0.8)) (y : F32) (fmax2 floor (- (p-y 0) (* 0.00007 (* t t))))]
     (when (not (driving?))
       (md-sample! 0 (rc-death) (fmin2 t (- (f32 (rc-ms (rc-death))) 20.0)))
