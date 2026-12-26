@@ -138,12 +138,12 @@ def make(rig):
         return pose(B, side=-30-6*c, low=.05+.035*c, back=.05+.03*go, over=-.02, lean=16+4*go, twist=16, fl=foot(B, .0, .17, -24), fr=ground(x, z, -12, ph, y), headw=(6, 0, 0), jaw=8,
                     armL=dict(REST, u=(.50, -.78, -.40*c), f=(.25, -.55, .75), h=(0, -.3, .9)), armR=dict(REST, u=(.50, -.78, .48*c), f=(.25, -.55, .75), h=(0, -.3, .9)), **sw(p, 10, .1))
 
-    @clip('skate_cruise', 2.2, True, 'rolls along, carving from side to side')
+    @clip('skate_cruise', 2.2, True, 'rolls along, carving from side to side; any speed will do', 3.0)
     def _(t):
         p = t/2.2; w = sn(p); q = sn(p-.10); B = tilt(yaw=5*q, roll=8*w)
         return pose(B, side=-66+3*q, low=.10-.018*np.cos(4*np.pi*p), over=.050*w, lean=9, twist=34+5*q, roll=-4*w, headw=(6, 0, -4*w), jaw=7, armL=dict(REST, u=(.74, -.56-.10*w, .22), f=(.52, -.40, .66), h=(.2, -.25, .9), curl=16), armR=dict(REST, u=(.78, -.52+.12*w, -.20), f=(.62, -.52, .40), h=(.3, -.4, .8), curl=16), **sw(p, 13, .15))
 
-    @clip('skate_tuck', .8, True, 'low and fast, arms back')
+    @clip('skate_tuck', .8, True, 'low and fast, arms back; any speed will do', 4.6)
     def _(t):
         p = t/.8; b = sn(2*p); B = tilt(roll=1.6*sn(p))
         return pose(B, side=-58, low=.235+.012*b, back=.03, lean=34, twist=24, headw=(4, 0, 0), jaw=13+3*b, armL=dict(REST, u=(.30, -.55, -.80), f=(.16, -.42, -.88), h=(.1, -.3, -.9), curl=30), armR=dict(REST, u=(.36, -.50, -.80), f=(.20, -.40, -.88), h=(.1, -.3, -.9), curl=30), tail1=(10+2*b, 5*sn(p), 0), tail2=(4, 8*sn(p-.1), 0))
@@ -159,7 +159,7 @@ def make(rig):
         k = lambda *a: k_(t, *a); r = 360*k((0, 0), (.12, 0), (.34, .5), (.56, 1), (.8, 1)); u = k((0, 0), (.13, .72), (.34, 1), (.52, .74), (.66, 0), (.8, 0)); c = np.array([0, .07, 0]); R = E(-6*u, 0, r); B = (R, c-R @ c+np.array([0, .20*u, 0])); flat = tilt(t=(0, .20*u, 0))
         P = pose(flat, side=-62, low=.06+.14*u, lean=10+12*u, twist=28, headw=(12, 0, 0), jaw=4+16*u, fl=foot(flat, -.03, .265, -50, lift=.17*u, heel=18*u), fr=foot(flat, .03, -.275, -78, lift=.14*u, heel=12*u), armL=dict(REST, u=(.92, -.10+.35*u, .1), f=(.74, .1, .6), h=(.4, .2, .8), curl=6), armR=dict(REST, u=(.92, -.10+.30*u, -.12), f=(.78, .1, .5), h=(.4, .2, .8), curl=6), tail1=(-6+18*u, 0, 0)); P['B'] = B; return P
 
-    @clip('skate_charge', .4, True, 'all the way down over the nose, jaws open')
+    @clip('skate_charge', .4, True, 'all the way down over the nose, jaws open', 9.0)
     def _(t):
         p = t/.4; b = sn(p); B = tilt(pitch=-2)
         return pose(B, side=-40, low=.24+.01*b, back=.13, lean=40, twist=16, headw=(-2, 0, 0), jaw=44+4*b, armL=dict(REST, u=(.62, -.18, .76), f=(.10, -.05, .99), h=(0, .15, .98), curl=-8), armR=dict(REST, u=(.70, .10, -.70), f=(.62, .38, -.68), h=(.5, .5, -.6), curl=-8), fr=foot(B, .01, -.30, -66, heel=22), tail1=(16+2*b, 0, 0), tail2=(10, 4*b, 0))
@@ -195,7 +195,7 @@ def make(rig):
         k = lambda *a: k_(t, *a); u = k((0, 0), (.14, -.4), (.34, 1), (.72, 1), (1.1, 0)); sh = np.sin(t*2*np.pi*9)*k((.28, 0), (.36, 1), (.7, .8), (.82, 0)); B = tilt(roll=2.5*sh, pitch=5*max(0, u), at=BACK); r = dict(u=(.62, -.72, .12), f=(.40, -.62, .55)); A = arm(t, (0, r), (.16, dict(u=(.35, -.6, .7), f=(-.4, -.1, .9), curl=50)), (.36, dict(u=(.95, .08, -.30), f=(.70, .64, .30), h=(.3, .8, .5), curl=-16)), (.72, dict(u=(.95, .12, -.30), f=(.70, .66, .28), h=(.3, .8, .5), curl=-16)), (1.1, r))
         return pose(B, side=-52, low=.04+.08*max(0, u)-.12*min(0, u), lean=6-22*u, twist=30+4*sh, headw=(5-44*max(0, u)-10*min(0, u), 5*sh, 3*sh), jaw=k((0, 4), (.2, 10), (.36, 56), (.72, 54), (1.1, 4)), armL=A, armR=A, tail1=(-6-4*u, 6*sh, 0), tail2=(-4+4*u, 9*sh, 0))
 
-    @clip('skate_powerslide', .6, True, 'the board across the way he goes, a hand on the ground')
+    @clip('skate_powerslide', .6, True, 'the board across the way he goes, a hand on the ground', 4.0)
     def _(t):
         p = t/.6; b = sn(2*p); B = tilt(yaw=72, roll=-9+1.2*b)
         return pose(B, side=4, low=.33+.008*b, over=0., back=-.20, lean=30, twist=-10, roll=0, headw=(8, 0, 0), jaw=24, fl=foot(B, .02, .265, -62), fr=foot(B, .02, -.265, -80), armL=dict(REST, u=(.80, -.10, .52), f=(.60, .05, .80), h=(.2, .1, .9), curl=2), armR=dict(REST, u=(.62, -.62, -.48), f=(.42, -.86, -.30), h=(.2, -.95, -.1), curl=-4), tail1=(6+2*b, 8, 0), tail2=(4, 10+3*b, 0))
@@ -205,7 +205,7 @@ def make(rig):
         p = t/2.4; b = sn(p); B = tilt()
         return pose(B, side=-54, low=.36+.006*b, back=.03, lean=30, twist=28, headw=(4-b, 14*sn(p), 0), jaw=8+3*b, fr=foot(B, .01, -.265, -66, heel=26), armL=dict(REST, u=(.44, -.80, .42), f=(.10, -.92, .36), h=(0, -.7, .7), curl=6), armR=dict(REST, u=(.62, -.60, .10), f=(.10, -.40, .90), h=(0, -.3, .9), curl=14), tail1=(6, 6*b, 0), tail2=(2, 8*sn(p-.1), 0))
 
-    @clip('swim', 1.0, True, 'a shark in the water, his board on his back')
+    @clip('swim', 1.0, True, 'a shark in the water, his board on his back', 1.6)
     def _(t):
         p = t; w = sn(p); f = lambda q: 12*sn(q); fin = lambda q: dict(u=(.82, -.55, -.06+.05*sn(q)), f=(.70, -.70, -.10+.06*sn(q)), h=(.55, -.83, 0), curl=2)
         P = dict(hip=(0, -.25, 0), hips=(76, 9*sn(p+.05), 0), spine=(-4, -7*sn(p-.05), 0), chest=(-6, -7*sn(p-.12), 0), neck=(-22, 5*w, 0), head=(-28, 4*w, 0), jaw=8, tail1=(-32, 20*sn(p-.15), 0), tail2=(-8, 30*sn(p-.3), 0), armL=fin(p), armR=fin(p+.5))
