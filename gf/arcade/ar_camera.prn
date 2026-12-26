@@ -53,7 +53,19 @@
 (defn arv-live? [] : Bool (and (!= (gi (g-ar-on)) 0) (= (gi (g-mode)) 5)))
 (defn arv-tp? [] : Bool (and (arv-live?) (= (gi (g-arv-fp)) 0)))
 (defn arv-top? [] : Bool (!= (gi (g-arv-view)) 1))
-(defn arv-held? [] : Bool (or (right-down?) (!= (gi (g-arv-hold)) 0)))
+;; the arrow keys turn the camera alone, so that he can run on and look behind him; Num Lock keeps him going (World of Warcraft's, both)
+(defn g-arv-auto [] : I32 883)        ; 1 = going on by himself
+(defn g-arv-look [] : I32 884)        ; 1 = the arrows have turned the camera off his back (third person: he does not face where it looks)
+(defn g-arv-ylast [] : I32 885)       ; F32: the camera's yaw when the last tick was done with it: what is different now is the mouse's
+(defn g-arv-rode [] : I32 886)        ; 1 = he was in a car last tick
+(defn kc-numlock [] : I32 144)
+(defn arv-arrow-x [] : F32 (- (bool-f (key-down? (kc-right))) (bool-f (key-down? (kc-left)))))
+(defn arv-arrow-y [] : F32 (- (bool-f (key-down? (kc-up))) (bool-f (key-down? (kc-down)))))
+(defn arv-arrows? [] : Bool (or (!= (arv-arrow-x) 0.0) (!= (arv-arrow-y) 0.0)))
+(defn arv-held? [] : Bool (or (arv-arrows?) (or (right-down?) (!= (gi (g-arv-hold)) 0))))
+(defn arv-auto! [(on : Bool)] : Unit
+  (when (!= (b2i on) (gi (g-arv-auto)))
+    (do (gi! (g-arv-auto) (b2i on)) (when (rw-on?) (toast! 58 (b2i on))))))
 (defn arv-dyaw [(a : F32) (b : F32)] : F32
   (let [(d : F32) (norm-yaw (- b a))] (if (> d 180.0) (- d 360.0) d)))
 ;; the engine levelled the camera (a respawn): a pitch of exactly 0, not a drag
@@ -77,7 +89,7 @@
 
 (defn arv-reset! [] : Unit
   (let [v (if (= (gi (g-arv-fov)) 0) 0 (arv-now))]                                  ; a new run keeps the view you chose
-    (gi! (g-arv-stuck) 0) (gf! (g-arv-hyaw) 0.0) (gf! (g-arv-free) 1000.0) (gi! (g-arv-stick) 0)
+    (gi! (g-arv-stuck) 0) (gf! (g-arv-hyaw) 0.0) (gf! (g-arv-free) 1000.0) (gi! (g-arv-stick) 0) (gi! (g-arv-auto) 0) (gi! (g-arv-look) 0)
     (gf! (g-arv-fov) 75.0) (gf! (g-arv-eye) (arv-focus))
     (gi! (g-arv-fp) (if (= v 2) 1 0))
     (arv-set! v)
@@ -128,9 +140,11 @@
 ;; through his own eyes, where the engine always had them
 (defn arv-eyes! [(alpha : F32)] : Bool
   (do (arv-stand! alpha)
-      (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (if (!= (p-crouching 0) 0) 1.6 (c-eye-height)) (gf (g-arv-eye))))))
+      (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (cond (in-boat?) 6.0 (driving?) (car-eye-y (ri (rw-car))) (!= (p-crouching 0) 0) 1.6 :else (c-eye-height)) (gf (g-arv-eye))))))
       (gf! (g-arv-fov) (+ (gf (g-arv-fov)) (* 0.10 (- (if (!= (abi 0 (ab-run)) 0) (f32 (run-view-fov)) 75.0) (gf (g-arv-fov))))))
       (gf! (g-fov) (gf (g-arv-fov)))
+      (when (and (driving?) (not (in-boat?)))
+        (let [c (ri (rw-car)) (e : F32) (car-eye-z c)] (gf! (g-aro-x) (+ (gf (g-aro-x)) (* e (fwd-x (cf c (c-yaw)))))) (gf! (g-aro-z) (+ (gf (g-aro-z)) (* e (fwd-z (cf c (c-yaw))))))))
       (set-camera! (gf (g-aro-x)) (if (swimming?) (sea-eye (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z))) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye)))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
       true))
 ;; with a gun out the view hangs over his right shoulder, so that he does not stand in front of what he shoots at; not into a wall
@@ -238,6 +252,40 @@
           (do (gi! (g-arv-turned) 1) (gi! (g-arv-dest) 0)
               (gf! (g-arv-hyaw) (norm-yaw (- (gf (g-arv-hyaw)) (* turn (arv-turn)))))
               (when (not (arv-top?)) (gf! (g-cam-yaw) (norm-yaw (- (gf (g-cam-yaw)) (* turn (arv-turn))))))))))))      ; (top-down it eases round after him)
+;; Num Lock: on by himself until you press it again, or W or S, or pull the stick, or hold both mouse buttons, or there is something to hide
+;; behind, or he falls, or gets in or out of a car
+(defn arv-auto-cmd! [] : Unit
+  (when (arv-live?)
+    (let [rides (b2i (driving?))]
+      (when (or (or (key-hit? (kc-w)) (key-hit? (kc-s)))
+                (or (or (> (fabs (any-pad-axis 2)) 0.5) (!= (gi (g-arv-run)) 0))
+                    (or (or (covered?) (not (alive? 0))) (or (= (gi (g-arv-dest)) 1) (!= rides (gi (g-arv-rode)))))))
+        (arv-auto! false))
+      (when (key-hit? (kc-numlock)) (do (arv-auto! (= (gi (g-arv-auto)) 0)) (gi! (g-arv-dest) 0)))
+      (gi! (g-arv-rode) rides)
+      (when (!= (gi (g-arv-auto)) 0) (gf! (g-cmd-fwd) 1.0)))))
+;; the arrows. In third person he goes on the way he was going while the camera is off his back; the mouse then turns them both if he is moving,
+;; and has the camera to itself again if he stands
+(defn arv-arrow-cmd! [] : Unit
+  (when (arv-live?)
+    (let [(x : F32) (arv-arrow-x) (y : F32) (arv-arrow-y) goes (or (!= (gf (g-cmd-fwd)) 0.0) (!= (gf (g-cmd-str)) 0.0))
+          (by : F32) (arv-dyaw (gf (g-arv-ylast)) (gf (g-cam-yaw)))]
+      (when (!= (gi (g-arv-look)) 0)
+        (cond (or (not (arv-tp?)) (or (arv-top?) (or (driving?) (or (covered?) (or (!= (gi (g-arv-steer)) 0) (!= (gi (g-arv-run)) 0)))))) (gi! (g-arv-look) 0)
+              (or (= by 0.0) (!= (gi (g-arv-hold)) 0)) unit
+              goes (gf! (g-arv-hyaw) (norm-yaw (+ (gf (g-arv-hyaw)) by)))
+              :else (gi! (g-arv-look) 0)))
+      (when (!= x 0.0)
+        (do (when (and (arv-tp?) (and (= (gi (g-arv-look)) 0) (not (arv-top?))))
+              (do (gi! (g-arv-look) 1) (when goes (gf! (g-arv-hyaw) (gf (g-cam-yaw))))))
+            (gf! (g-cam-yaw) (norm-yaw (- (gf (g-cam-yaw)) (* x (arv-turn)))))))
+      (when (!= y 0.0) (gf! (g-cam-pitch) (clamp-f (+ (gf (g-cam-pitch)) (* y 1.4)) (arv-pitch-min) (if (arv-tp?) (arv-pitch-max) 85.0)))))))
+;; ... and when you let go of them and he is on his way, it comes back behind him
+(defn arv-look-back! [] : Unit
+  (do (when (and (!= (gi (g-arv-look)) 0) (and (not (arv-held?)) (or (!= (gf (g-cmd-fwd)) 0.0) (!= (gf (g-cmd-str)) 0.0))))
+        (let [(off : F32) (arv-dyaw (gf (g-cam-yaw)) (gf (g-arv-hyaw)))]
+          (if (< (fabs off) 0.5) (gi! (g-arv-look) 0) (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) (* (arv-lag) off)))))))
+      (gf! (g-arv-ylast) (gf (g-cam-yaw)))))
 ;; ... and the camera swings in behind him
 (defn arv-top-follow! [] : Unit
   (when (and (= (gi (g-arv-view)) 0) (arv-tp?))
@@ -259,7 +307,7 @@
 (defn arv-walk-cmd! [] : Unit
   (when (arv-tp?)
     (let [wasd (b2i (or (!= (gf (g-cmd-fwd)) 0.0) (!= (gf (g-cmd-str)) 0.0)))]
-      (when (and (= wasd 1) (not (arv-top?))) (gf! (g-arv-hyaw) (gf (g-cam-yaw))))
+      (when (and (= wasd 1) (and (not (arv-top?)) (= (gi (g-arv-look)) 0))) (gf! (g-arv-hyaw) (gf (g-cam-yaw))))
       (when (= (gi (g-arv-dest)) 1)
         (let [(dx : F32) (- (gf (g-arv-dx)) (p-x 0))
               (dz : F32) (- (gf (g-arv-dz)) (p-z 0))
@@ -287,6 +335,7 @@
   (do
     (when (key-hit? (kc-v)) (sp-view-next))
     (arv-run-key!)
+    (arv-auto-cmd!)
     (arv-keys-cmd!)
     ;; Shift runs here, it does not kneel; and there is nothing to shoot with yet (movement first)
     (gi! (g-cmd-crouch) (b2i (or (or (key-down? (kc-ctrl)) (key-hit? (kc-c))) (or (key-down? (kc-c)) (any-pad-btn? (pb-b))))))
@@ -295,10 +344,12 @@
         (do (gi! (g-cmd-fire) 0) (gi! (g-cmd-ability) 0) (gi! (g-cmd-reload) 0)))
     (when (!= (p-weapon 0) (w-katana)) (gi! (g-cmd-ability) 0))
     (gi! (g-zoom) 0)
+    (arv-arrow-cmd!)
     (arv-run-cmd!)
     (arv-steer-cmd!)
     (arv-walk-cmd!)
-    (arv-top-follow!)))
+    (arv-top-follow!)
+    (arv-look-back!)))
 
 (defn mod-cmd-yaw! [] : F32 (if (or (!= (gi (g-ar-demo)) 0) (arv-tp?)) (gf (g-arv-hyaw)) (gf (g-cam-yaw))))
 (defn mod-cmd-pitch! [] : F32 (if (arv-tp?) 0.0 (gf (g-cam-pitch))))

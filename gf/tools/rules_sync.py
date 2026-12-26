@@ -9,7 +9,7 @@ flat, (cond (a) x :else y). See docs/PARENA_GAPS.md. Nothing in gf/arcade/rules/
 """
 import hashlib, pathlib, re, subprocess, sys
 HERE = pathlib.Path(__file__).resolve().parents[1] / "arcade" / "rules"
-FILES = "bigo_city_rules bigo_run_rules bigo_rig_rules bigo_duck_rules bigo_hound_rules bigo_raptor_rules bigo_rival_rules taxi_rules zombie_director_rules bow_rules bigo_water_rules bigo_isle_rules".split()
+FILES = "bigo_city_rules bigo_run_rules bigo_rig_rules bigo_duck_rules bigo_hound_rules bigo_raptor_rules bigo_rival_rules taxi_rules zombie_director_rules bow_rules bigo_water_rules bigo_isle_rules street_car_rules".split()
 
 def read(s, i=0):
     """text -> list of nodes; a node is a str (an atom, a comment or space, kept as it was) or a list"""

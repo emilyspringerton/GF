@@ -141,16 +141,11 @@
         unit))))
 
 (defn car-draw! [(c : I32) (alpha : F32)] : Unit
-  (let [(x : F32) (lerp (cf c (c-px)) (cf c (c-x)) alpha) (y : F32) (lerp (cf c (c-py)) (cf c (c-y)) alpha) (z : F32) (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (yaw : F32) (+ (cf c (c-pyaw)) (* alpha (arv-dyaw (cf c (c-pyaw)) (cf c (c-yaw))))) wreck (= (ci c (c-on)) 2)
-        col (if wreck (rgb 44 40 40) (ci c (c-col))) glass (if wreck (rgb 24 22 24) (rgb 60 84 104)) tyre (rgb 30 30 34)]
+  (let [(x : F32) (lerp (cf c (c-px)) (cf c (c-x)) alpha) (y : F32) (lerp (cf c (c-py)) (cf c (c-y)) alpha) (z : F32) (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (by : F32) (arv-dyaw (cf c (c-pyaw)) (cf c (c-yaw))) (yaw : F32) (+ (cf c (c-pyaw)) (* alpha by)) wreck (= (ci c (c-on)) 2)
+        (d : F32) (len3 (- x (gf (g-cam-x))) (- y (gf (g-cam-y))) (- z (gf (g-cam-z))))]
     (when (seen? x y z 7.0)
-      (fr! x y z yaw (if (car-up? c) 0.0 (- 0.0 (atan2f (gnd-slope x z (fwd-x yaw) (fwd-z yaw)) 1.0))) 1.0)
-      (fb! 0.0 1.55 0.0 2.1 0.75 4.5 col) (fb! 0.0 1.0 0.0 2.0 0.3 4.6 (shade col 170))
-      (when (not (= (ri (rw-car)) c)) (fb! 0.0 2.85 -0.4 1.75 0.62 2.2 glass) (fb! 0.0 3.55 -0.4 1.7 0.1 2.0 col))
-      (when (= (ri (rw-car)) c) (fb! 0.0 2.6 1.9 1.7 0.42 0.1 glass) (fb! 0.0 2.4 -2.7 1.7 0.2 0.3 (shade col 220)))
-      (fb! -1.95 0.75 2.8 0.3 0.75 0.75 tyre) (fb! 1.95 0.75 2.8 0.3 0.75 0.75 tyre) (fb! -1.95 0.75 -2.8 0.3 0.75 0.75 tyre) (fb! 1.95 0.75 -2.8 0.3 0.75 0.75 tyre)
-      (when (not wreck) (fb! -1.4 1.7 4.52 0.4 0.22 0.06 (rgb 255 244 200)) (fb! 1.4 1.7 4.52 0.4 0.22 0.06 (rgb 255 244 200)) (fb! -1.5 1.7 -4.52 0.35 0.2 0.06 (rgb 220 40 36)) (fb! 1.5 1.7 -4.52 0.35 0.2 0.06 (rgb 220 40 36)))
-      (when (= (ci c (c-kind)) 2) (fb! 0.0 3.85 -0.4 0.8 0.22 0.4 (rgb 255 240 190)))
+      (fr! x y z yaw (if (car-up? c) 0.0 (- 0.0 (atan2f (gnd-slope x z (fwd-x yaw) (fwd-z yaw)) 1.0))) (cb-scale))
+      (car-body! c d wreck (* (if (< (cf c (c-v)) 0.0) 1.0 -1.0) (clamp-f (* 0.14 by) -0.42 0.42)) (and (= (ri (rw-car)) c) (key-down? (kc-s))))
       ;; smoke, then fire
       (when (or wreck (< (ci c (c-hp)) 150))
         (dotimes [k 3]

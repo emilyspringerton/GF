@@ -26,7 +26,7 @@ SHANKPHONE_WEB=/tmp/web gradle -p shankphone/android :app:assembleRelease       
 steers. In a run, hold *Fire* and go on dragging: the thumb that shoots also aims, and somebody close to where you look is taken to be who you meant.
 The lightning is your ultimate (yellow when there is Flow for it), the hand raises your horde (6 biomatter each), *Drive* appears beside a car, *Rocket*
 once you have found the launcher, and the weapon's name changes weapon. Jump says *Over* or *Climb* and turns yellow when there is something to take
-hold of. Keyboard, as in World of Warcraft: W and S walk, A and D turn you and the camera, Q and E strafe (A and D strafe too while the right mouse button steers, behind cover and in first person). Space jumps, Shift runs, Ctrl or C kneels and slides, F or the left mouse button fires, Z ultimate, B horde, G car, X rocket, 1 to 6
+hold of. Keyboard, as in World of Warcraft: W and S walk, A and D turn you and the camera, Q and E strafe (A and D strafe too while the right mouse button steers, behind cover and in first person). The arrow keys turn the camera alone, and it comes back behind you as you go on; Num Lock keeps you going (W or S stops it), in a car or a boat too. Space jumps, Shift runs, Ctrl or C kneels and slides, F or the left mouse button fires, Z ultimate, B horde, G car, X rocket, 1 to 6
 weapons (1 to 3 on the cards), R loads, V the view, Esc pauses. A pad's stick, buttons and right trigger work.
 
 **The look.** The city has one rule, a yellow edge is one you can take hold of, and the app keeps it: yellow is the thing to press and nothing else.

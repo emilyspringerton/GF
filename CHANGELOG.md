@@ -1,5 +1,14 @@
 ## 2026-12-25
 
+- **fix(gf): cars you can drive, and look at** (founder: "the cars like reverse enhance the geometry decimates as you get closer and you cant drive").
+  - **A thumb on the stick did not drive**: cars and boats read the wrong two axes, so on a phone (or with a pad) they stood still. Fixed, and tested with a stick now, not only with keys.
+  - **SHANKPIT's six cars** (`gf/arcade/ar_carbody.prn`, `rules/street_car_rules.prn`): a rally car, a hatchback, a taxi, a pickup, a van and a muscle car, piece for piece and in its paints, with
+    round wheels that turn and steer. They were plain boxes, which only looked like cars from far off. More of a car is drawn the nearer it is. The roof stays on when you get in: his
+    head is out of it, and his tail out of the back. In first person you look out over the bonnet, not at a slab of glass. They still all drive alike.
+- **feat(gf): autorun and the arrow keys** (founder: "make numlock toggle autorun just like world of warcraft and make the arrow keys rotate the camera"). Num Lock keeps him going, on foot,
+  in a car or a boat; Num Lock, W or S, or both mouse buttons end it. The arrows turn and tilt the camera alone, so he can run on while you look behind him; let go and it comes back behind him
+  once he moves. They no longer steer a car. The same in Hamr World, on PARENA `hamr-wow-controls`.
+
 - **fix(gf): World of Warcraft's keys** (founder: "q and e strafe and a and d rotate the character and the camera just like world of warcraft"). A and D turn the raptor and
   the camera with him, Q and E step sideways, in third person and top-down. While the right button steers, behind cover and in first person A and D step sideways too. A thumb
   or a pad's stick is as it was. **The ultimate is on Z and raising your horde on B** (they were on Q and E), and E no longer swings the katana: T does.

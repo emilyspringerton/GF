@@ -466,9 +466,10 @@ Claimed by GF:
 | `0x086000`..`0x0863FF` | ARCADE: a colour and a surface for every box |
 | `0x310000`..`0x33FFFF` | ARCADE's run (`gf/arcade/ar_store.prn` has the map): the city, what lies about, 96 beings, effects, the run's words, cars, the page's numbers, the map's picture |
 | `0x340000`..`0x474FFF` | ARCADE's ground (`gf/arcade/ar_ground.prn`): 100 blocks of posts, the crossings' heights |
+| `0x4C0000`..`0x4C52FF` | ARCADE's cars (`gf/arcade/ar_carbody.prn`): the six shapes, read from their rule once; how far each car's wheels have turned |
 | `0x475000`..`0x4BEFFF` | ARCADE's islands (`gf/arcade/ar_isles.prn`, `ar_sea.prn`): what an island's ground is made of, a row for every island about, what you have dug, cleared and drunk |
 | G words 207..209 | the engine's renderer: how much of a box is foot; how the ground lies to the sun; how high an island's ground is where it is being drawn |
-| G words 860..882 | ARCADE: what a ray met, the model's tint, the shoulder view, the drawing frame |
+| G words 860..886 | ARCADE: what a ray met, the model's tint, the shoulder view, the drawing frame; 883..886 autorun and the arrow keys' look |
 | `0x2E8000`..`0x2FAFFF` | ARCADE: the raptor, unpacked, its joints and its corners |
 | `0x500000`.. | ARCADE's build only: the wasm's own data and stack (`# global-base` in `gf/arcade.modules`) |
 | `0x090000`..`0x0BFFFF` | rigid bodies (P2) |

@@ -76,7 +76,7 @@
 (defn mod-camera! [(alpha : F32)] : Bool (if (and (arv-live?) (!= (gi (g-ar-demo)) 0)) (do (ard-camera! alpha) true) (arv-camera! alpha)))
 
 ;; ---- the hooks -------------------------------------------------------------------------------------------------------------------------------------
-(defn mod-init! [] : Unit (do (md-load!) (ac-build!) (gi! (g-ar-on) 0) (ri! (rw-on) 0) (ri! (rw-car) -1)))
+(defn mod-init! [] : Unit (do (md-load!) (cb-load!) (ac-build!) (gi! (g-ar-on) 0) (ri! (rw-on) 0) (ri! (rw-car) -1)))
 (defn mod-active? [] : Bool (arv-live?))
 (defn mod-begin! [] : Bool (do (ar-start! 0) true))
 (defn mod-move! [] : Unit (when (arv-live?) (do (when (rw-on?) (run-before!)) (ar-move-all!) (tools-tick!))))

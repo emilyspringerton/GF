@@ -23,7 +23,10 @@
       (dotimes [k 32] (ci! at k 0))
       (ci! at (c-on) 1) (cf! at (c-x) x) (cf! at (c-z) z) (cf! at (c-yaw) yaw) (ci! at (c-hp) (bigo-car-hull)) (ci! at (c-kind) kind) (ci! at (c-home) home)
       (cf! at (c-y) (gnd-y x z)) (cf! at (c-py) (gnd-y x z)) (cf! at (c-px) x) (cf! at (c-pz) z) (cf! at (c-pyaw) yaw)
-      (ci! at (c-col) (case kind 2 (rgb 246 190 50) 9 (rgb 30 30 36) (case (mod (abs-i home) 6) 0 (rgb 196 62 54) 1 (rgb 70 112 176) 2 (rgb 228 226 218) 3 (rgb 86 130 92) 4 (rgb 60 64 74) (rgb 210 150 80)))))
+      ;; the same car in the same street, in the same paint; The Men's are black
+      (let [h (if (= home 0) (hash4 at (now) 7 51966) home) k (cond (= kind 2) 2 (= kind 9) (if (= (bit-and (now) 256) 0) 5 4) :else (street-car-pick (umod (ushr h 9) 100)))
+            look (if (and (= k 2) (!= kind 2)) 0 k)]
+        (car-dress! at look (if (= kind 9) -1 (street-car-paint look (umod (ushr h 17) 1000))))))
     at))
 (defn cars-begin! [] : Unit (do (ri! (rw-solid) (gi (g-box-n))) (ri! (rw-foecar-next) 0)))
 (defn car-dist [(c : I32) (x : F32) (z : F32)] : F32 (len2 (- (cf c (c-x)) x) (- (cf c (c-z)) z)))
@@ -41,7 +44,7 @@
             (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) id)) (set! here true)))
             (when (and (not here) (not (tw-taken? id)))
               (let [t (town-tier 1 bx1) (x : F32) (+ (* (tw-pitch) (f32 bx1)) (- (town-half 1 bx1) 3.0)) (z : F32) (+ (* (tw-pitch) (f32 bz1)) (+ 40.0 (f32 (umod (ushr h 8) 128)))) (d : F32) (len2 (- x (p-x 0)) (- z (p-z 0)))]
-                (when (and (>= t 1) (and (< d 300.0) (or (> d 120.0) (< (now) 200)))) (car-new! x z 0.0 (if (< (umod (ushr h 16) 100) 18) 2 1) id) unit))))))))))
+                (when (and (>= t 1) (and (< d 300.0) (or (> d 120.0) (< (now) 200)))) (car-new! x z 0.0 (if (= (street-car-pick (umod (ushr h 9) 100)) 2) 2 1) id) unit))))))))))
 
 ;; ---- hurt, on fire, gone --------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn car-hurt! [(c : I32) (n : I32) (yours : I32)] : Unit
@@ -174,13 +177,13 @@
 ;; your hands on it, before the engine's step: he sits still, the car goes
 (defn cars-drive! [] : Unit
   (when (driving?)
-    (let [c (ri (rw-car)) on (= (ri (rw-phase)) 1) (f : F32) (- (+ (bool-f (or (key-down? (kc-w)) (key-down? (kc-up)))) (- 0.0 (bool-f (or (key-down? (kc-s)) (key-down? (kc-down)))))) (any-pad-axis 1))
-          (s : F32) (+ (- (bool-f (or (key-down? (kc-d)) (key-down? (kc-right)))) (bool-f (or (key-down? (kc-a)) (key-down? (kc-left))))) (any-pad-axis 0))]
+    (let [c (ri (rw-car)) on (= (ri (rw-phase)) 1) (f : F32) (- (+ (bool-f (or (key-down? (kc-w)) (!= (gi (g-arv-auto)) 0))) (- 0.0 (bool-f (key-down? (kc-s))))) (any-pad-axis 2))
+          (s : F32) (+ (- (bool-f (key-down? (kc-d))) (bool-f (key-down? (kc-a)))) (any-pad-axis 1))]      ; (the arrows are the camera's: ar_camera.prn)
       (ar-hands-full! 0)
       (when on
         (when (boat? c) (boat-step! c (clamp-f f -1.0 1.0) (clamp-f s -1.0 1.0)))
         (when (and (not (car-up? c)) (not (boat? c))) (car-step! c (clamp-f f -1.0 1.0) (clamp-f (* s 1.15) -1.0 1.0) (if (= (ci c (c-kind)) 2) 1.45 1.65)))
-        (when (= (gi (g-arv-hold)) 0) (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) (* 0.09 (arv-dyaw (gf (g-cam-yaw)) (cf c (c-yaw)))))))
+        (when (not (arv-held?)) (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) (* 0.09 (arv-dyaw (gf (g-cam-yaw)) (cf c (c-yaw)))))))
           (gf! (g-cam-pitch) (+ (gf (g-cam-pitch)) (* 0.05 (- -13.0 (gf (g-cam-pitch)))))))))))
 
 ;; ---- The Men drive ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -245,7 +248,7 @@
 
 (defn cars-tick! [] : Unit
   (do
-    (dotimes [c (ca-n)] (cf! c (c-px) (cf c (c-x))) (cf! c (c-py) (cf c (c-y))) (cf! c (c-pz) (cf c (c-z))) (cf! c (c-pyaw) (cf c (c-yaw))))
+    (dotimes [c (ca-n)] (car-spin! c) (cf! c (c-px) (cf c (c-x))) (cf! c (c-py) (cf c (c-y))) (cf! c (c-pz) (cf c (c-z))) (cf! c (c-pyaw) (cf c (c-yaw))))
     (when (= (mod (now) 512) 0) (boats-moor!) (cars-park!) (foecars-tick!) (ri! (rw-chained) 0))
     (pumps-tick!) (titans-tick!)
     (when (= (ri (rw-phase)) 1) (taxi-tick!))

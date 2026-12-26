@@ -98,7 +98,7 @@
     (- (ra-nose) near)))
 
 (defn ra-draw! [(p : I32) (alpha : F32)] : Unit
-  (let [(y : F32) (+ (lerp-pos p 1 alpha) (if (and (= p 0) (in-boat?)) 0.2 0.0))
+  (let [(y : F32) (+ (lerp-pos p 1 alpha) (if (and (= p 0) (driving?)) (if (in-boat?) 0.2 (car-sit (ri (rw-car)))) 0.0))
         st (abi p (ab-st))
         busy (!= st (st-foot))
         out (if busy (do (gf! (g-aro-x) (lerp-pos p 0 alpha)) (gf! (g-aro-z) (lerp-pos p 2 alpha)) 0)

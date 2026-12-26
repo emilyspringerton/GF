@@ -78,7 +78,7 @@ SHANKPIT's ARCADE, feature by feature. ✅ in GF and tested; 🟡 in GF, simpler
 | 🟡 | robot dogs (legs that come off), raptors (dodging, the vault) | they leap, bite, circle, hunt in turns; no parts, no dodge |
 | ✅ | BIG RIG | `ar_bosses.prn` |
 | 🟡 | THE DUCK | everything he does but the parry with a drawn blade, and his young do not spit |
-| ✅ | cars, wrecks, Car Bomb, TITANs that throw them, fares, petrol | `ar_cars.prn`; one fare waits at a time, not six |
+| ✅ | cars, wrecks, Car Bomb, TITANs that throw them, fares, petrol | `ar_cars.prn`; SHANKPIT's six shapes and paints (`ar_carbody.prn`), but all six drive alike; one fare waits at a time, not six |
 | ✅ | six guns, the katana and the three legendary ones, the rocket launcher and its jets | the engine's, `ar_fight.prn`; and claws |
 | ✅ | the bow, the hammer and its tower, the rifle's grenade | `ar_tools.prn`; the bow's rules are PARENA's. One button more, the weapon's own: Grenade, Dash, Tower |
 | ⬜ | the spray can, duels blade against blade | |

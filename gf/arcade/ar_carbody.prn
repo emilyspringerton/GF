@@ -1,0 +1,150 @@
+;; gf/arcade/ar_carbody.prn -- what a car looks like: SHANKPIT's six (rules/street_car_rules.prn: a rally car, a hatchback, a taxi, a pickup, a van,
+;; a muscle car), piece for piece, in its paints; drawn as street_car_draw.c does, by GF's own renderer.
+;;
+;; A piece is a box whose top is drawn in from its front, back and sides, which is what slopes a windscreen. The nearer a car is, the more of it is
+;; drawn: seams, handles, mirrors, the taxi's squares and round wheels close by; the body, the glass and the wheels further off.
+
+(defn cb-at [] : I32 4980736)            ; 0x4C0000: six kinds of 72 pieces of 12 words: what (its letter), both sides, windows to a side, then F32s
+(defn cb-spin-at [] : I32 5001472)       ; 0x4C5100: how far each car's wheels have turned, F32 radians; then what a wheel's rim needs
+(defn cb-n-at [] : I32 5001600)          ; 0x4C5180: how many pieces each kind has
+(defn cb-pt [] : I32 5001728)            ; 0x4C5200: the eight corners being drawn, 3 F32 each
+(defn cb-piece [(kind : I32) (n : I32)] : I32 (+ (cb-at) (+ (* kind 3456) (* n 48))))
+(defn cb-pf [(p : I32) (k : I32)] : F32 (loadf32 (+ p (shl (+ k 3) 2))))      ; 0 x, 1 wide, 2 bottom, 3 top, 4 back, 5 front, 6 nose, 7 tail, 8 side
+(defn cb-scale [] : F32 1.12)            ; GF's cars are as big as the box you bump into
+
+(defn cb-load! [] : Unit
+  (dotimes [kind (street-car-kinds)]
+    (let [s (str-addr (street-car-shape kind)) i 0 n 0]
+      (loop [go true]
+        (when go
+          (loop [w true] (when (and w (= (load8 (+ s i)) 32)) (set! i (+ i 1)) (recur true)))
+          (let [c (load8 (+ s i))]
+            (if (or (= c 0) (>= n 72)) (set! go false)
+                (let [p (cb-piece kind n) both (and (>= c 65) (<= c 90))]
+                  (store32! p (if both (+ c 32) c)) (store32! (+ p 4) (b2i both)) (set! i (+ i 1))
+                  (dotimes [k 10]
+                    (let [v 0 neg false on true]
+                      (loop [w true] (when (and w (= (load8 (+ s i)) 32)) (set! i (+ i 1)) (recur true)))
+                      (when (= (load8 (+ s i)) 45) (set! neg true) (set! i (+ i 1)))
+                      (loop [w true]
+                        (when on
+                          (let [d (load8 (+ s i))] (if (and (>= d 48) (<= d 57)) (do (set! v (+ (* v 10) (- d 48))) (set! i (+ i 1))) (set! on false)))
+                          (recur true)))
+                      (if (= k 9) (store32! (+ p 8) v) (storef32! (+ p (shl (+ k 3) 2)) (* 0.01 (f32 (if neg (- 0 v) v)))))))
+                  (set! n (+ n 1)))))
+          (recur go)))
+      (store32! (+ (cb-n-at) (shl kind 2)) n))))
+
+;; ---- one of them ------------------------------------------------------------------------------------------------------------------------------
+(defn c-look [] : I32 19)                ; which of the six, and 16 times its paint + 1 (0 = black: The Men's)
+(defn car-look [(c : I32)] : I32 (bit-and (ci c (c-look)) 15))
+(defn car-dress! [(c : I32) (look : I32) (paint : I32)] : Unit (do (ci! c (c-look) (+ look (* 16 (+ paint 1)))) (storef32! (+ (cb-spin-at) (shl c 2)) 0.0)))
+(defn cb-paint [(c : I32) (from : I32)] : I32
+  (let [p (- (shr (ci c (c-look)) 4) 1)]
+    (if (< p 0) (if (= from 0) (rgb 26 26 30) (rgb 52 52 58))
+        (rgb (/ (* 255 (street-paint-pm p from)) 1000) (/ (* 255 (street-paint-pm p (+ from 1))) 1000) (/ (* 255 (street-paint-pm p (+ from 2))) 1000)))))
+;; the roof's height, over the road
+(defn car-roof [(c : I32)] : F32 (* (cb-scale) (cu (street-car-top-cu (car-look c)))))
+;; he sits in it with his head out of the roof, whatever its height (up or down from where his feet would be), and looks out over the windscreen
+(defn car-sit [(c : I32)] : F32 (- (car-roof c) 4.2))
+(defn car-eye-y [(c : I32)] : F32 (+ (car-roof c) 0.9))
+(defn car-eye-z [(c : I32)] : F32 (- (* (cb-scale) (cu (street-car-cabin-cu (car-look c) 1))) 0.5))
+;; each tick: the wheels turn with the road
+(defn car-spin! [(c : I32)] : Unit
+  (let [a (+ (cb-spin-at) (shl c 2)) (r : F32) (+ (loadf32 a) (/ (cf c (c-v)) (* (cb-scale) (cu (street-car-wheel (car-look c) 0)))))]
+    (storef32! a (if (> (fabs r) 628.3185) 0.0 r))))
+
+;; a corner, in the frame fr! set -> the world
+(defn cb-p! [(k : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (let [(s : F32) (gf 882) (ox : F32) (* s x) (oy : F32) (* s y) (oz : F32) (* s z) a (+ (cb-pt) (* k 12))]
+    (storef32! a (+ (gf 870) (+ (* ox (gf 873)) (+ (* oy (gf 876)) (* oz (gf 879))))))
+    (storef32! (+ a 4) (+ (gf 871) (+ (* ox (gf 874)) (+ (* oy (gf 877)) (* oz (gf 880))))))
+    (storef32! (+ a 8) (+ (gf 872) (+ (* ox (gf 875)) (+ (* oy (gf 878)) (* oz (gf 881))))))))
+(defn cb-g [(k : I32) (i : I32)] : F32 (loadf32 (+ (+ (cb-pt) (* k 12)) (shl i 2))))
+;; a face on four of them, counted against the clock as you look at it; not if it looks away. lit: it shines by itself
+(defn cb-face! [(a : I32) (b : I32) (c : I32) (d : I32) (col : I32) (lit : Bool)] : Unit
+  (let [(ux : F32) (- (cb-g b 0) (cb-g a 0)) (uy : F32) (- (cb-g b 1) (cb-g a 1)) (uz : F32) (- (cb-g b 2) (cb-g a 2))
+        (vx : F32) (- (cb-g d 0) (cb-g a 0)) (vy : F32) (- (cb-g d 1) (cb-g a 1)) (vz : F32) (- (cb-g d 2) (cb-g a 2))
+        (nx : F32) (- (* uy vz) (* uz vy)) (ny : F32) (- (* uz vx) (* ux vz)) (nz : F32) (- (* ux vy) (* uy vx)) (l : F32) (len3 nx ny nz)]
+    (when (> l 0.0000001)
+      (when (> (+ (+ (* nx (- (gf (g-cam-x)) (cb-g a 0))) (* ny (- (gf (g-cam-y)) (cb-g a 1)))) (* nz (- (gf (g-cam-z)) (cb-g a 2)))) 0.0)
+        (set-surface! (if lit col (shade col (face-light (/ nx l) (/ ny l) (/ nz l)))) 2 1.0 1.0)
+        (draw-quad! (cb-g a 0) (cb-g a 1) (cb-g a 2) (cb-g b 0) (cb-g b 1) (cb-g b 2) (cb-g c 0) (cb-g c 1) (cb-g c 2) (cb-g d 0) (cb-g d 1) (cb-g d 2) 1.0 1.0)))))
+;; a piece's eight corners. 0..3 the bottom: front +x, front -x, back -x, back +x; 4..7 the top over them
+(defn cb-corners! [(p : I32) (m : F32)] : Unit
+  (let [(x : F32) (* m (cb-pf p 0)) (b : F32) (* 0.5 (cb-pf p 1)) (t : F32) (- b (cb-pf p 8)) (y0 : F32) (cb-pf p 2) (y1 : F32) (cb-pf p 3) (z0 : F32) (cb-pf p 4) (z1 : F32) (cb-pf p 5)
+        (f : F32) (- z1 (cb-pf p 6)) (k : F32) (+ z0 (cb-pf p 7))]
+    (cb-p! 0 (+ x b) y0 z1) (cb-p! 1 (- x b) y0 z1) (cb-p! 2 (- x b) y0 z0) (cb-p! 3 (+ x b) y0 z0)
+    (cb-p! 4 (+ x t) y1 f) (cb-p! 5 (- x t) y1 f) (cb-p! 6 (- x t) y1 k) (cb-p! 7 (+ x t) y1 k)))
+;; +x is the right-hand side here, so the front's corners run from -x to +x as you face it from behind: the order below is GF's, not SHANKPIT's
+(defn cb-box! [(col : I32) (lit : Bool)] : Unit
+  (do (cb-face! 4 5 6 7 col lit) (cb-face! 0 1 5 4 col lit) (cb-face! 2 3 7 6 col lit) (cb-face! 3 0 4 7 col lit) (cb-face! 1 2 6 5 col lit)))
+;; a window let into the face a b c d (bottom, bottom, top, top): from u0 to u1 along it, a frame's width in, a hair proud of it
+(defn cb-pane! [(a : I32) (b : I32) (c : I32) (d : I32) (u0 : F32) (u1 : F32) (col : I32) (proud : F32)] : Unit
+  (let [(ux : F32) (- (cb-g b 0) (cb-g a 0)) (uy : F32) (- (cb-g b 1) (cb-g a 1)) (uz : F32) (- (cb-g b 2) (cb-g a 2)) (vx : F32) (- (cb-g d 0) (cb-g a 0)) (vy : F32) (- (cb-g d 1) (cb-g a 1)) (vz : F32) (- (cb-g d 2) (cb-g a 2))
+        (nx : F32) (- (* uy vz) (* uz vy)) (ny : F32) (- (* uz vx) (* ux vz)) (nz : F32) (- (* ux vy) (* uy vx)) (l : F32) (/ proud (fmax2 0.0001 (len3 nx ny nz)))
+        (mu1 : F32) (/ 0.11 (fmax2 0.01 (len3 ux uy uz))) (mv : F32) (/ 0.14 (fmax2 0.01 (len3 vx vy vz)))]
+    (dotimes [k 4]
+      (let [(u : F32) (if (or (= k 0) (= k 3)) (+ u0 mu1) (- u1 mu1)) (v : F32) (if (< k 2) mv (- 1.0 mv)) q (+ (cb-pt) (* (+ 8 k) 12))]
+        (dotimes [i 3]
+          (let [(lo : F32) (lerp (cb-g a i) (cb-g b i) u) (hi : F32) (lerp (cb-g d i) (cb-g c i) u)]
+            (storef32! (+ q (shl i 2)) (+ (lerp lo hi v) (* l (case i 0 nx 1 ny nz))))))))
+    (cb-face! 8 9 10 11 col false)))
+(defn cb-windows! [(p : I32) (col : I32) (proud : F32)] : Unit
+  (let [n (load32 (+ p 8))]
+    (cb-pane! 0 1 5 4 0.0 1.0 col proud) (when (> (cb-pf p 7) 0.13) (cb-pane! 2 3 7 6 0.0 1.0 col proud))
+    (dotimes [k n]
+      (let [(u0 : F32) (/ (f32 k) (f32 n)) (u1 : F32) (/ (f32 (+ k 1)) (f32 n))] (cb-pane! 3 0 4 7 (- 1.0 u1) (- 1.0 u0) col proud) (cb-pane! 1 2 6 5 u0 u1 col proud)))))
+(defn cb-col [(what : I32) (body : I32) (second : I32)] : I32
+  (case what 115 second 107 (rgb 40 40 44) 99 (rgb 172 176 182) 100 (rgb 42 40 40) 119 (rgb 96 120 138) 108 (rgb 255 246 212) 114 (rgb 176 26 22) 111 (rgb 255 176 60) 97 (rgb 255 214 120) body))
+;; a taxi's squares, down one side
+(defn cb-squares! [(p : I32) (m : F32) (col : I32)] : Unit
+  (let [(h : F32) (* 0.5 (- (cb-pf p 3) (cb-pf p 2))) (x : F32) (* m (+ (cb-pf p 0) 0.03)) n (i32 (/ (- (cb-pf p 5) (cb-pf p 4)) h))]
+    (dotimes [i n]
+      (let [(y : F32) (+ (cb-pf p 2) (if (= (bit-and i 1) 0) 0.0 h)) (z : F32) (+ (cb-pf p 4) (* h (f32 i)))]
+        (cb-p! 0 x y z) (cb-p! 1 x y (+ z h)) (cb-p! 2 x (+ y h) (+ z h)) (cb-p! 3 x (+ y h) z)
+        (if (> m 0.0) (cb-face! 0 1 2 3 col false) (cb-face! 1 0 3 2 col false))))))
+;; a wheel: the tyre, its side, the rim with its spokes turning; and the dark it stands in
+(defn cb-wheel! [(x : F32) (y : F32) (z : F32) (r : F32) (wide : F32) (m : F32) (turn : F32) (steer : F32) (n : I32) (wreck : Bool)] : Unit
+  (let [(c : F32) (cosf steer) (s : F32) (sinf steer) (o : F32) (* m (* 0.5 wide)) (step : F32) (/ 6.2831853 (f32 n))]
+    (dotimes [k n]
+      (let [(a : F32) (* step (f32 k)) (b : F32) (+ a step) (ya : F32) (* r (sinf a)) (za : F32) (* r (cosf a)) (yb : F32) (* r (sinf b)) (zb : F32) (* r (cosf b))]
+        (cb-p! 0 (+ x (+ (* (- 0.0 o) c) (* za s))) (+ y ya) (+ z (- (* za c) (* (- 0.0 o) s)))) (cb-p! 1 (+ x (+ (* o c) (* za s))) (+ y ya) (+ z (- (* za c) (* o s))))
+        (cb-p! 2 (+ x (+ (* o c) (* zb s))) (+ y yb) (+ z (- (* zb c) (* o s)))) (cb-p! 3 (+ x (+ (* (- 0.0 o) c) (* zb s))) (+ y yb) (+ z (- (* zb c) (* (- 0.0 o) s))))
+        (if (> m 0.0) (cb-face! 0 1 2 3 (rgb 44 44 48) false) (cb-face! 1 0 3 2 (rgb 44 44 48) false))))
+    ;; the side you see, as rings of quads: tyre, then rim, spokes light and dark by turns
+    (dotimes [k n]
+      (let [(a : F32) (+ turn (* step (f32 k))) (b : F32) (+ a step) (h : F32) 0.62]
+        (dotimes [ring 2]
+          (let [(r0 : F32) (* r (if (= ring 0) h 0.0)) (r1 : F32) (* r (if (= ring 0) 1.0 h)) (px : F32) (* m (+ (* 0.5 wide) (if (= ring 0) 0.0 0.01)))]
+            (dotimes [q 4]
+              (let [(e : F32) (if (or (= q 0) (= q 3)) a b) (rr : F32) (if (< q 2) r1 r0) (lz : F32) (* rr (cosf e))]
+                (cb-p! q (+ x (+ (* px c) (* lz s))) (+ y (* rr (sinf e))) (+ z (- (* lz c) (* px s))))))
+            (let [col (cond wreck (rgb 24 22 22) (= ring 0) (rgb 34 34 38) (= (mod k 3) 0) (rgb 88 90 96) :else (rgb 188 192 198))]
+              (if (= ring 1) (do (cb-p! 3 (+ x (* px c)) y (- z (* px s))) (if (> m 0.0) (cb-face! 0 1 3 3 col false) (cb-face! 1 0 3 3 col false)))
+                  (if (> m 0.0) (cb-face! 0 1 2 3 col false) (cb-face! 1 0 3 2 col false))))))))))
+(defn cb-arch! [(x : F32) (z : F32) (y : F32) (r : F32) (sill : F32) (m : F32)] : Unit
+  (dotimes [k 6]
+    (let [(a : F32) (* 0.5235988 (f32 k)) (b : F32) (+ a 0.5235988)]
+      (cb-p! 0 x sill (+ z (* r (cosf a)))) (cb-p! 1 x (fmax2 sill (+ y (* r (sinf a)))) (+ z (* r (cosf a)))) (cb-p! 2 x (fmax2 sill (+ y (* r (sinf b)))) (+ z (* r (cosf b)))) (cb-p! 3 x sill (+ z (* r (cosf b))))
+      (if (> m 0.0) (cb-face! 0 1 2 3 (rgb 16 16 18) true) (cb-face! 3 2 1 0 (rgb 16 16 18) true)))))
+
+;; the whole car, in the frame fr! has set (its size the cb-scale). d: how far off it is; steer in radians, + to the right
+(defn car-body! [(c : I32) (d : F32) (wreck : Bool) (steer : F32) (braking : Bool)] : Unit
+  (let [kind (car-look c) n (load32 (+ (cb-n-at) (shl kind 2))) near (< d 48.0) far (> d 130.0) body (if wreck (rgb 30 27 25) (cb-paint c 0)) second (if wreck (rgb 34 30 27) (cb-paint c 3))
+        glass (if wreck (rgb 16 16 18) (rgb 92 116 134)) (proud : F32) (+ 0.02 (* 0.0012 d))]
+    (dotimes [i n]
+      (let [p (cb-piece kind i) what (load32 p) both (!= (load32 (+ p 4)) 0) (w : F32) (cb-pf p 1) (dz1 : F32) (- (cb-pf p 5) (cb-pf p 4)) (hy : F32) (- (cb-pf p 3) (cb-pf p 2))]
+        (when (cond near true far (and (> w 1.0) (> (* dz1 hy) 0.5)) :else (and (>= w 0.2) (or (> (* w hy) 0.08) (> (* w dz1) 0.8))))
+          (dotimes [side (if (or both (= what 120)) 2 1)]
+            (let [(m : F32) (if (= side 1) -1.0 1.0)]
+              (if (= what 120) (when (not wreck) (cb-squares! p m second))
+                  (do (cb-corners! p m)
+                      (cb-box! (if (and wreck (!= what 98)) (rgb 24 22 22) (if (and braking (= what 114)) (rgb 255 60 40) (cb-col what body second))) (and (not wreck) (or (= what 108) (or (= what 97) (and braking (= what 114))))))
+                      (when (= what 103) (cb-windows! p glass proud)))))))))
+    (let [(r : F32) (cu (street-car-wheel kind 0)) (wx : F32) (cu (street-car-wheel kind 1)) (wide : F32) (cu (street-car-wheel kind 2)) (half : F32) (+ (* 0.5 (cb-pf (cb-piece kind 0) 1)) proud)
+          (sill : F32) (cb-pf (cb-piece kind 0) 2) (turn : F32) (- 0.0 (loadf32 (+ (cb-spin-at) (shl c 2))))]
+      (dotimes [k 4]
+        (let [(m : F32) (if (= (bit-and k 1) 0) 1.0 -1.0) front (< k 2) (z : F32) (cu (street-car-wheel kind (if front 3 4)))]
+          (when (not far) (cb-arch! (* m half) z r (cu (street-car-wheel kind 5)) sill m))
+          (cb-wheel! (* m (+ wx 0.06)) r z r wide m turn (if front steer 0.0) (cond near 12 far 5 :else 8) wreck))))))
