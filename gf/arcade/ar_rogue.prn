@@ -484,7 +484,7 @@
 ;; before the engine's step: the way you aim, and how fast you may go
 (defn run-before! [] : Unit
   (when (= (ri (rw-phase)) 1)
-    (cars-drive!) (nu-lifts!)
+    (cars-drive!) (nu-lifts!) (nu-lands!)
     (when (hero-up?)
       (aim-tick!) (jets-tick!) (wallclimb-tick!)
       ;; empty: it loads itself

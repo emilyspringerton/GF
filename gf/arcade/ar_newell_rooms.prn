@@ -289,12 +289,13 @@
         (when (< r 2) (na! 5.0 z 1.5 1.5 3.9 1.9 (if (= r 0) (rgb 236 140 60) (rgb 96 200 226)) (+ (+ 28 32) (if (= r 0) 0 (nk-round)))))
         (na-frail! 5.0 z 2.9 2.9 3.9 3.4 (rgb 190 220 226) (+ (+ 21 64) 32)) unit))
     unit))
-;; the rest of a court, up and down, from where he is: every storey's edge, its rail, and the wall behind with its doors
-(defn nu-court! [(v : I32) (s : I32)] : Unit
+;; the rest of a court, up and down, from where he is: every storey's edge, its rail, and the wall behind with its doors. From another house, or from
+;; the street, nobody sees farther than one storey up and one down it: `reach`
+(defn nu-court! [(v : I32) (s : I32) (reach : I32)] : Unit
   (when (= (nv-class v) 0)
     (loop [q (nv-lo v)]
       (when (< q (nv-hi v))
-        (when (!= q s)
+        (when (and (!= q s) (<= (abs-i (- q s)) reach))
           (let [t (nu-theme v q) var (nk-var t)]
             (rf! (nb-y) (nu-floor-of q)) (rf! (nb-x) (nv-x0 v)) (rf! (nb-z) (nv-z0 v))
             (when (= q (nv-lo v)) (nl! 48.0 0.0 48.0 96.0 0.0 96.0 (nu-floor-color t 46) (+ (nk-floor) (nu-floor-kind t 46))))      ; what a court ends in
@@ -304,7 +305,7 @@
                 (nl! x0 0.0 z0 x1 0.0 z1 (nu-floor-color t 46) (+ (nk-floor) (nu-floor-kind t 46)))
                 (when (> q (nv-lo v)) (nl! x0 -1.0 z0 x1 -1.0 z1 (nu-pal (nu-theme v (- q 1)) 4) (+ (nk-ceil) (+ 22 (nk-var (nu-theme v (- q 1))))))
                   ;; its edge (that of the storeys next to his is there already, nu-slab!), and the rail on it
-                  (when (> (abs-i (- q s)) 1) (case e 0 (nl! 48.0 -1.0 48.0 96.0 0.0 48.0 (nu-brass) (+ 28 (nk-face 0))) 1 (nl! 96.0 -1.0 48.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 3))) 2 (nl! 48.0 -1.0 96.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 1))) (nl! 48.0 -1.0 48.0 48.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 2)))))
+                  (when (or (= reach 1) (> (abs-i (- q s)) 1)) (case e 0 (nl! 48.0 -1.0 48.0 96.0 0.0 48.0 (nu-brass) (+ 28 (nk-face 0))) 1 (nl! 96.0 -1.0 48.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 3))) 2 (nl! 48.0 -1.0 96.0 96.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 1))) (nl! 48.0 -1.0 48.0 48.0 0.0 96.0 (nu-brass) (+ 28 (nk-face 2)))))
                   (case e 0 (nl! 48.0 3.6 47.7 96.0 4.1 48.3 (nu-brass) (+ 28 32)) 1 (nl! 95.7 3.6 48.0 96.3 4.1 96.0 (nu-brass) (+ 28 32)) 2 (nl! 48.0 3.6 95.7 96.0 4.1 96.3 (nu-brass) (+ 28 32)) (nl! 47.7 3.6 48.0 48.3 4.1 96.0 (nu-brass) (+ 28 32))))
                 (case e 0 (nl! 32.0 0.0 32.0 112.0 15.0 32.0 wall-c (+ (+ 18 var) (nk-face 0))) 1 (nl! 112.0 0.0 32.0 112.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 3))) 2 (nl! 32.0 0.0 112.0 112.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 1)))
                         (nl! 32.0 0.0 32.0 32.0 15.0 112.0 wall-c (+ (+ 18 var) (nk-face 2))))))))
@@ -350,8 +351,12 @@
       (let [(x0 : F32) (nv-x0 v) (x1 : F32) (nv-x1 v) (z0 : F32) (nv-z0 v) (z1 : F32) (nv-z1 v) (y : F32) (* 16.0 (f32 (nv-hi v))) c (nu-stone v) (mx : F32) (* 0.5 (+ x0 x1)) (mz : F32) (* 0.5 (+ z0 z1))]
         (nl! x0 y z0 x1 (+ y 3.4) (+ z0 1.4) c 1) (nl! x0 y (- z1 1.4) x1 (+ y 3.4) z1 c 1) (nl! x0 y (+ z0 1.4) (+ x0 1.4) (+ y 3.4) (- z1 1.4) c 1) (nl! (- x1 1.4) y (+ z0 1.4) x1 (+ y 3.4) (- z1 1.4) c 1)
         (case (nv-class v)
-          0 (do (nu-skylight! mx mz y 26.0 5.0) (nu-skylight! mx mz (+ y 5.0) 18.0 5.0) (nu-skylight! mx mz (+ y 10.0) 10.0 5.0)
-                (nl! (- mx 28.0) (- y 0.2) (- mz 28.0) (+ mx 28.0) (+ y 14.8) (+ mz 28.0) 0 (+ 2 (+ 128 0)))
+          0 (do (if (nu-broken? (nu-sky-id v))
+                    (dotimes [e 4] (let [(o : F32) (if (< e 2) -26.0 26.0) st (+ (+ 21 (+ 64 32)) (+ (nk-sides) (nk-var 2001)))]      ; its frame, and the teeth in it
+                      (if (= (bit-and e 1) 0) (do (nu-wall! 0 (+ mz o) (- mx 26.4) (+ mx 26.4) y (+ y 0.7) 0.8 (nu-brass) (+ 28 32)) (nu-wall! 0 (+ mz o) (- mx 26.0) (+ mx 26.0) (+ y 0.7) (+ y 4.2) 0.12 (rgb 190 226 232) st))
+                          (do (nu-wall! 1 (+ mx o) (- mz 26.4) (+ mz 26.4) y (+ y 0.7) 0.8 (nu-brass) (+ 28 32)) (nu-wall! 1 (+ mx o) (- mz 26.0) (+ mz 26.0) (+ y 0.7) (+ y 4.2) 0.12 (rgb 190 226 232) st)))))
+                    (do (nu-skylight! mx mz y 26.0 5.0) (nu-skylight! mx mz (+ y 5.0) 18.0 5.0) (nu-skylight! mx mz (+ y 10.0) 10.0 5.0)
+                        (nl! (- mx 28.0) (- y 0.2) (- mz 28.0) (+ mx 28.0) (+ y 14.8) (+ mz 28.0) 0 (+ 2 (+ 128 0))) (nri! (- (ri (nu-n)) 1) 9 (nu-sky-id v))))
                 (dotimes [k 4] (nu-turret! (if (or (= k 0) (= k 3)) (+ x0 7.0) (- x1 7.0)) (if (< k 2) (+ z0 7.0) (- z1 7.0)) y 7.0 15.0 c)))
           ;; the tower goes in by steps, each with a band of gold and a band of light, to a drum, and what stands on it
           2 (do (nl! (- mx 28.0) y (- mz 48.0) (+ mx 28.0) (+ y 26.0) (+ mz 48.0) c (+ 28 (nk-var 3))) (nl! (- mx 28.8) (+ y 26.0) (- mz 48.8) (+ mx 28.8) (+ y 27.4) (+ mz 48.8) (nu-brass) (+ 28 32)) (nl! (- mx 28.4) (+ y 24.4) (- mz 48.4) (+ mx 28.4) (+ y 25.4) (+ mz 48.4) (rgb 255 92 170) (+ (+ 15 32) (nk-sides)))

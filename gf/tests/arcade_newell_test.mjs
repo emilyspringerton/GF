@@ -49,6 +49,13 @@ function game(seed = 4, kind = 1) {
     for (const [id, t0] of seen) if (t - t0 > 62.5 * 14) { came++; if (got.has(id)) found++; } }
   ok(came > 40 && found > came * 0.8, `the horde finds him behind doors, up in the tower and in the cellar (${found} of ${came})`); ok(wall < looked * 0.01, `and not through the walls (${wall} of ${looked})`); }
 
+// ---- he is in and the eye is not yet: the house he went into stays whole ----
+{ const g = game(), x = g.x, G = x.sp_t_rf(N['nu-ground']), up = () => { g.look(0); for (const k of [PITCH, 135168 + 827 * 4]) g.dv.setFloat32(k, 16, true); }, top = () => new Uint32Array(x.memory.buffer, x.sp_fb_addr(), 640 * 40).slice(); let t = 5000, least = 1, both = 0;
+  g.put(-88, 0.1, -430); g.look(0); g.tick(5); x.sp_t_shot(-88, G + 5, -436, -88, G + 5, -451); for (let i = 0; i < 60; i++) { up(); x.sp_frame(t += 16); } x.sp_key(W, 1);
+  // the same picture without the university: where nothing over him is different, there is a hole in it
+  for (let i = 0; i < 120 && g.p[2] > -500; i++) { up(); x.sp_frame(t += 16); if (g.v() !== 0 || g.dv.getFloat32(135168 + 56 * 4, true) < -447.5) continue; both++; const a = top(); x.sp_t_r_set(N2['nu-off'], 4); x.sp_frame(t); const b = top(); x.sp_t_r_set(N2['nu-off'], 0); let n = 0; for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) n++; least = Math.min(least, n / a.length); }
+  ok(both > 5 && g.v() === 0, `the eye comes in ${both} pictures after him`); ok(least > 0.97, `and the storeys over him are there all the while (${Math.round(least * 100)}% of what is over the window)`); }
+
 // ---- glass ----
 { const at = (f) => { const g = game(), x = g.x, G = x.sp_t_rf(N['nu-ground']); f(g, x, G, () => g.r(P['nu-smashed']), (a, b, c, d, e, h) => { x.sp_t_shot(a, G + b, c, d, G + e, h); g.tick(1); }); }, X = -88;      // a window of the lobby with nothing standing behind it
   at((g, x, G, broke, shoot) => { g.put(X, 0.1, -436); g.tick(10); g.way(0, (p) => p[2] < -456, 150); ok(g.p[2] > -448 && g.v() === -1, 'a window of the west house is a wall');
@@ -62,6 +69,9 @@ function game(seed = 4, kind = 1) {
   at((g, x, G, broke, shoot) => { g.put(-104, 48.1, -552); g.tick(5); shoot(-104, 50, -550, -104, 50, -542); ok(broke() === 1 && g.way(180, (p) => p[1] < 20, 200), 'without its rail a court is a hole'); }); }
 { const g = game(), x = g.x; g.put(0, 208.1, -470); g.tick(10); const i = x.sp_t_being(3, 6, -28.6, -470, 60); g.tick(2); const y0 = x.sp_t_bef(i, B.y); x.sp_t_knock(i, -1, 0, 1.4); let n = 0; while (n < 400 && !x.sp_t_be(i, B.dead)) { g.tick(1); n++; }
   ok(g.r(P['nu-smashed']) === 1 && x.sp_t_be(i, B.dead) !== 0 && x.sp_t_bef(i, B.y) < y0 - 50, `thrown at a window of the tower he goes through it, and down on the roof of the west house (${(y0 - x.sp_t_bef(i, B.y)).toFixed(0)} units)`); }
+// out of the tower, on to the roof of the west house, and through the glass over its court
+{ const g = game(), x = g.x, G = x.sp_t_rf(N['nu-ground']); g.put(-40, 144.1, -520); g.tick(5); ok(g.r(N['nu-top-v']) === 0 && g.v() === -1 && Math.abs(g.p[1] - 144) < 0.1, 'one stands on the roof of a house'); g.way(90, (p) => p[0] < -90, 60); ok(g.p[0] > -78, 'and the glass over its court is in the way');
+  g.put(-104, 206, -520); let n = 0; while (n < 200 && g.p[1] > -15.9) { g.tick(1); n++; } g.tick(20); ok(g.r(P['nu-smashed']) === 1 && g.v() === 0 && g.s() === -1 && Math.abs(g.p[1] + 16) < 0.1, `until somebody comes down on it from the tower: nine storeys, and he stands in the vault (${n} ticks)`); }
 { const g = game(), x = g.x; g.put(-88, 0.1, -414); const c = x.sp_t_car(-88, -410, 0, 0); g.tick(2); x.sp_use(); g.tick(4); x.sp_key(W, 1); let n = 0; while (n < 240 && !(g.v() === 0 && g.p[2] < -462)) { g.tick(1); n++; } x.sp_key(W, 0);
   ok(g.r(P['nu-smashed']) > 0 && g.v() === 0 && Math.abs(x.sp_t_cf(c, 2) - x.sp_t_rf(N['nu-ground'])) < 1.2, `a car goes in at the front (${n} ticks) and stands on its floor`); }
 // ---- a wall you slide under, and what is behind it ----

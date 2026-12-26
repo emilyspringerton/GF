@@ -133,7 +133,7 @@
 (defn nrf [(i : I32) (k : I32)] : F32 (loadf32 (nr-at i k)))
 (defn nrf! [(i : I32) (k : I32) (v : F32)] : Unit (storef32! (nr-at i k) v))
 ;; 0..5 x y z w h d, 6 colour, 7 style: kind (0..31) + 32 only looked at + 64 seen through + 128 not looked at + 256 * shape + 4096 outside + 8192 glass of a line of
-;; the plan + 16384 * the slot of its storey + 65536 * what the surface wants to know; 8 which of the engine's boxes it is, 0 none; 9 its number (something that can break), 0 none
+;; the plan + 16384 * the slot of its storey (outside: 1, only for an eye that is out of the house he is in) + 65536 * what the surface wants to know; 8 which of the engine's boxes it is, 0 none; 9 its number (something that can break), 0 none
 (defn nk-look [] : I32 32) (defn nk-thru [] : I32 64) (defn nk-bare [] : I32 128)
 (defn nk-floor [] : I32 (+ 32 256)) (defn nk-ceil [] : I32 (+ 32 512))                  ; a floor, a ceiling: one face
 (defn nk-face [(way : I32)] : I32 (+ 32 (* 256 (+ 3 way))))                              ; one face on a wall, looking 0 +z, 1 -z, 2 +x, 3 -x
@@ -370,11 +370,29 @@
     (dotimes [j (+ d 1)] (nu-line! k 0 j w (or (= j 0) (= j d))))
     (nu-rooms! k v s)))
 
+(defn nu-top-v [] : I32 343)         ; the house whose roof he is over, with its court under glass; -1 none
+;; ... of a house he is over: its front, what bears him round the court, and the roof with the court's hole in it
+(defn nu-shell-holed! [(v : I32) (a : I32)] : Unit
+  (let [(x0 : F32) (nv-x0 v) (z0 : F32) (nv-z0 v) (x1 : F32) (nv-x1 v) (z1 : F32) (nv-z1 v) (y0 : F32) (- (nu-floor-of a) (if (= a 0) 0.0 1.0)) (y1 : F32) (nu-floor-of (nv-hi v)) c (nu-stone v)]
+    (nr! x0 y0 z0 x1 y1 z1 c (+ (+ (+ 19 32) (nk-sides)) (nk-var (+ (* 32 (max-i a 0)) v))))
+    (nu-round-hole! x0 y0 z0 x1 y1 z1 c (+ 28 128)) (nu-round-hole! x0 y1 z0 x1 y1 z1 c (+ 7 (nk-floor)))))
+(defn nu-round-hole! [(x0 : F32) (y0 : F32) (z0 : F32) (x1 : F32) (y1 : F32) (z1 : F32) (c : I32) (style : I32)] : Unit
+  (do (nr! x0 y0 z0 x1 y1 (+ z0 48.0) c style) (nr! x0 y0 (- z1 48.0) x1 y1 z1 c style) (nr! x0 y0 (+ z0 48.0) (+ x0 48.0) y1 (- z1 48.0) c style) (nr! (- x1 48.0) y0 (+ z0 48.0) x1 y1 (- z1 48.0) c style)))
+(defn nu-sky-id [(v : I32)] : I32 (nu-edge-id v 14 500))      ; the glass over a court
 ;; the outside of a volume where it is not open: from storey a up to b
 (defn nu-shell! [(v : I32) (a : I32) (b : I32)] : Unit
+  (if (and (< a b) (and (= b (nv-hi v)) (= v (ri (nu-top-v))))) (nu-shell-holed! v a) (nu-front! v a b (if (>= v (nu-main)) 0 (nk-tops)))))
+(defn nu-front! [(v : I32) (a : I32) (b : I32) (style : I32)] : Unit
   (when (< a b)
     (let [(y0 : F32) (- (nu-floor-of a) (if (= a 0) 0.0 1.0)) (y1 : F32) (if (= b (nv-hi v)) (nu-floor-of b) (- (nu-floor-of b) 1.0))]
-      (nr! (nv-x0 v) y0 (nv-z0 v) (nv-x1 v) y1 (nv-z1 v) (nu-stone v) (+ (if (>= v (nu-main)) 20 (+ 19 (nk-tops))) (nk-var (+ (* 32 (max-i a 0)) v)))))))
+      (nr! (nv-x0 v) y0 (nv-z0 v) (nv-x1 v) y1 (nv-z1 v) (nu-stone v) (+ (+ (if (>= v (nu-main)) 20 19) style) (nk-var (+ (* 32 (max-i a 0)) v)))))))
+;; ... of the house he is in, for an eye that is still outside it, or outside again before him: the front over and under his storey, and the roof. Nothing of it bears anybody
+(defn nu-skin! [(v : I32) (s : I32)] : Unit
+  (let [(y : F32) (nu-floor-of (nv-hi v)) c (nu-stone v)]
+    (ri! (nb-out) (+ 4096 16384))
+    (nu-front! v (max-i 0 (nv-lo v)) s (+ 32 (nk-sides))) (nu-front! v (+ s 1) (nv-hi v) (+ 32 (nk-sides)))
+    (if (= (nv-class v) 0) (nu-round-hole! (nv-x0 v) y (nv-z0 v) (nv-x1 v) y (nv-z1 v) c (+ 7 (nk-floor))) (nr! (nv-x0 v) y (nv-z0 v) (nv-x1 v) y (nv-z1 v) c (+ 7 (nk-floor))))
+    (ri! (nb-out) 4096)))
 (defn nu-stone [(v : I32)] : I32
   (case v 2 (rgb 214 198 168) 3 (rgb 176 188 190) 4 (rgb 190 142 116) 5 (rgb 168 120 92) 6 (rgb 196 208 196) 7 (rgb 112 96 88) 8 (rgb 150 150 148) 9 (rgb 124 134 142) 10 (rgb 150 72 66) (rgb 208 190 158)))
 
@@ -387,22 +405,31 @@
         (nu-storey! k v s)
         (when (= v in)      ; the storeys over and under his bear him too
           (when (< (+ s 1) (nv-hi v)) (nu-slab! v (+ s 1))) (when (> s (nv-lo v)) (nu-slab! v (- s 1)))
-          (when (= (+ s 1) (nv-hi v)) (nr! (nv-x0 v) (- (nu-floor-of (+ s 1)) 1.0) (nv-z0 v) (nv-x1 v) (nu-floor-of (+ s 1)) (nv-z1 v) (nu-stone v) (+ 28 128)))
-          (nu-court! v s))))
+          (when (= (+ s 1) (nv-hi v))
+            (let [(top : F32) (nu-floor-of (+ s 1))]
+              (if (if (= (nv-class v) 0) (nu-broken? (nu-sky-id v)) false) (nu-round-hole! (nv-x0 v) (- top 1.0) (nv-z0 v) (nv-x1 v) top (nv-z1 v) (nu-stone v) (+ 28 128))
+                  (nr! (nv-x0 v) (- top 1.0) (nv-z0 v) (nv-x1 v) top (nv-z1 v) (nu-stone v) (+ 28 128)))))
+          (nu-court! v s 99))
+        (when (!= v in) (nu-court! v s 1))))
+    ;; down the court of the house he is over
+    (when (>= (ri (nu-top-v)) 0) (ri! (nb-out) (shl 3 14)) (nu-court! (ri (nu-top-v)) 99 200))
     (ri! (nb-out) 4096)
     (dotimes [v (nu-vols)]
-      (when (!= v in)
-        (let [at -9]
-          (dotimes [k n] (when (= (ri (nu-op-v k)) v) (set! at (ri (nu-op-s k)))))
+      (if (= v in) (nu-skin! v s-in)
+        (let [at (nu-open-at v)]
           (if (= at -9) (nu-shell! v (max-i 0 (nv-lo v)) (nv-hi v)) (do (nu-shell! v (max-i 0 (nv-lo v)) at) (nu-shell! v (+ at 1) (nv-hi v)))))))
     (nu-grounds!) (ri! (nb-out) 0)))
 
+;; which storey of volume v is open now; -9 none
+(defn nu-open-at [(v : I32)] : I32
+  (let [at -9] (dotimes [k (ri (nu-op-n))] (when (= (ri (nu-op-v k)) v) (set! at (ri (nu-op-s k))))) at))
 ;; the storeys open from where he is: his own, and any he could walk into from there
 (defn nu-away [(v : I32) (x : F32) (z : F32)] : F32
   (len2 (fmax2 0.0 (fmax2 (- (nv-x0 v) x) (- x (nv-x1 v)))) (fmax2 0.0 (fmax2 (- (nv-z0 v) z) (- z (nv-z1 v))))))
 (defn nu-look-round! [(x : F32) (y : F32) (z : F32)] : Unit
   (let [v (nu-at x y z) s (if (nu-here? x z) (ri (nu-at-s)) 0) n 0 key (+ 17 v) (over : F32) (- y (rf (nu-ground))) (reach : F32) (cond (>= v 0) 44.0 (and (> over -12.0) (< over 14.0)) 46.0 :else 0.0) st (if (>= v 0) s 0)]
     (ri! (nu-v) v) (ri! (nu-s) s)
+    (let [tv -1 (near : F32) 96.0] (dotimes [u 2] (when (and (!= u v) (> over (- (* 16.0 (f32 (nv-hi u))) 3.0))) (let [(d : F32) (nu-away u x z)] (when (< d near) (set! near d) (set! tv u))))) (ri! (nu-top-v) tv) (set! key (+ key (* 64 (+ tv 1)))))
     (when (>= v 0) (ri! (nu-op-v 0) v) (ri! (nu-op-s 0) s) (set! n 1))
     (dotimes [ring 2]
       (dotimes [u (nu-vols)]

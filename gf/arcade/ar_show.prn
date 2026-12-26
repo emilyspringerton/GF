@@ -247,7 +247,7 @@
   (do
     (ri! (rw-models) 0)
     (gi! (g-sun) (gi (g-evening)))
-    (if (>= (ri (nu-v)) 0) (do (nu-lifts-draw! alpha false) (nu-fresh!) (nu-draw! false) (when (nu-outside?) (town-draw!))) (do (town-draw!) (nu-fresh!) (nu-draw! false)))      ; from inside, what is outside comes last
+    (if (>= (ri (nu-v)) 0) (do (nu-lifts-draw! alpha false) (nu-fresh!) (nu-draw! false) (when (nu-outside?) (town-draw!))) (do (town-draw!) (nu-fresh!) (nu-draw! false) (nu-lifts-draw! alpha false)))      ; from inside, what is outside comes last
     (when (nu-outside?) (kerbs!) (gnd-draw! (mod-floor-reach)))
     (when (>= (ri (nu-v)) 0) (gi! (g-sun) 256))      ; indoors the lamps are on
     (nu-sights! alpha)

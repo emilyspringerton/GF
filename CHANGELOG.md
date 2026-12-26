@@ -14,6 +14,10 @@
     behind it. A pounce goes through a window, so does a car, so does somebody you throw at it, and from the tenth floor he does not get up. What is broken stays broken for the run.
   - **Somebody is there** (`gf/arcade/ar_newell_people.prn`): The Men in suits at their posts the first time you are on a floor, people in white coats, guests. One floor in three has a **paper** lying in a
     room: read it and choose a power (the lift's buttons show which). In the tanks is what they grew: something for you, something after you, or a raptor that hunts with you.
+  - **The two courts have a glass roof** you can look down from the roof, ten storeys to the vault. It bears you when you walk on it. A running jump out of a window of the tower does not end on it: you go through,
+    past every floor, and stand in the vault. (Tested: a fast fall can no longer carry you through a floor and out under the city.)
+  - **Seen from the street**, the lobby has its court, its lifts and the turning thread in it now; there was a hole there. And the house you go into stays whole until the camera is in too: the storeys over
+    you used to vanish for a quarter of a second.
   - **The lifts have music of their own**: eight bars of a small bossa, while everything else goes quiet behind the doors.
   - **In the vault**, a warm lamp next to a cold one, and walls you slide under. On the second floor you stand on glass over the avenue. The phone's map is the plan of the floor you are on.
   - A frame of it costs a third less than it did: what is behind a wall is not drawn (tested: the same picture to the pixel, from 40 rooms), and a machine that cannot keep up leaves out the reflections.

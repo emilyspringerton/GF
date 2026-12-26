@@ -69,6 +69,8 @@
     (when (not (nu-broken? id))
       (nu-break! id) (nu-crack! (nrf i 0) (nrf i 1) (nrf i 2))
       (flash! 15 (nr-lo i 0) (nr-lo i 1) (nr-lo i 2) (nr-hi i 0) (nr-hi i 1) (nr-hi i 2) (if (= kind 26) 2.0 1.0) 1300)
+      ;; the glass over a court: a good deal of it, and it goes a long way down
+      (when (> (nrf i 3) 40.0) (dotimes [k 5] (flash! 15 (nr-lo i 0) (- (nr-lo i 1) (* 9.0 (f32 k))) (nr-lo i 2) (nr-hi i 0) (nr-hi i 1) (nr-hi i 2) 1.0 (+ 1500 (* 260 k)))) (snd-at! 28 (nrf i 0) (nrf i 1) (nrf i 2)) (gi! (g-shake) 8))
       (when (= kind 26) (nu-spill! id (nrf i 0) (nr-lo i 1) (nrf i 2))))))
 
 ;; ---- what breaks it -------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -117,8 +119,17 @@
                   (loop [c (max-i a lo)] (when (<= c (min-i b hi)) (nu-smash-cell! i c) (set! left (- left 1)) (recur (+ c 1))))
                   (nu-row-out! i))
                 (do (nu-smash! i x z) (set! left (- left 1))))))))))
-;; your own weight: claws first through whatever is glass
-(defn nu-crash! [] : Unit (when (pouncing?) (nu-touch! (+ (p-x 0) (* 1.2 (- 0.0 (abf 0 (ab-nx))))) (p-y 0) (+ (p-z 0) (* 1.2 (- 0.0 (abf 0 (ab-nz))))) 1.9 6.0) unit))
+;; your own weight: claws first through whatever is glass; and down through it, if you come from high enough
+(defn nu-crash! [] : Unit
+  (do (when (and (= (p-on-ground 0) 0) (< (p-vy 0) -0.8)) (nu-touch! (p-x 0) (+ (- (p-y 0) 0.8) (* 1.5 (p-vy 0))) (p-z 0) 0.6 3.0) unit)
+      (nu-crash-ahead!)))
+;; before the engine's step: whoever falls that fast is through a floor before the engine has seen it. The rows are asked, and he lands on what he would pass
+(defn nu-lands! [] : Unit
+  (let [(v : F32) (p-vy 0) (y : F32) (p-y 0)]
+    (when (and (< v -0.4) (and (= (p-on-ground 0) 0) (nu-here? (p-x 0) (p-z 0))))
+      (let [(f : F32) (nu-under (p-x 0) (p-z 0) (+ y 0.3) 0.6)]
+        (when (< (+ y (* 1.05 (- v 0.16))) f) (when (< v -1.6) (gi! (g-shake) (min-i 14 (i32 (* -2.0 v)))) (snd-ui! 30)) (set-p-y! 0 (+ f 0.004)) (set-p-vy! 0 0.0) (set-p-on-ground! 0 1) (abf! 0 (ab-land) 0.9))))))
+(defn nu-crash-ahead! [] : Unit (when (pouncing?) (nu-touch! (+ (p-x 0) (* 1.2 (- 0.0 (abf 0 (ab-nx))))) (p-y 0) (+ (p-z 0) (* 1.2 (- 0.0 (abf 0 (ab-nz))))) 1.9 6.0) unit))
 ;; a car at a speed goes in at the front and stays in
 (defn nu-ram! [(c : I32) (x : F32) (z : F32) (yaw : F32) (v : F32)] : Unit
   (when (and (> (kmh (fabs v)) 26.0) (nu-here? x z))
