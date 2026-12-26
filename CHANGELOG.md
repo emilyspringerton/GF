@@ -5,7 +5,7 @@
     Unbreakable Will and Grand Slam. On the page he has a square that shows when his next bite comes.
   - **A skateboard, and sixteen animations on it**, made by `gf/tools/skater.py` for the founder's tiger shark: he pushes, rolls, tucks, slides, ollies, now and then a kickflip; he charges over the nose of it,
     spins on its back wheels for Whirlwind, and slams it for Thunderclap. In the water he swims, the board on his back; when he dies it rolls away. The models are in `gf/art/`, to open in any 3D program.
-  - Berserk burns in his stripes; a claw leaves three cuts in the air, a bite two rows of teeth.
+  - Berserk burns in his stripes, Unbreakable Will turns them gold, and Grand Slam cracks the street; a claw leaves three cuts in the air, a bite two rows of teeth.
   - **Three to pick from on the first screen**: Raptor, Land shark, Armed raptor (which was "With guns"). The one you pick is the one doing the course behind the menu.
   - Played by a bot in 14 cities he does as well as the raptor and the guns, so the first numbers stand.
   - The bar says "Not in front of you" and "Too far away" sooner: after 160 ms, not 400.

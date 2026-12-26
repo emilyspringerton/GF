@@ -445,7 +445,7 @@
                   (when (and (foe? i) (< (be-hero i) r))
                     (be-knock! i (- (bf i (b-x)) x) (- (bf i (b-z)) z) (+ 1.4 (* 0.09 (- r (be-hero i)))) 900) (be-hurt! i dmg 0)))
                 (ring! x y z r 600)))
-          (toast! (+ 40 ult) (* tier 100)) (snd-ui! 22) (gi! (g-shake) 10)
+          (toast! (+ 40 ult) (* tier 100)) (snd-ui! 22) (gi! (g-shake) 10) (when (shark?) (shark-ult! ult r))
           tier))))
 (defn freeze-tick! [] : Unit
   (when (and (!= (ri (rw-freeze-until)) 0) (>= (now) (ri (rw-freeze-until))))

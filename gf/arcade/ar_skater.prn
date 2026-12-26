@@ -120,6 +120,7 @@
         (when (and (rw-on?) (kit-goes?)) (sk-streaks! bx1 by1 bz1 yaw))
         (when (and (= c (sc-skate-powerslide)) (not (in-boat?))) (sk-smoke! bx1 by1 bz1 yaw))
         (when (and (rw-on?) (raging?)) (sk-rage! bx1 by1 bz1))
+        (when (and (rw-on?) (< (now) (ri (rw-will-until)))) (gi! (g-md-tint) (bit-or (bit-and (rgb 255 214 90) 16777215) -50331648)) (gi! (g-md-much) 235))      ; Unbreakable Will: they are gold
         ;; he leans into a turn from the wheels up
         (sk-put! bx1 by1 bz1 yaw (apf 0 (ra-tip)) (* (if swims 1.6 1.15) (apf 0 (ra-roll))) (if swims 0.72 0.0))
         (gi! (g-md-tint) 0) (gi! (g-md-much) 0)))))

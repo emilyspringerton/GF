@@ -103,4 +103,9 @@
       (blow! i (- 2 (bit-and (- (ri (kw-swing-n)) 1) 1)) 2.3 240)
       (kit-hurt! i (kit-dmg (kr-swing-dmg))) (snd-ui! 51))))
 
+;; how he does his ultimates (what they do is ar_rogue.prn's): Grand Slam is a slam of the board, Unbreakable Will a roar
+(defn shark-ult! [(ult : I32) (r : F32)] : Unit
+  (do (ri! (kw-did) (if (= ult 2) 5 3)) (ri! (kw-did-ms) (now))
+      (when (= ult 8) (flash! 25 (p-x 0) (p-y 0) (p-z 0) 0.0 0.0 0.0 r 700) (gi! (g-shake) 14) (snd-ui! 48))))
+
 (defn shark-after! [] : Unit (do (charge-tick!) (whirl-tick!) (swing-tick!)))
