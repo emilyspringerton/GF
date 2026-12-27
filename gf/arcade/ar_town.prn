@@ -463,8 +463,8 @@
             (> y (if wet 0.12 -1.5))      ; an island; or the lawn, and the beach, wet where the water has just been
               (if (> (- u (rf (tw-shore))) (f32 (water-shore-len-u)))
                   (let [(o : F32) (* 1.7 (fabs (- (fract (* 0.13 (+ u v))) 0.5))) c (isle-color (+ u (* 1.6 o)) (- v (* 1.6 o)))] (if (< y 0.8) (shade c 206) (if (= (bit-and (+ (i32 (floor (* u 0.125))) (i32 (floor (* v 0.125)))) 1) 0) c (shade c 249))))
-                  (cond (< (- u (rf (tw-shore))) 1.0) (rgb 232 240 238) (> y 3.85) (tw-tint (rgb 142 160 112) 0) (< y 0.7) (rgb 176 152 116)
-                        (< (fract (+ (* 0.13 u) (* 0.31 (sinf (* 0.21 v))))) 0.12) (rgb 218 196 152) :else (rgb 226 206 162)))
+                  (beach-paint u v z (cond (< (- u (rf (tw-shore))) 1.0) (rgb 232 240 238) (> y 3.85) (tw-tint (rgb 142 160 112) 0) (< y 0.7) (rgb 176 152 116)
+                        (< (fract (+ (* 0.13 u) (* 0.31 (sinf (* 0.21 v))))) 0.12) (rgb 218 196 152) :else (rgb 226 206 162))))
             wet
               (let [(w : F32) (+ (* 0.11 v) (+ (* 0.05 u) (* 0.0016 (f32 (bit-and (gi (g-ticker)) 1048575)))))]
                 (cond (> y -0.35) (rgb 232 240 238) (> y -2.2) (rgb 112 190 190) (and (< z 300.0) (and (< (fract w) (+ 0.10 (* z 0.0003))) (< (fract (+ (* u 0.037) (* 0.37 (floor w)))) 0.34))) (if (> y -9.0) (rgb 112 186 194) (rgb 84 152 172)) (> y -9.0) (rgb 74 158 172) (< (+ (sinf (* 0.031 v)) (sinf (+ (* 0.043 u) (* 0.021 v)))) 0.2) (rgb 44 124 150) :else (rgb 50 131 156)))

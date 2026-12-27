@@ -1,5 +1,16 @@
 ## 2026-12-27
 
+- **feat(gf): the beach** (founder: "evolve the beach scene, like make it more like Muscle Beach ... lots of stuff going on"). GF's own, along the whole shore of every city by the sea. Four stretches,
+  over and over: umbrellas and an ice cream stand at a pier, beach volleyball, a drum circle round a fire with a stage, and **Muscle Beach**: the blue gym floor, benches, racks, pull-up bars, a barbell for a
+  giant and a sign over the way in.
+  - **About forty people near you** (there were eight at most): lifters, posers, a crowd on the steps, two games of volleyball that are really played, drummers, dancers, sunbathers, joggers, skaters, waders,
+    surfers who paddle out and ride in, a lifeguard to every block.
+  - **They are people, not scenery.** The dead coming, or you shooting, sends them running; when it is quiet they go back to what they were doing. Whoever is killed stays dead.
+  - A boardwalk, a path for skaters, palms, lifeguard towers, surfboards, gulls, a kite. The page names the stretch you are on.
+  - The ships have their names on their bows and sterns.
+  - 3 to 4 ms more to draw a picture there than before (9 to 10 ms in all, on the build machine). Not played on a tablet. No sounds of its own yet: no drums, no surf.
+  - 167 checks (`gf/tests/arcade_beach_test.mjs`). The island test drives its car into the sea a little further along, because there is a palm where it used to.
+
 - **feat(gf): the ships** (founder, having met them in SHANKPIT: "We should add the ships to GF"). SHANKPIT's fleet, in GF: a jet ski, a speedboat, a trawler, a tugboat, a schooner, The Men's
   patrol boat, an oil tanker and a container ship, beside the skiff there was.
   - **Where SHANKPIT has them.** The rules are its own (`rules/bigo_fleet_rules.prn`, copied): a seed has the same ships at anchor, the same ones passing at the same hour, the same boats at the same piers.
@@ -9,7 +20,7 @@
   - **They run into each other**, by weight; a tanker takes about nine rockets, goes up from end to end, burns on the water and settles with her house showing. The Men have boats.
   - The camera and your shots stop at a hull. Behind a ship's wheel the eye is further back and higher.
   - GF's own: rails on the stairs and landings of the great ones that hold you, and E climbs aboard out of the water.
-  - Not there yet: their sounds, names painted on hulls, anybody aboard the ships that pass. Not played on a tablet.
+  - Not there yet: their sounds, anybody aboard the ships that pass. Not played on a tablet.
   - 121 checks (`gf/tests/arcade_fleet_test.mjs`). The island test now crosses in a jet ski and steps over the haven's schooner to its jetty, because that is what lies there.
 
 ## 2026-12-26

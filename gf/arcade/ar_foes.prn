@@ -167,7 +167,8 @@
         (when (live? i) (be-hurt! i (bigo-throw-cost) 2))))))
 
 ;; ---- people ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn citizen-think! [(i : I32)] : Unit
+(defn citizen-think! [(i : I32)] : Unit (if (>= (be i (b-ally)) 20) (beach-think! i) (citizen-walks! i)))
+(defn citizen-walks! [(i : I32)] : Unit
   (do
     (when (>= (now) (be i (b-think)))
       (be! i (b-think) (+ (now) (+ 400 (rr 300))))
@@ -189,10 +190,11 @@
 (defn haven-spot! [] : Bool
   (let [q (ri (is-at)) (e : F32) (* 6.2832 (rrf)) (d : F32) (+ 14.0 (* 26.0 (rrf))) (x : F32) (+ (qf q (ik-px)) (* d (cosf e))) (z : F32) (+ (qf q (ik-pz)) (* d (sinf e)))]
     (rf! (rw-sx) x) (rf! (rw-sz) z) (= (be-box x (gnd-y x z) z 1.0 6.0) 0)))
+(defn street-folk [] : I32 (let [n 0] (dotimes [i (be-n)] (when (and (is? i 3) (< (be i (b-ally)) 20)) (set! n (+ n 1)))) n))      ; (those on the beach are not counted: ar_beach.prn)
 (defn citizens-tick! [] : Unit
   (do
     (dotimes [i (be-n)] (when (and (= (be i (b-kind)) 3) (> (be-hero i) 230.0)) (be-away! i)))
-    (when (and (>= (now) (ri (rw-cit-next))) (< (be-count 3 -1) (cond (>= (isle-kind-here) 0) (isle-folk (isle-kind-here)) (out-at-sea?) 0 :else (bigo-citizens))))
+    (when (and (>= (now) (ri (rw-cit-next))) (< (street-folk) (cond (>= (isle-kind-here) 0) (isle-folk (isle-kind-here)) (out-at-sea?) 0 :else (bigo-citizens))))
       (ri! (rw-cit-next) (+ (now) (if (>= (isle-kind-here) 0) 60 900)))
       (when (if (= (isle-kind-here) 1) (haven-spot!) (spot! 50.0 110.0)) (be-new! 3 6 (+ (rf (rw-sx)) 0.0) 0.0 (rf (rw-sz)) 60 0.9 6.1 0.3) unit))))
 
@@ -389,6 +391,7 @@
       2 (bug-think! i) 3 (citizen-think! i) 4 (man-think! i) 5 (rival-think! i) 6 (rig-think! i) 7 (duck-think! i) 8 (hound-think! i) 9 (if (= (be i (b-side)) 1) (zombie-think! i) (raptor-think! i)) 10 (whelp-think! i) 11 (egg-think! i) unit)))
 (defn foes-tick! [] : Unit
   (do
+    (when (and (= (mod (now) 64) 0) (!= (ri (rw-calm)) 1)) (beach-tick!))      ; (calm 2: tests that want the beach and nobody else)
     (when (= (ri (rw-calm)) 0)
       (when (= (mod (now) 64) 0) (horde-tick!) (citizens-tick!) (bugs-tick!) (rivals-tick!) (hounds-tick!) (raptors-tick!))
       (when (= (mod (now) 128) 0) (men-tick!))

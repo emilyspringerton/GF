@@ -1,0 +1,193 @@
+;; gf/arcade/ar_beach.prn -- the beach, and everybody on it.
+;;
+;; Founder, 2026-12-27: "evolve the beach scene, like make it more like Muscle Beach ... just like lots of stuff going on the beach, right? There's like
+;; not very many people". The sand, the waterline and the piers are SHANKPIT's (ar_ground.prn, ar_isles.prn); what is on them is GF's own.
+;;
+;; Four scenes, one to a block, over and over along the shore: 0 umbrellas and an ice cream stand (at a pier), 1 volleyball, 2 a drum circle round a fire
+;; (at the next pier), 3 MUSCLE BEACH. All along it a boardwalk, a path for skaters, palms, a lifeguard to every block, joggers, waders, surfers.
+;; Who is where is a function of the block (beach-spot!): somebody is a being (ar_beings.prn, kind 3, b-ally 20 and up: what he does here), so he runs
+;; when the dead come or you shoot, comes back when it is over, and stays dead if he is killed. ar_beach_show.prn draws all of it.
+;;
+;; d: units from the last pavement towards the sea (the sand is 12..52 or so); v: units along the block. 0x4FFEA0: the beach's words (ar_fleet.prn fs 40..)
+;; scratch (sf, si): 190 what he does, 191 d, 192 v, 193 the way he looks, 194 how high he stands on something, 195 one more number
+
+(defn bh-ms [] : I32 40) (defn bh-dead-n [] : I32 41) (defn bh-dead [] : I32 42) (defn bh-tag [] : I32 38) (defn bh-odd [] : I32 39) (defn bh-panics [] : I32 37)      ; 42..105: who has been killed here
+;; which scene a block is; the nearest Muscle Beach is beside the first pier
+(defn beach-scene [(bz1 : I32)] : I32
+  (do (when (!= (fs (bh-tag)) (ri (tw-seed))) (fs! (bh-tag) (ri (tw-seed))) (fs! (bh-odd) (bit-and (+ (bit-and (hash4 (ri (tw-seed)) 3 7 37345) 1) (if (= (ri (tw-kind)) 0) 1 0)) 1)))
+      (bit-and (- bz1 (fs (bh-odd))) 3)))
+(defn beach-x [(d : F32)] : F32 (+ (rf (tw-shore)) d))
+(defn beach-z [(bz1 : I32) (v : F32)] : F32 (+ (* (tw-pitch) (f32 bz1)) v))
+(defn beach-hash [(bz1 : I32) (k : I32)] : I32 (hash4 (ri (tw-seed)) bz1 k 48879))
+(defn on-beach? [] : Bool (and (rw-on?) (and (> (ri (tw-coast)) 0) (and (sea? (p-x 0)) (< (p-x 0) (+ (rf (tw-shore)) 64.0))))))
+
+;; ---- what is painted on the ground -----------------------------------------------------------------------------------------------------------------------------------------
+(defn court-v [(n : I32)] : F32 (if (= n 0) 56.0 152.0))
+(defn beach-paint [(u : F32) (v : F32) (z : F32) (base : I32)] : I32
+  (let [(d : F32) (- u (rf (tw-shore))) (e : F32) (* z 0.0016)]
+    (cond
+      (> d 48.0) base
+      (< d 2.0) base
+      (< d 9.0) (if (and (< z 200.0) (< (fract (* 0.42 v)) (+ 0.09 e))) (rgb 130 98 66) (if (= (bit-and (i32 (floor (* 0.42 v))) 1) 0) (rgb 186 148 104) (rgb 176 138 96)))      ; the boardwalk
+      (< d 14.5) (cond (< (fabs (- d 11.75)) (+ 0.16 e)) (if (< (fract (* 0.09 v)) 0.55) (rgb 240 196 62) (rgb 172 170 166)) (or (< d (+ 9.35 e)) (> d (- 14.15 e))) (rgb 236 234 226) :else (rgb 172 170 166))      ; the path
+      :else
+        (let [bz1 (ffloor-i (* v 0.0048076923)) (w : F32) (- v (* (f32 bz1) 208.0)) m (beach-scene bz1)]
+          (cond
+            (= m 3) (if (and (and (> d 18.0) (< d 46.0)) (and (> w 60.0) (< w 148.0)))
+                        (let [(q : F32) (fmin2 (fmin2 (- d 18.0) (- 46.0 d)) (fmin2 (- w 60.0) (- 148.0 w)))] (if (and (> q 0.7) (< q (+ 1.3 e))) (rgb 246 244 236) (if (< (fabs (- w 104.0)) (+ 0.25 e)) (rgb 246 244 236) (if (= (bit-and (+ (i32 (floor (* d 0.25))) (i32 (floor (* w 0.25)))) 1) 0) (rgb 56 112 178) (rgb 62 120 186))))) base)
+            (= m 1) (let [(c : F32) (fabs (- w (if (< w 104.0) 56.0 152.0))) (g : F32) (fabs (- d 32.0))] (if (and (< c 18.0) (< g 9.0)) (if (or (> c (- 17.5 e)) (> g (- 8.5 e))) (rgb 40 96 170) (shade base 262)) base))
+            :else base)))))
+
+;; ---- what is solid on it ---------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn bt! [(bz1 : I32) (d : F32) (v : F32) (w : F32) (l : F32) (from : F32) (h : F32) (c : I32) (surf : I32)] : Unit
+  (let [(x : F32) (beach-x d) (z : F32) (beach-z bz1 v) (y : F32) (gnd-y x z)] (tw-at! x z w l (+ y (if (= from 0.0) -0.7 from)) (+ h (if (= from 0.0) 0.7 0.0)) c surf)))
+(defn tower-v [(bz1 : I32)] : F32 (case (beach-scene bz1) 3 176.0 1 104.0 0 38.0 170.0))
+(defn beach-build! [(bz1 : I32)] : Unit
+  (let [m (beach-scene bz1) (tv : F32) (tower-v bz1) wh (rgb 236 232 222) red (rgb 206 62 50) board (rgb 178 138 92)]
+    (rf! (gr-base) 0.0)
+    ;; the lifeguard's: a platform on legs, his hut, its roof
+    (bt! bz1 46.0 tv 11.0 9.0 5.0 0.6 board 4) (bt! bz1 43.8 tv 6.0 7.6 5.6 5.6 wh 4) (bt! bz1 44.4 tv 8.6 9.4 11.2 0.7 red 2)
+    (dotimes [k 7] (let [(v : F32) (+ 13.0 (* 30.0 (f32 k))) (z : F32) (beach-z bz1 v)]      ; palms
+      (when (> (fabs (- v 104.0)) (if (= (bit-and m 1) 0) 32.0 20.0)) (when (= (ri (gr-mode)) 0) (tw-tree! (beach-x 16.6) (gnd-y (beach-x 16.6) z) z 18.0 (+ 3 (* 8 (umod (beach-hash bz1 (+ 40 k)) 6))))))))
+    (case m
+      3 (do
+          ;; a barbell for a giant, over the way in
+          (bt! bz1 17.2 104.0 1.0 26.0 9.0 1.0 (rgb 150 154 160) 2)
+          (dotimes [e 2] (let [(s : F32) (if (= e 0) -1.0 1.0)] (bt! bz1 17.2 (+ 104.0 (* s 11.0)) 9.0 2.4 5.0 9.0 (rgb 52 54 60) 2) (bt! bz1 17.2 (+ 104.0 (* s 13.6)) 6.6 1.8 6.2 6.6 red 2) (bt! bz1 17.2 (+ 104.0 (* s 8.6)) 2.0 1.4 0.0 9.4 (rgb 178 172 160) 2)))
+          (dotimes [k 4] (bt! bz1 (bench-d k) (bench-v k) 5.4 1.7 0.0 1.75 (rgb 150 40 38) 2))
+          (bt! bz1 43.6 104.0 2.4 16.0 0.0 2.6 (rgb 70 74 82) 2)      ; the dumbbells
+          (dotimes [k 3] (bt! bz1 32.0 (+ 151.5 (* 3.0 (f32 k))) 22.0 3.0 0.0 (* 1.7 (f32 (+ k 1))) board 4)))
+      1 (dotimes [k 3] (bt! bz1 (+ 14.9 (* 0.01 (f32 k))) (+ 101.0 (* 3.0 (f32 k))) 0.4 0.4 0.0 0.4 board 2))
+      (let [v1 (if (= m 0) 1 0)]
+        (dotimes [k 2]
+          (let [(v : F32) (if (= k 0) 62.0 146.0)]
+            (bt! bz1 20.0 v 7.0 11.0 0.0 7.4 (case (+ k (* 2 v1)) 0 (rgb 86 166 170) 1 (rgb 238 176 78) 2 (rgb 244 150 170) (rgb 130 186 110)) 4)))
+        (when (= m 2) (bt! bz1 33.0 188.0 12.0 14.0 0.0 2.2 board 4))))))      ; a stage
+
+(defn bench-d [(k : I32)] : F32 (if (< k 2) 27.0 37.0)) (defn bench-v [(k : I32)] : F32 (if (= (bit-and k 1) 0) 72.0 82.0))
+
+;; ---- who is where ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; what he does: 20 he curls, 21 he looks on and cheers, 22 he plays volleyball, 23 she lies in the sun, 24 he jogs, 25 she dances, 26 he stands in the water, 27 the lifeguard, 28 he surfs,
+;; 29 he drums, 30 he lies on the bench under a bar, 31 he squats, 32 he is on the pull-up bar, 33 he shows what he has got, 34 she is on skates
+(defn sp-is! [(role : I32) (d : F32) (v : F32) (yaw : F32) (up : F32) (more : I32)] : Unit (do (si! 190 role) (sf! 191 d) (sf! 192 v) (sf! 193 yaw) (sf! 194 up) (si! 195 more)))
+(defn beach-most [] : I32 27)
+(defn beach-spot! [(bz1 : I32) (i : I32)] : Bool
+  (let [m (beach-scene bz1) h (beach-hash bz1 (+ 100 i)) (a : F32) (* 0.01 (f32 (umod h 100))) (b : F32) (* 0.01 (f32 (umod (ushr h 9) 100))) (g : F32) (* 360.0 (* 0.01 (f32 (umod (ushr h 17) 100)))) j (- i 8)]
+    (sp-is! 0 0.0 0.0 0.0 0.0 0)
+    (cond
+      (= i 0) (sp-is! 27 49.6 (tower-v bz1) 270.0 5.6 0)
+      (< i 3) (sp-is! 24 (+ 45.0 (* 2.0 (f32 i))) (* 208.0 a) (if (= i 1) 0.0 180.0) 0.0 i)
+      (= i 3) (sp-is! 34 (if (= (bit-and bz1 1) 0) 10.6 12.9) (* 208.0 a) 0.0 0.0 (bit-and bz1 1))
+      (< i 6) (sp-is! 26 (+ 58.0 (* 4.0 b)) (if (= (bit-and m 1) 0) (if (= i 4) (* 70.0 a) (+ 138.0 (* 60.0 a))) (* 200.0 a)) g 0.0 0)
+      (< i 8) (sp-is! 28 0.0 (if (= (bit-and m 1) 0) (if (= i 6) 40.0 170.0) (if (= i 6) 70.0 130.0)) 90.0 0.0 (umod h 23000))
+      :else
+        (case m
+          3 (cond (< j 2) (sp-is! 30 (bench-d (* j 3)) (bench-v (* j 3)) 90.0 1.75 j)
+                  (< j 5) (sp-is! 20 (+ 38.0 (* 1.0 (f32 j))) (+ 90.0 (* 7.0 (f32 (- j 1)))) 90.0 0.0 j)
+                  (= j 5) (sp-is! 31 27.0 98.0 90.0 0.0 0)
+                  (< j 8) (sp-is! 32 (if (= j 6) 25.0 30.0) 138.0 180.0 0.0 j)
+                  (< j 11) (sp-is! 33 (+ 24.0 (* 5.0 (f32 (- j 8)))) 118.0 0.0 0.0 j)
+                  (< j 16) (sp-is! 21 (+ 23.0 (* 4.0 (f32 (- j 11)))) (+ 151.5 (* 3.0 (f32 (mod j 3)))) 0.0 (* 1.7 (f32 (+ 1 (mod j 3)))) j)      ; on the steps
+                  (< j 19) (sp-is! 21 (+ 7.0 (* 3.0 a)) (+ 88.0 (* 11.0 (f32 (- j 16)))) 270.0 0.0 j)
+                  :else unit)
+          1 (cond (< j 8) (sp-is! 22 32.0 (court-v (/ j 4)) 0.0 0.0 j)
+                  (< j 13) (sp-is! 21 (+ 18.0 (* 3.0 b)) (+ (* 9.0 (f32 (- j 8))) 38.0) 270.0 0.0 j)
+                  (< j 17) (sp-is! 23 (+ 24.0 (* 16.0 b)) (+ 88.0 (* 8.0 (f32 (- j 13)))) (if (< a 0.5) 100.0 80.0) 0.0 j)
+                  (< j 19) (sp-is! 21 (+ 18.0 (* 3.0 b)) (+ (* 9.0 (f32 (- j 17))) 146.0) 270.0 0.0 j)
+                  :else unit)
+          0 (cond (< j 13) (sp-is! 23 (+ 24.0 (* 17.0 b)) (+ (+ 14.0 (* 12.4 (f32 j))) (if (> j 5) 30.0 0.0)) (if (< a 0.5) 100.0 80.0) 0.0 j)
+                  (< j 16) (sp-is! 21 (- 14.0 (* 1.6 (f32 (- j 13)))) (+ 60.0 (* 2.6 (f32 (- j 13)))) 270.0 0.0 j)
+                  (< j 18) (sp-is! 21 11.0 (+ 144.0 (* 3.0 (f32 (- j 16)))) 270.0 0.0 j)
+                  :else unit)
+          (cond (< j 5) (let [(e : F32) (* 0.9 (f32 j))] (sp-is! 29 (+ 34.0 (* 8.0 (cosf e))) (+ 40.0 (* 8.0 (sinf e))) (yaw-to (- 0.0 (cosf e)) (- 0.0 (sinf e))) 0.0 j))
+                (< j 13) (let [(e : F32) (+ 0.4 (* 0.785 (f32 j))) (r : F32) (if (= (bit-and j 1) 0) 4.6 6.0)] (sp-is! 25 (+ 34.0 (* r (cosf e))) (+ 40.0 (* r (sinf e))) g 0.0 j))
+                (< j 15) (sp-is! 25 33.0 (+ 184.0 (* 7.0 (f32 (- j 13)))) 270.0 2.2 j)      ; on the stage
+                (< j 19) (sp-is! 21 (+ 22.0 (* 5.0 (f32 (- j 15)))) 172.0 180.0 0.0 j)
+                :else unit)))
+    (!= (si 190) 0)))
+(defn b-spot [] : I32 (b-a)) (defn b-noted [] : I32 (b-b)) (defn b-panic [] : I32 (b-c))      ; (b-a, b-b, b-c: nobody of kind 3 uses them)
+(defn beach-one? [(i : I32)] : Bool (and (= (be i (b-kind)) 3) (>= (be i (b-ally)) 20)))
+(defn spot-id [(bz1 : I32) (k : I32)] : I32 (+ (* (+ bz1 4096) 32) (+ k 1)))
+(defn id-block [(id : I32)] : I32 (- (/ (- id 1) 32) 4096)) (defn id-spot [(id : I32)] : I32 (bit-and (- id 1) 31))
+(defn killed-here? [(id : I32)] : Bool (let [hit false] (dotimes [k 64] (when (= (fs (+ (bh-dead) k)) id) (set! hit true))) hit))
+(defn beach-tick! [] : Unit
+  (when (and (> (ri (tw-coast)) 0) (and (>= (now) (fs (bh-ms))) (> (p-x 0) (- (rf (tw-shore)) 190.0))))
+    (fs! (bh-ms) (+ (now) 64))
+    (let [n 0 free 0]
+      (dotimes [i (be-n)]
+        (cond (= (be i (b-kind)) 0) (set! free (+ free 1))
+              (beach-one? i) (do (set! n (+ n 1))
+                                 (when (and (!= (be i (b-dead)) 0) (= (be i (b-noted)) 0)) (be! i (b-noted) 1) (fs! (+ (bh-dead) (bit-and (fs (bh-dead-n)) 63)) (be i (b-spot))) (fs! (bh-dead-n) (+ 1 (fs (bh-dead-n)))))
+                                 (when (> (be-hero i) 215.0) (be-away! i)))
+              :else unit))
+      ;; whoever is missing comes, nearest block first; never the horde's last places
+      (when (and (< n 44) (> free 22))
+        (let [mid (ffloor-i (/ (p-z 0) (tw-pitch))) half (if (> (- (p-z 0) (beach-z mid 0.0)) 104.0) 1 -1) new 0]
+          (dotimes [q 3]
+            (let [bz1 (case q 0 mid 1 (+ mid half) (- mid half))]
+              (dotimes [k (beach-most)]
+                (when (and (< new 2) (< (+ n new) 44))
+                  (when (beach-spot! bz1 k)
+                    (let [id (spot-id bz1 k) (x : F32) (if (= (si 190) 28) (beach-x 130.0) (beach-x (sf 191))) (z : F32) (beach-z bz1 (sf 192)) role (si 190) (up : F32) (sf 194) (yaw : F32) (sf 193)
+                          (far : F32) (len2 (- x (p-x 0)) (- z (p-z 0))) here false]
+                      (dotimes [i (be-n)] (when (and (beach-one? i) (= (be i (b-spot)) id)) (set! here true)))
+                      (when (and (and (not here) (< far 185.0)) (not (killed-here? id)))
+                        (let [i (be-new! 3 6 x (if (> up 0.0) (+ up (gnd-y x z)) 0.0) z 60 0.9 6.1 0.3)]
+                          (when (>= i 0) (set! new (+ new 1)) (be! i (b-ally) role) (be! i (b-spot) id) (bf! i (b-yaw) yaw) (bf! i (b-pyaw) yaw)))))))))))))))
+
+;; ---- what he does about it ----------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn volley-ms [] : I32 1300)
+;; where the ball comes down the k-th time on court c: its d and v from the middle, scratch 196 197. It goes over the net every time
+(defn volley-at! [(bz1 : I32) (c : I32) (k : I32)] : Unit
+  (let [h (beach-hash bz1 (+ (* k 2) (+ 5000 c))) (s : F32) (if (= (bit-and k 1) 0) -1.0 1.0)] (sf! 196 (* 0.12 (f32 (- (umod h 100) 50)))) (sf! 197 (* s (+ 5.0 (* 0.09 (f32 (umod (ushr h 9) 100))))))))
+(defn volley-who [(bz1 : I32) (c : I32) (k : I32)] : I32 (bit-and (ushr (beach-hash bz1 (+ (* k 2) (+ 5000 c))) 20) 1))
+(defn face! [(i : I32) (yaw : F32)] : Unit (bf! i (b-yaw) (norm-yaw (+ (bf i (b-yaw)) (clamp-f (arv-dyaw (bf i (b-yaw)) yaw) -8.0 8.0)))))
+(defn beach-think! [(i : I32)] : Unit
+  (let [id (be i (b-spot)) bz1 (id-block id) role (be i (b-ally)) ok (beach-spot! bz1 (id-spot id)) (hx : F32) (beach-x (sf 191)) (hz : F32) (beach-z bz1 (sf 192)) (up : F32) (sf 194) (yaw : F32) (sf 193) more (si 195) (x : F32) (bf i (b-x)) (z : F32) (bf i (b-z))]
+    ;; is something coming? The dead, dogs, a duck; or you, shooting
+    (when (>= (now) (be i (b-think)))
+      (be! i (b-think) (+ (now) (+ 300 (rr 300))))
+      (let [(best : F32) 36.0 f -1 bang (and (> (p-is-shooting 0) 0) (< (be-hero i) 60.0))]
+        (dotimes [j (be-n)] (when (live? j) (when (and (!= (be j (b-kind)) 3) (and (!= (be j (b-side)) 1) (< (be-dist j x z) best))) (set! best (be-dist j x z)) (set! f j))))
+        (when (or bang (>= f 0))
+          (when (>= (now) (be i (b-panic))) (fs! (bh-panics) (+ 1 (fs (bh-panics)))))
+          (let [(ax : F32) (- x (if (>= f 0) (bf f (b-x)) (p-x 0))) (az : F32) (- z (if (>= f 0) (bf f (b-z)) (p-z 0))) (l : F32) (fmax2 0.5 (len2 ax az))]
+            (be! i (b-panic) (+ (now) (+ 2600 (rr 2600))))
+            (bf! i (b-gx) (clamp-f (+ x (* 26.0 (/ ax l))) (beach-x -8.0) (beach-x 56.0))) (bf! i (b-gz) (+ z (* 60.0 (if (> az 0.0) 1.0 -1.0))))))))
+    (if (< (now) (be i (b-panic))) (do (be! i (b-act) 1) (bf! i (b-h) 6.1) (if (= role 28) (surf! i bz1 more (sf 192)) (be-walk! i (bf i (b-gx)) (bf i (b-gz)) 0.42 0)))
+        (do
+          (be! i (b-act) 0)
+          (case role
+            28 (surf! i bz1 more (sf 192))
+            24 (do      ; up and down the wet sand, a block and a half
+                 (when (or (= (be i (b-hits)) 0) (< (fabs (- z (bf i (b-gz)))) 4.0)) (be! i (b-hits) (+ 1 (be i (b-hits)))) (bf! i (b-gx) hx) (bf! i (b-gz) (+ hz (if (= (bit-and (+ more (be i (b-hits))) 1) 0) 120.0 -120.0))))
+                 (be-walk! i hx (bf i (b-gz)) (if (= more 1) 0.27 0.22) 0))
+            34 (do (when (or (= (be i (b-hits)) 0) (< (fabs (- z (bf i (b-gz)))) 5.0)) (be! i (b-hits) (+ 1 (be i (b-hits)))) (bf! i (b-gz) (+ hz (if (= (bit-and (+ more (be i (b-hits))) 1) 0) 170.0 -170.0))))
+                   (be-walk! i (+ hx (* 0.9 (sinf (* 0.06 z)))) (bf i (b-gz)) 0.46 0))
+            26 (let [(tx : F32) (+ hx (* 2.0 (sinf (* 0.0004 (f32 (bit-and (+ (now) (* i 4001)) 1048575)))))) (tz : F32) (+ hz (* 7.0 (sinf (* 0.00023 (f32 (bit-and (+ (now) (* i 9001)) 1048575))))))] (when (> (be-dist i tx tz) 1.5) (be-walk! i tx tz 0.07 0)))
+            22 (let [c (/ more 4) side (bit-and (/ more 2) 1) who (bit-and more 1) k (/ (now) (volley-ms)) (s : F32) (if (= side 0) -1.0 1.0) (tx : F32) (+ hx (if (= who 0) -4.0 4.0)) (tz : F32) (+ hz (* 9.5 s))]
+                 (when (and (= (bit-and k 1) side) (= (volley-who bz1 c k) who)) (volley-at! bz1 c k) (set! tx (+ hx (sf 196))) (set! tz (+ hz (+ (sf 197) (* 0.8 s)))))
+                 (if (> (be-dist i tx tz) 0.8) (be-walk! i tx tz 0.36 0) (face! i (if (= side 0) 180.0 0.0))))
+            (if (> (be-dist i hx hz) 1.3) (go-home! i hx hz up)
+                (do
+                  (be! i (b-lost) 0)
+                  (face! i yaw)
+                  (when (= role 23) (bf! i (b-h) 1.7))      ; lying down there is less of her to hit
+                  (when (> up 0.0) (bf! i (b-x) hx) (bf! i (b-z) hz) (bf! i (b-y) (+ up (gnd-y hx hz))) (bf! i (b-vy) 0.0)))))))))
+;; back to where he was, round benches and boards: held up, he tries another way for a second; the fourth time and nearly there, he is over it in one hop
+(defn b-lost [] : I32 (b-fd))      ; (the men's own field: nobody of kind 3 hides)
+(defn go-home! [(i : I32) (hx : F32) (hz : F32) (up : F32)] : Unit
+  (if (< (now) (be i (b-other-way))) (be-walk! i (bf i (b-gx)) (bf i (b-gz)) 0.2 0)
+      (do
+        (be-walk! i hx hz (if (> (be-dist i hx hz) 12.0) 0.24 0.16) (b2i (< (be-dist i hx hz) 9.0)))
+        (when (and (= (mod (+ (now) (* 64 i)) 1024) 0) (< (len2 (- (bf i (b-x)) (bf i (b-fa))) (- (bf i (b-z)) (bf i (b-fb)))) 2.0))
+          (be! i (b-lost) (+ 1 (be i (b-lost)))) (be! i (b-other-way) (+ (now) 1000)) (bf! i (b-gx) (+ (bf i (b-x)) (* 24.0 (- (rrf) 0.5)))) (bf! i (b-gz) (+ (bf i (b-z)) (* 24.0 (- (rrf) 0.5))))
+          (when (and (> (be i (b-lost)) 3) (< (be-dist i hx hz) 16.0)) (bf! i (b-x) hx) (bf! i (b-z) hz) (bf! i (b-y) (+ up (gnd-y hx hz))) (bf! i (b-vy) 0.0)))
+        (when (= (mod (+ (now) (* 64 i)) 1024) 0) (bf! i (b-fa) (bf i (b-x))) (bf! i (b-fb) (bf i (b-z)))))))
+(defn b-other-way [] : I32 (b-fc))
+;; out on the board, lying down; up on it; and in with a wave. 23 seconds
+(defn surf-t [(more : I32)] : F32 (* 0.001 (f32 (mod (+ (now) more) 23000))))
+(defn surf! [(i : I32) (bz1 : I32) (more : I32) (v : F32)] : Unit
+  (let [(t : F32) (surf-t more) rides (> t 13.0) (d : F32) (if rides (- 150.0 (* 8.2 (- t 13.0))) (+ 68.0 (* 6.3 t))) (x : F32) (beach-x d) (z : F32) (beach-z bz1 (+ v (if rides (* 9.0 (sinf (* 0.6 (- t 13.0)))) 0.0)))]
+    (bf! i (b-yaw) (norm-yaw (if rides (+ 90.0 (* 24.0 (cosf (* 0.6 (- t 13.0))))) 270.0)))
+    (bf! i (b-x) x) (bf! i (b-z) z) (bf! i (b-y) (+ 0.35 (wave-y x z))) (bf! i (b-vy) 0.0)))

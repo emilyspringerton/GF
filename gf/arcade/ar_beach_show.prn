@@ -1,0 +1,176 @@
+;; gf/arcade/ar_beach_show.prn -- what the beach looks like: who is on it and what they do with themselves (ar_beach.prn), umbrellas, nets, irons, boards,
+;; stands, a sign over the way in, gulls and a kite. Drawing only. Letters in the world too: the sign's, and the names on the ships (ar_fleet_show.prn).
+
+;; ---- letters: the engine's own, 8 by 16, standing in the world ------------------------------------------------------------------------------------------------------------------
+;; in the frame fr! has set: the middle of the line at (x, y, z), going along (ux, uz); each dot so big
+(defn ink-line! [(a : I32) (x : F32) (y : F32) (z : F32) (ux : F32) (uz : F32) (dot : F32) (col : I32)] : Unit
+  (let [n (str-len-at a) (half : F32) (* 3.5 (f32 n))]
+    (dotimes [i n]
+      (let [g (glyph-idx (load8 (+ a i)))]
+        (dotimes [row 16]
+          (let [bits (load8 (+ (font-base) (+ (* g 16) row))) from -1]
+            (when (!= bits 0)
+              (dotimes [c 9]
+                (let [on (if (= c 8) false (= (bit-and (shr bits (- 7 c)) 1) 1))]
+                  (cond (and on (< from 0)) (set! from c)
+                        (and (not on) (>= from 0))
+                          (let [(p : F32) (* dot (- (+ (* 7.0 (f32 i)) (f32 from)) half)) (q : F32) (* dot (- (+ (* 7.0 (f32 i)) (f32 c)) half)) (y1 : F32) (+ y (* dot (- 8.0 (f32 row)))) (y0 : F32) (- y1 (* 1.04 dot))]
+                            (cb-p! 0 (+ x (* ux p)) y0 (+ z (* uz p))) (cb-p! 1 (+ x (* ux q)) y0 (+ z (* uz q))) (cb-p! 2 (+ x (* ux q)) y1 (+ z (* uz q))) (cb-p! 3 (+ x (* ux p)) y1 (+ z (* uz p)))
+                            (cb-face! 0 1 2 3 col true) (cb-face! 3 2 1 0 col true) (set! from -1))
+                        :else unit))))))))))
+
+;; ---- people ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn beach-cloth [(h : I32)] : I32 (case (mod (abs-i h) 10) 0 (rgb 232 72 60) 1 (rgb 48 132 206) 2 (rgb 246 196 60) 3 (rgb 60 176 120) 4 (rgb 240 124 170) 5 (rgb 250 140 54) 6 (rgb 40 44 60) 7 (rgb 130 92 190) 8 (rgb 60 190 196) (rgb 238 236 230)))
+(defn beach-hair [(h : I32)] : I32 (case (mod (abs-i h) 6) 0 (rgb 60 42 30) 1 (rgb 224 188 104) 2 (rgb 30 28 30) 3 (rgb 146 84 44) 4 (rgb 196 190 184) (rgb 96 62 40)))
+;; somebody dressed for it, in the frame fr! has set. big: 1 = a man, more = he lifts. arms: 0 at the sides, 1 up, 2 showing them, 3 holding a bar over the chest, 4 a curl by t, 5 out for balance, 6 drumming by t, 7 one waves by t, 8 clapping by t
+(defn bather! [(h : I32) (big : F32) (sw : F32) (arms : I32) (t : F32) (sits : Bool)] : Unit
+  (let [skin (skins h) suit (beach-cloth (+ h 1)) one (= (mod (abs-i (/ h 3)) 3) 0) top (if (> big 1.05) skin (if one suit (if (= (mod (abs-i h) 4) 1) (beach-cloth (+ h 4)) skin))) (w : F32) (* 0.86 big) (a : F32) (* 0.24 (* big big)) (o : F32) (+ w (+ a 0.02))]
+    (if sits (do (fb! -0.45 1.1 1.1 0.34 0.34 1.15 suit) (fb! 0.45 1.1 1.1 0.34 0.34 1.15 suit) (fb! -0.45 0.5 2.1 0.28 0.55 0.3 skin) (fb! 0.45 0.5 2.1 0.28 0.55 0.3 skin))
+        (do (fb! -0.46 0.95 sw 0.30 0.95 0.34 skin) (fb! 0.46 0.95 (- 0.0 sw) 0.30 0.95 0.34 skin) (fb! -0.46 2.25 (* 0.6 sw) 0.36 0.5 0.42 suit) (fb! 0.46 2.25 (* -0.6 sw) 0.36 0.5 0.42 suit) (fb! 0.0 2.85 0.0 0.80 0.32 0.48 suit)))
+    (fb! 0.0 3.55 0.0 (* 0.9 w) 0.55 0.44 top) (fb! 0.0 4.55 0.0 w 0.62 (* 0.50 big) top)
+    (when (> big 1.05) (fb! 0.0 4.7 (* 0.42 big) (* 0.84 w) 0.36 0.16 (shade skin 272)) (fb! 0.0 5.2 0.0 (* 0.7 w) 0.16 0.4 skin))
+    (fb! 0.0 5.85 0.08 0.52 0.60 0.54 skin) (fb! 0.0 6.36 -0.02 0.58 0.2 0.60 (beach-hair h)) (fb! 0.0 (if one 5.7 6.05) -0.48 0.56 (if one 0.72 0.36) 0.14 (beach-hair h))
+    (when (= (bit-and h 3) 2) (fb! 0.0 5.98 0.62 0.46 0.12 0.06 (rgb 20 20 24)))      ; shades
+    (dotimes [e 2]
+      (let [(s : F32) (if (= e 0) -1.0 1.0) (x : F32) (* s o)]
+        (case arms
+          1 (do (fb! x 5.7 0.1 a 0.75 a skin) (fb! (* 0.86 x) 6.9 0.3 (* 0.85 a) 0.7 (* 0.85 a) skin))
+          2 (do (fb! (+ x (* s 0.4)) 5.05 0.0 (* 1.9 a) (* 1.15 a) (* 1.1 a) skin) (fb! (+ x (* s (+ 0.35 (* 1.3 a)))) (+ 5.75 (* 0.12 (sinf (* 3.0 t)))) 0.1 (* 0.9 a) 0.72 (* 0.9 a) skin))
+          3 (do (fb! x 4.7 (+ 0.7 (* 0.5 t)) a a 0.7 skin) (fb! x 4.75 (+ 1.7 t) (* 0.85 a) (* 0.85 a) 0.6 skin))
+          4 (let [(q : F32) (fmax2 0.0 (sinf (+ (* 2.6 t) (if (= e 0) 0.0 3.14)))) (y : F32) (+ 3.35 (* 1.35 q)) (z : F32) (+ 0.5 (* 0.35 (sinf (* 3.14 q))))]
+              (fb! x 4.2 0.0 a 0.7 a skin) (fb! x (* 0.5 (+ 3.5 y)) (* 0.6 z) (* 0.9 a) (+ 0.24 (* 0.5 (fabs (- y 3.5)))) (+ 0.24 (* 0.4 z)) skin) (fb! x y (+ z 0.25) 0.75 0.10 0.10 (rgb 150 154 160)) (fb! (- x 0.7) y (+ z 0.25) 0.16 0.36 0.36 (rgb 40 42 48)) (fb! (+ x 0.7) y (+ z 0.25) 0.16 0.36 0.36 (rgb 40 42 48)))
+          5 (fb! (+ x (* s 0.7)) (+ 4.9 (* s (* 0.3 (sinf t)))) 0.0 0.85 0.2 0.22 skin)
+          6 (let [(y : F32) (+ 3.3 (* 0.6 (fabs (sinf (+ (* 9.0 t) (if (= e 0) 0.0 1.57))))))] (fb! x 4.5 0.4 a 0.4 0.4 skin) (fb! (* 0.7 x) y 1.3 0.2 0.2 0.75 skin))
+          7 (if (= e 0) (do (fb! x 5.7 0.0 a 0.7 a skin) (fb! (+ x (* 0.5 (sinf (* 6.0 t)))) 6.8 0.0 0.2 0.6 0.2 skin)) (fb! x 3.9 0.0 a 1.0 a skin))
+          8 (fb! (* x (+ 0.42 (* 0.3 (fabs (sinf (* 8.0 t)))))) 5.0 0.95 0.2 0.22 0.8 skin)
+          (fb! x 3.9 (* (* s 0.6) sw) a 1.05 (+ a 0.02) skin))))))
+(defn plates! [(x : F32) (y : F32) (z : F32) (long : F32)] : Unit
+  (do (fb! x y z long 0.12 0.12 (rgb 176 180 186)) (dotimes [e 2] (let [(s : F32) (if (= e 0) -1.0 1.0)] (fb! (+ x (* s (- long 0.5))) y z 0.18 1.15 1.15 (rgb 38 40 46)) (fb! (+ x (* s (- long 0.95))) y z 0.16 0.8 0.8 (rgb 196 52 44))))))
+;; one of them. true when it was drawn here: who runs, falls or is dead is drawn as everybody is
+(defn beach-folk! [(i : I32) (x : F32) (y : F32) (z : F32) (yaw : F32) (far : Bool)] : Bool
+  (if (or (= (be i (b-act)) 1) (or (!= (be i (b-dead)) 0) (be-flat? i))) false
+      (let [role (be i (b-ally)) h (* (+ (be i (b-spot)) 1) 7919) (t : F32) (+ (sea-sec) (* 0.7 (f32 (bit-and i 15)))) (move : F32) (bf i (b-moved)) (step : F32) (* (fmin2 0.9 (* move 4.0)) (sinf (* 1.5 (bf i (b-step))))) home (< move 0.03) lying (and (= role 23) home) more (bit-and (- (be i (b-spot)) 1) 31)]
+        (if (and far (not lying)) (do (fr! x y z yaw 0.0 0.97) (fb! 0.0 1.4 0.0 0.62 1.4 0.4 (skins h)) (fb! 0.0 2.6 0.0 0.75 0.5 0.45 (beach-cloth (+ h 1))) (fb! 0.0 4.2 0.0 0.85 1.1 0.45 (if (= (mod (abs-i (/ h 3)) 3) 0) (beach-cloth (+ h 1)) (skins h))) (fb! 0.0 5.95 0.0 0.5 0.6 0.5 (beach-hair h)))
+          (do
+            (fr! x y z yaw 0.0 0.97)
+            (case role
+              20 (bather! h (if home 1.34 1.34) step (if home 4 0) t false)
+              30 (if home (let [(p : F32) (+ 0.5 (* 0.5 (sinf (* 1.8 t))))] (fr! (+ x (* 3.4 (fwd-x yaw))) (+ y 0.5) (+ z (* 3.4 (fwd-z yaw))) yaw -1.5708 0.97) (bather! h 1.36 0.0 3 p false) (plates! 0.0 4.8 (+ 2.5 p) 3.6)) (bather! h 1.36 step 0 t false))
+              31 (if home (let [(p : F32) (* 1.1 (+ 0.5 (* 0.5 (sinf (* 1.6 t)))))] (fr! x (- y p) z yaw 0.0 0.97) (bather! h 1.38 0.0 2 0.0 false) (plates! 0.0 5.35 -0.55 3.9)) (bather! h 1.38 step 0 t false))
+              32 (if home (let [(p : F32) (* 1.9 (fmax2 0.0 (sinf (* 1.7 t))))] (fr! x (+ y (+ 1.1 p)) z yaw 0.0 0.97) (bather! h 1.26 0.3 1 t false)) (bather! h 1.26 step 0 t false))
+              33 (let [turn (bit-and (i32 (* 0.45 t)) 3)] (fr! x y z (+ yaw (* 90.0 (f32 turn))) 0.0 1.0) (bather! h 1.44 step (if home (if (= turn 3) 1 2) 0) t false))
+              21 (bather! h 0.98 step (if home (case (mod (+ h (i32 (* 0.2 t))) 5) 0 7 1 8 2 1 0) 0) t false)
+              22 (let [bz1 (id-block (be i (b-spot))) j (- more 8) c (/ j 4) side (bit-and (/ j 2) 1) who (bit-and j 1) k (/ (now) (volley-ms)) ms (mod (now) (volley-ms))
+                       up (or (and (and (= (bit-and k 1) side) (= (volley-who bz1 c k) who)) (> ms (- (volley-ms) 330))) (and (and (= (bit-and (- k 1) 1) side) (= (volley-who bz1 c (- k 1)) who)) (< ms 170)))]
+                   (fr! x (+ y (if up 1.2 0.0)) z yaw 0.0 0.97) (bather! h 1.06 step (if up 1 5) t false))
+              23 (if lying (do (fr! x (+ y 0.12) z yaw 0.0 1.0) (fb! 0.0 0.0 0.0 1.7 0.06 4.0 (beach-cloth (+ h 7))) (fb! 0.0 0.02 2.6 1.7 0.06 0.35 (rgb 246 244 238)) (fb! 0.0 0.02 -2.6 1.7 0.06 0.35 (rgb 246 244 238))
+                               (let [(s : F32) (if (= (bit-and h 4) 0) 3.1 -3.1)] (fr! (+ x (* s (fwd-x yaw))) (+ y 0.62) (+ z (* s (fwd-z yaw))) yaw (if (> s 0.0) -1.5708 1.5708) 0.97))      ; on her back, or her front
+                              
+                               (if far (do (fb! 0.0 2.4 0.0 0.8 2.4 0.4 (skins h)) (fb! 0.0 3.0 0.0 0.84 0.5 0.46 (beach-cloth (+ h 1)))) (bather! h 0.96 0.0 0 t false)))
+                     (bather! h 0.96 step 0 t false))
+              25 (do (fr! x (+ y (* 0.45 (fabs (sinf (* 6.0 t))))) z (+ yaw (* 50.0 (sinf (* 1.5 t)))) 0.0 0.97) (bather! h 0.98 (* 0.3 (sinf (* 6.0 t))) (if (= (bit-and (i32 (* 0.8 t)) 1) 0) 1 5) (* 3.0 t) false))
+              26 (bather! h 1.0 step (if (= (bit-and (i32 (* 0.3 t)) 3) 0) 7 5) t false)
+              27 (do (bather! 7 1.12 step (if (= (bit-and (i32 (* 0.15 t)) 3) 1) 7 0) t false) (fb! 0.0 2.5 0.0 0.86 0.7 0.5 (rgb 214 44 36)) (fb! 1.35 3.4 0.3 0.25 0.9 0.25 (rgb 236 60 44)))
+              28 (let [rides (> (surf-t (umod (beach-hash (id-block (be i (b-spot))) (+ 100 more)) 23000)) 13.0)]      ; (his clock is the one that moves him)
+                   (fr! x (- y 0.1) z yaw (if rides 0.12 0.0) 1.0) (fb! 0.0 0.0 0.0 1.05 0.16 4.4 (rgb 250 246 230)) (fb! 0.0 0.02 0.0 0.2 0.17 4.4 (beach-cloth h)) (fb! 0.0 0.05 4.7 0.6 0.14 0.5 (rgb 250 246 230)) (fb! 0.0 -0.5 -3.6 0.08 0.5 0.5 (rgb 60 60 66))
+                   (if rides (do (fr! x (- y 0.5) z (+ yaw 70.0) 0.0 0.97) (bather! h 1.05 0.7 5 t false) (gi! (g-pa) 170) (fr! (- x (* 4.0 (fwd-x yaw))) y (- z (* 4.0 (fwd-z yaw))) yaw 0.0 1.0) (fb! 0.0 0.1 0.0 2.0 0.14 2.6 (rgb 244 250 250)) (gi! (g-pa) 255))
+                       (do (fr! (- x (* 2.6 (fwd-x yaw))) (+ y 0.55) (- z (* 2.6 (fwd-z yaw))) yaw 1.45 0.97) (fr! (- x (* 2.6 (fwd-x yaw))) (+ y 0.6) (- z (* 2.6 (fwd-z yaw))) yaw 1.4 0.97) (bather! h 1.05 0.2 (if (= (bit-and (i32 (* 1.6 t)) 1) 0) 1 0) t false))))
+              29 (if home (do (bather! h 1.0 0.0 6 t true) (fr! (+ x (* 2.2 (fwd-x yaw))) y (+ z (* 2.2 (fwd-z yaw))) yaw 0.0 1.0) (fb! 0.0 1.3 0.0 0.8 1.3 0.8 (beach-cloth h)) (fb! 0.0 2.66 0.0 0.95 0.12 0.95 (rgb 240 230 206))) (bather! h 1.0 step 0 t false))
+              34 (do (fr! x (+ y 0.5) z yaw 0.12 0.97) (bather! h 0.98 (* 0.5 (sinf (* 3.0 t))) 5 (* 3.0 t) false) (dotimes [e 2] (let [(s : F32) (if (= e 0) -0.46 0.46) (q : F32) (* (if (= e 0) 0.5 -0.5) (sinf (* 3.0 t)))] (fb! s 0.0 q 0.34 0.22 0.55 (rgb 246 246 250)) (fb! s -0.34 (+ q 0.35) 0.2 0.16 0.16 (rgb 236 90 60)) (fb! s -0.34 (- q 0.35) 0.2 0.16 0.16 (rgb 236 90 60)))))
+              (bather! h 1.02 step 0 t false))))
+        true)))
+
+;; ---- things ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; the frame for something standing on the sand at (d, v), turned so
+(defn bf-at! [(bz1 : I32) (d : F32) (v : F32) (up : F32) (yaw : F32) (tip : F32) (size : F32)] : Unit (let [(x : F32) (beach-x d) (z : F32) (beach-z bz1 v)] (fr! x (+ up (gnd-y x z)) z yaw tip size)))
+(defn umbrella! [(bz1 : I32) (d : F32) (v : F32) (h : I32)] : Unit
+  (let [a (beach-cloth h) b (if (= (bit-and h 1) 0) (rgb 248 246 238) (beach-cloth (+ h 2)))]
+    (bf-at! bz1 d v 0.0 (* 77.0 (f32 (bit-and h 7))) 0.16 1.0) (fb! 0.0 3.6 0.0 0.11 3.6 0.11 (rgb 236 232 224))
+    (dotimes [k 8]
+      (let [(e : F32) (* 0.7854 (f32 k)) (f : F32) (+ e 0.7854)]
+        (cb-p! 0 0.0 7.6 0.0) (cb-p! 1 (* 3.7 (cosf e)) 6.0 (* 3.7 (sinf e))) (cb-p! 2 (* 3.7 (cosf f)) 6.0 (* 3.7 (sinf f))) (cb-p! 3 0.0 7.6 0.0)
+        (cb-face! 1 2 3 3 (if (= (bit-and k 1) 0) a b) false) (cb-face! 3 3 2 1 (shade (if (= (bit-and k 1) 0) a b) 190) false) (cb-face! 2 1 3 3 (shade (if (= (bit-and k 1) 0) a b) 190) false)))))
+(defn board! [(bz1 : I32) (d : F32) (v : F32) (h : I32)] : Unit (do (bf-at! bz1 d v -0.8 (* 31.0 (f32 (bit-and h 7))) 0.1 1.0) (fb! 0.0 4.0 0.0 0.95 3.8 0.12 (beach-cloth h)) (fb! 0.0 8.0 0.0 0.6 0.5 0.12 (beach-cloth h)) (fb! 0.0 4.0 0.0 0.16 4.2 0.15 (rgb 250 248 240))))
+(defn tyre! [(h : F32)] : Unit      ; lying down
+  (dotimes [i 10]
+    (let [(c0 : F32) (cosf (* 0.6283 (f32 i)))  (s0 : F32) (sinf (* 0.6283 (f32 i))) (c1 : F32) (cosf (* 0.6283 (f32 (+ i 1)))) (s1 : F32) (sinf (* 0.6283 (f32 (+ i 1)))) (r : F32) 2.1 (q : F32) 1.1 rub (rgb 46 46 52)]
+      (cb-p! 0 (* r c0) 0.0 (* r s0)) (cb-p! 1 (* r c1) 0.0 (* r s1)) (cb-p! 2 (* r c1) h (* r s1)) (cb-p! 3 (* r c0) h (* r s0)) (cb-face! 0 1 2 3 rub false) (cb-face! 3 2 1 0 rub false)
+      (cb-p! 0 (* q c0) h (* q s0)) (cb-p! 1 (* q c1) h (* q s1)) (cb-face! 0 1 2 3 (rgb 66 66 74) false) (cb-face! 3 2 1 0 (rgb 66 66 74) false))))
+(defn arch! [(bz1 : I32) (says : I32) (paint : I32) (near : Bool)] : Unit      ; over the way in from the boardwalk: two posts and a board with words on both sides
+  (let [(x : F32) (beach-x 15.4) (z : F32) (beach-z bz1 104.0) (y : F32) (gnd-y x z)]
+    (fr! x y z 0.0 0.0 1.0)
+    (dotimes [e 2] (fb! 0.0 9.0 (if (= e 0) -19.0 19.0) 0.6 9.0 0.6 (rgb 236 232 222)))
+    (fb! 0.0 20.0 0.0 0.35 2.6 20.0 paint) (fb! 0.0 22.8 0.0 0.5 0.25 20.4 (rgb 246 244 236)) (fb! 0.0 17.2 0.0 0.5 0.25 20.4 (rgb 246 244 236))
+    (when near (ink-line! says -0.45 20.0 0.0 0.0 -1.0 0.36 (rgb 255 250 232)) (ink-line! says 0.45 20.0 0.0 0.0 1.0 0.36 (rgb 255 250 232)))))
+(defn volley-draw! [(bz1 : I32) (c : I32)] : Unit
+  (let [(cv : F32) (court-v c)]
+    (dotimes [e 2] (bf-at! bz1 (if (= e 0) 21.4 42.6) cv 0.0 0.0 0.0 1.0) (fb! 0.0 (if (= e 0) 3.6 4.7) 0.0 0.18 (if (= e 0) 3.6 4.7) 0.18 (rgb 236 180 60)))
+    ;; the net hangs level between them
+    (let [(y : F32) (gnd-y (beach-x 32.0) (beach-z bz1 cv))] (fr! (beach-x 32.0) y (beach-z bz1 cv) 0.0 0.0 1.0) (fb! 0.0 7.6 0.0 10.6 0.12 0.06 (rgb 250 248 240)) (fb! 0.0 5.0 0.0 10.6 0.08 0.05 (rgb 250 248 240))
+      (dotimes [k 11] (fb! (- (* 2.1 (f32 k)) 10.5) 6.3 0.0 0.04 1.3 0.03 (rgb 70 70 76))) (dotimes [k 2] (fb! 0.0 (+ 5.8 (* 0.9 (f32 k))) 0.0 10.6 0.04 0.03 (rgb 70 70 76)))
+      ;; the ball, if anybody plays
+      (let [on 0]
+        (dotimes [i (be-n)] (when (and (beach-one? i) (and (= (be i (b-ally)) 22) (= (be i (b-act)) 0))) (when (and (= (id-block (be i (b-spot))) bz1) (= (/ (- (id-spot (be i (b-spot))) 8) 4) c)) (set! on (+ on 1)))))
+        (when (>= on 2)
+          (let [k (/ (now) (volley-ms)) (t : F32) (/ (f32 (mod (now) (volley-ms))) (f32 (volley-ms)))]
+            (volley-at! bz1 c (- k 1))
+            (let [(d0 : F32) (sf 196) (v0 : F32) (sf 197)] (volley-at! bz1 c k)
+              (let [(d : F32) (+ 32.0 (lerp d0 (sf 196) t)) (v : F32) (+ cv (lerp v0 (sf 197) t)) (bx1 : F32) (beach-x d) (bz2 : F32) (beach-z bz1 v)] (fr! bx1 (+ y (+ 7.4 (* 30.0 (* t (- 1.0 t))))) bz2 (* 300.0 t) (* 6.0 t) 1.0) (fb! 0.0 0.0 0.0 0.5 0.5 0.5 (rgb 252 250 238)) (fb! 0.0 0.0 0.0 0.53 0.16 0.53 (rgb 246 196 60)) (fb! 0.0 0.0 0.0 0.16 0.53 0.53 (rgb 50 110 190)))))))))) 
+(defn stand! [(bz1 : I32) (v : F32) (k : I32) (near : Bool)] : Unit      ; a hatch, a counter, a striped awning, and what it sells on the roof
+  (let [says (str-addr (case k 0 "SMOOTHIES" 1 "TACOS" 2 "ICE CREAM" "SURF SHOP"))]
+    (bf-at! bz1 20.0 v 0.0 0.0 0.0 1.0)
+    (fb! -3.55 4.3 0.0 0.1 1.5 4.2 (rgb 52 44 44)) (fb! -4.3 2.7 0.0 0.9 0.14 4.8 (rgb 244 240 230)) (dotimes [i 8] (cb-p! 0 -3.5 7.3 (- (* 1.4 (f32 i)) 5.6)) (cb-p! 1 -3.5 7.3 (- (* 1.4 (f32 i)) 4.2)) (cb-p! 2 -6.6 6.2 (- (* 1.4 (f32 i)) 4.2)) (cb-p! 3 -6.6 6.2 (- (* 1.4 (f32 i)) 5.6)) (let [c (if (= (bit-and i 1) 0) (rgb 250 248 240) (rgb 222 70 60))] (cb-face! 0 1 2 3 c false) (cb-face! 3 2 1 0 c false)))
+    (fb! -3.0 8.7 0.0 0.3 1.2 5.2 (rgb 40 60 96)) (when near (ink-line! says -3.4 8.7 0.0 0.0 -1.0 0.15 (rgb 255 236 150)))
+    (case k
+      2 (do (fb! 0.6 9.0 0.0 0.5 0.9 0.5 (rgb 214 160 90)) (fb! 0.6 10.4 0.0 0.8 0.7 0.8 (rgb 214 160 90)) (fb! 0.6 11.9 0.0 1.2 0.9 1.2 (rgb 250 180 200)) (fb! 0.6 13.3 0.0 0.9 0.7 0.9 (rgb 250 244 224)) (fb! 0.6 14.3 0.0 0.35 0.35 0.35 (rgb 220 40 50)))
+      0 (do (fb! 0.6 10.0 0.0 1.0 1.9 1.0 (rgb 250 150 90)) (fb! 0.6 12.2 0.0 1.2 0.25 1.2 (rgb 250 248 240)) (fb! 0.9 13.4 0.2 0.14 1.2 0.14 (rgb 230 60 60)))
+      3 (dotimes [i 3] (fb! 1.0 10.4 (- (* 2.6 (f32 i)) 2.6) 0.14 2.6 0.8 (beach-cloth (+ i 1))))
+      (do (fb! 0.6 9.4 0.0 0.5 1.2 2.4 (rgb 240 200 90)) (fb! 0.6 10.4 0.0 0.36 0.6 2.0 (rgb 100 170 70)) (fb! 0.6 10.7 0.4 0.3 0.4 0.5 (rgb 214 60 46))))))
+(defn beach-block-draw! [(bz1 : I32)] : Unit
+  (let [m (beach-scene bz1) (mx : F32) (beach-x 32.0) (mz : F32) (beach-z bz1 104.0) (tv : F32) (tower-v bz1)]
+    (when (seen? mx 6.0 mz 112.0)
+      (let [(d : F32) (len2 (fmax2 0.0 (- (fabs (- mx (gf (g-cam-x)))) 24.0)) (fmax2 0.0 (- (fabs (- mz (gf (g-cam-z)))) 100.0))) near (< d 130.0) (t : F32) (sea-sec)]
+        ;; the tower: legs, a rail, a ramp, a flag that says the sea is all right today
+        (bf-at! bz1 46.0 tv 0.0 0.0 0.0 1.0) (dotimes [k 4] (fb! (if (< k 2) -4.8 4.8) 2.0 (if (= (bit-and k 1) 0) -3.9 3.9) 0.3 3.6 0.3 (rgb 236 232 222)))
+        (fb! 5.3 7.2 0.0 0.1 0.1 4.4 (rgb 236 232 222)) (fb! 4.0 7.2 -4.4 1.4 0.1 0.1 (rgb 236 232 222)) (fb! 4.0 7.2 4.4 1.4 0.1 0.1 (rgb 236 232 222)) (dotimes [k 3] (fb! 5.3 6.4 (- (* 4.3 (f32 k)) 4.3) 0.1 0.9 0.1 (rgb 236 232 222)))
+        (fb! 1.05 9.0 0.0 0.1 0.9 2.0 (rgb 70 110 134)) (fb! -5.2 9.0 0.0 0.1 0.9 2.0 (rgb 70 110 134)) (fb! -1.6 14.0 0.0 0.1 2.4 0.1 (rgb 220 220 216)) (dotimes [k 3] (fb! (+ -0.9 (* 1.1 (f32 k))) (+ 15.5 (* 0.16 (sinf (- (* 5.0 t) (f32 k))))) (* 0.2 (sinf (- (* 5.0 t) (f32 k)))) 0.56 0.7 0.05 (rgb 246 200 50)))
+        (when near (fr! (+ (beach-x 46.0) 0.0) (+ 0.0 (gnd-y (beach-x 46.0) (beach-z bz1 tv))) (beach-z bz1 tv) 0.0 0.0 1.0) (ink-line! (str-addr "LIFEGUARD") -5.35 10.6 0.0 0.0 -1.0 0.10 (rgb 206 62 50)))
+        ;; boards stuck in the sand, umbrellas, a ball somebody left
+        (dotimes [k 3] (let [h (beach-hash bz1 (+ 60 k))] (board! bz1 (+ 41.0 (* 0.02 (f32 (umod h 100)))) (+ (- tv 14.0) (* 2.6 (f32 k))) h)))
+        (dotimes [k (case m 0 13 1 5 3 0 3)]
+          (let [h (beach-hash bz1 (+ 100 (+ 8 (+ k (if (= m 1) 13 0))))) (b : F32) (* 0.01 (f32 (umod (ushr h 9) 100)))]
+            (when (= (bit-and k 1) 0) (umbrella! bz1 (+ 27.4 (* (if (= m 0) 17.0 16.0) b)) (+ 2.8 (case m 0 (+ (+ 14.0 (* 12.4 (f32 k))) (if (> k 5) 30.0 0.0)) 1 (+ 88.0 (* 8.0 (f32 k))) (+ 110.0 (* 16.0 (f32 k))))) (umod (ushr h 3) 1000)))))
+        (let [h (beach-hash bz1 77)] (bf-at! bz1 (+ 36.0 (* 0.08 (f32 (umod h 100)))) (+ 6.0 (* 0.2 (f32 (umod (ushr h 8) 100)))) 1.0 (* 20.0 t) 0.4 1.0) (fb! 0.0 0.0 0.0 0.9 0.9 0.9 (rgb 250 248 240)) (fb! 0.0 0.0 0.0 0.93 0.93 0.3 (rgb 230 60 56)) (fb! 0.0 0.0 0.0 0.3 0.93 0.93 (rgb 50 120 206)))
+        (case m
+          3 (do
+              (arch! bz1 (str-addr "MUSCLE BEACH") (rgb 206 56 44) (< d 190.0))
+              (dotimes [k 4] (let [taken (or (= k 0) (= k 3))] (bf-at! bz1 (+ (bench-d k) 1.9) (bench-v k) 0.0 90.0 0.0 1.0) (fb! -1.2 1.8 0.0 0.12 1.8 0.12 (rgb 60 62 68)) (fb! 1.2 1.8 0.0 0.12 1.8 0.12 (rgb 60 62 68)) (when (not taken) (plates! 0.0 3.6 0.1 3.4))))
+              (dotimes [k 2] (bf-at! bz1 (if (= k 0) 27.0 37.0) 98.0 0.0 90.0 0.0 1.0) (dotimes [e 4] (fb! (if (< e 2) -2.3 2.3) 4.2 (if (= (bit-and e 1) 0) -1.5 1.5) 0.16 4.2 0.16 (rgb 206 62 50))) (fb! 0.0 8.4 1.5 2.4 0.14 0.14 (rgb 206 62 50)) (fb! 0.0 8.4 -1.5 2.4 0.14 0.14 (rgb 206 62 50)) (when (= k 1) (plates! 0.0 5.2 -1.5 3.9)))
+              ;; the pull-up bars, the rings, the dumbbells on their rack
+              (bf-at! bz1 28.0 138.0 0.0 0.0 0.0 1.0) (dotimes [k 4] (fb! (- (* 5.0 (f32 k)) 7.5) 4.6 0.0 0.18 4.6 0.18 (rgb 246 200 60))) (fb! 0.0 8.9 0.0 7.6 0.13 0.13 (rgb 176 180 186))
+              (dotimes [e 2] (fb! (if (= e 0) 6.0 4.0) 7.4 0.0 0.05 1.5 0.05 (rgb 230 226 214)) (fb! (if (= e 0) 6.0 4.0) 5.6 0.0 0.4 0.1 0.1 (rgb 180 120 70)) (fb! (if (= e 0) 6.0 4.0) 5.9 0.0 0.4 0.08 0.1 (rgb 180 120 70)))
+              (when near (dotimes [k 14] (bf-at! bz1 43.6 (- 111.2 (* 1.1 (f32 k))) 3.0 0.0 0.0 1.0) (let [(s : F32) (+ 0.22 (* 0.018 (f32 k)))] (fb! -0.55 0.0 0.0 0.25 s s (rgb 38 40 46)) (fb! 0.55 0.0 0.0 0.25 s s (rgb 38 40 46)) (fb! 0.0 0.0 0.0 0.5 0.1 0.1 (rgb 176 180 186)))))
+              (dotimes [k 2] (bf-at! bz1 (+ 21.0 (* 4.0 (f32 k))) 66.0 0.0 0.0 0.0 1.0) (tyre! (if (= k 0) 1.0 2.0))))      ; tyres to throw about
+          1 (do (volley-draw! bz1 0) (volley-draw! bz1 1) (arch! bz1 (str-addr "BEACH VOLLEY") (rgb 40 110 180) (< d 190.0)))
+          0 (do (stand! bz1 62.0 2 near) (stand! bz1 146.0 3 near)
+                ;; a castle
+                (bf-at! bz1 45.0 (+ 24.0 (* 0.1 (f32 (umod (beach-hash bz1 90) 100)))) 0.0 30.0 0.0 1.0) (fb! 0.0 0.8 0.0 2.0 0.8 2.0 (rgb 214 188 138)) (dotimes [k 4] (fb! (if (< k 2) -1.8 1.8) 1.5 (if (= (bit-and k 1) 0) -1.8 1.8) 0.6 1.5 0.6 (rgb 222 196 146))) (fb! 0.0 2.4 0.0 0.8 1.2 0.8 (rgb 226 200 150)) (fb! 0.0 4.2 0.0 0.05 0.7 0.05 (rgb 120 90 60)) (fb! 0.35 4.6 0.0 0.35 0.25 0.03 (rgb 230 60 56)))
+          (do (stand! bz1 62.0 0 near) (stand! bz1 146.0 1 near)
+              ;; the fire they sit round: low by day, high when it gets dark
+              (let [(x : F32) (beach-x 34.0) (z : F32) (beach-z bz1 40.0) (y : F32) (gnd-y x z) (k : F32) (gf (g-dusk))]
+                (dotimes [i 5] (fr! x (+ y 0.4) z (* 36.0 (f32 i)) 0.12 1.0) (fb! 0.0 0.0 0.0 0.3 0.3 1.9 (rgb 96 66 44))) (dotimes [i 9] (let [(e : F32) (* 0.698 (f32 i))] (fr! (+ x (* 2.6 (cosf e))) (+ y 0.2) (+ z (* 2.6 (sinf e))) (* 50.0 (f32 i)) 0.0 1.0) (fb! 0.0 0.0 0.0 0.5 0.4 0.5 (rgb 150 146 140))))
+                (blaze! x (+ y 0.3) z (+ 1.5 (* 1.4 k))))
+              ;; the stage: two stacks of speakers and somebody's decks
+              (bf-at! bz1 33.0 188.0 2.2 0.0 0.0 1.0) (dotimes [e 2] (fb! 4.2 3.0 (if (= e 0) -5.6 5.6) 1.4 3.0 1.2 (rgb 40 40 46)) (dotimes [k 2] (fb! 2.75 (+ 1.6 (* 2.8 (f32 k))) (if (= e 0) -5.6 5.6) 0.08 0.9 0.9 (rgb 96 98 106)))) (fb! 2.6 1.6 0.0 0.9 1.6 2.6 (rgb 206 62 120)) (fb! 2.6 3.35 0.0 0.8 0.12 2.2 (rgb 30 30 36))
+              (dotimes [k 2] (fb! 2.6 3.5 (if (= k 0) -1.2 1.2) 0.7 0.05 0.7 (rgb 190 190 196)))))
+        ;; gulls, and a kite
+        (when near
+          (dotimes [k 5] (let [(e : F32) (+ (* 0.35 t) (* 1.3 (f32 k))) (r : F32) (+ 22.0 (* 6.0 (f32 k))) (x : F32) (+ (beach-x 50.0) (* r (cosf e))) (z : F32) (+ mz (* (* 1.6 r) (sinf e))) (flap : F32) (* 0.5 (sinf (+ (* 7.0 t) (f32 k))))]
+            (fr! x (+ 24.0 (* 3.0 (f32 k))) z (yaw-to (- 0.0 (sinf e)) (* 1.6 (cosf e))) 0.0 1.0) (fb! 0.0 0.0 0.0 0.22 0.2 0.8 (rgb 248 248 246)) (cb-p! 0 0.2 0.1 0.4) (cb-p! 1 2.2 (+ 0.3 flap) 0.1) (cb-p! 2 2.2 (+ 0.3 flap) -0.3) (cb-p! 3 0.2 0.1 -0.4) (cb-face! 0 1 2 3 (rgb 226 228 232) false) (cb-face! 3 2 1 0 (rgb 226 228 232) false)
+            (cb-p! 0 -0.2 0.1 0.4) (cb-p! 1 -2.2 (+ 0.3 flap) 0.1) (cb-p! 2 -2.2 (+ 0.3 flap) -0.3) (cb-p! 3 -0.2 0.1 -0.4) (cb-face! 0 1 2 3 (rgb 226 228 232) false) (cb-face! 3 2 1 0 (rgb 226 228 232) false)))
+          (when (= (bit-and m 1) 0)
+            (let [(x : F32) (beach-x (+ 58.0 (* 5.0 (sinf (* 0.5 t))))) (z : F32) (beach-z bz1 (+ 100.0 (* 9.0 (sinf (* 0.37 t))))) (y : F32) (+ 34.0 (* 3.0 (sinf (* 0.8 t)))) c (beach-cloth bz1)]
+              (fr! x y z 60.0 0.5 1.0) (cb-p! 0 0.0 3.0 0.0) (cb-p! 1 1.9 0.6 0.0) (cb-p! 2 0.0 -3.0 0.0) (cb-p! 3 -1.9 0.6 0.0) (cb-face! 0 1 2 3 c false) (cb-face! 3 2 1 0 c false) (dotimes [k 4] (fb! (* 0.4 (sinf (+ (* 4.0 t) (f32 k)))) (- -3.6 (* 1.2 (f32 k))) 0.0 0.35 0.2 0.05 (beach-cloth (+ k 2)))))))))))
+(defn beach-draw! [] : Unit
+  (when (and (> (ri (tw-coast)) 0) (> (gf (g-cam-x)) (- (rf (tw-shore)) 420.0)))
+    (let [bz1 (ffloor-i (/ (gf (g-cam-z)) (tw-pitch)))] (dotimes [k 5] (beach-block-draw! (+ bz1 (- k 2)))))))

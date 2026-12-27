@@ -358,7 +358,7 @@
 ;; ---- the sea's blocks (town-block!) -----------------------------------------------------------------------------------------------------------------------------------
 (defn sea-block! [(bx1 : I32) (bz1 : I32)] : Unit
   (if (= bx1 (ri (tw-coast)))
-      (when (pier! bz1) (pier-build!))
+      (do (when (pier! bz1) (pier-build!)) (beach-build! bz1))
       ;; an island comes with the block of its middle, all of it
       (let [q (isle-of (isle-ca (* (tw-pitch) (+ (f32 bx1) 0.5))) (isle-cb (* (tw-pitch) (+ (f32 bz1) 0.5))))]
         (when (!= q 0) (when (and (= (ffloor-i (/ (qf q (ik-x)) (tw-pitch))) bx1) (= (ffloor-i (/ (qf q (ik-z)) (tw-pitch))) bz1)) (isle-build! q))))))

@@ -291,13 +291,20 @@
 ;; ---- one of them -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn ship-col [(paint : I32)] : I32 (rgb (min-i 255 (/ (* 300 (fleet-paint-pm paint 0 0)) 1000)) (min-i 255 (/ (* 300 (fleet-paint-pm paint 0 1)) 1000)) (min-i 255 (/ (* 300 (fleet-paint-pm paint 0 2)) 1000))))
 (defn boat-col [(paint : I32)] : I32 (case paint 0 (rgb 214 62 48) 1 (rgb 236 176 52) 2 (rgb 48 120 196) 3 (rgb 60 158 112) 4 (rgb 234 112 44) 5 (rgb 116 76 168) 6 (rgb 40 168 184) (rgb 210 70 128)))
-(defn vessel-show! [(k : I32) (paint : I32) (x : F32) (y : F32) (z : F32) (yaw : F32) (pit : F32) (roll : F32) (v : F32) (up : F32) (steer : F32) (wreck : Bool)] : Unit
+(defn vessel-show! [(k : I32) (paint : I32) (x : F32) (y : F32) (z : F32) (yaw : F32) (pit : F32) (roll : F32) (v : F32) (up : F32) (steer : F32) (wreck : Bool) (name : I32)] : Unit
   (when (seen? x (+ y (* 0.3 (fkf k (fk-top)))) z (+ 6.0 (fkf k (fk-hl))))
     (let [(d : F32) (fmax2 0.0 (- (len2 (- x (gf (g-cam-x))) (- z (gf (g-cam-z)))) (* 0.8 (fkf k (fk-hl))))) near (< d (if (great? k) 90.0 60.0)) mid (< d (if (great? k) 330.0 200.0))]
       (si! 178 (b2i wreck)) (hull-shape! k)
       (fr! x y z yaw (- 0.0 pit) 1.0) (fr-roll! roll)
       (case k 2 (jetski! (boat-col paint) steer mid) 3 (speedboat! (boat-col paint) mid) 4 (trawler! (ship-col paint) near mid) 5 (tug! (ship-col paint) near mid) 6 (schooner! (ship-col paint) yaw up near mid) 7 (patrol! mid) 8 (tanker! (ship-col paint) near mid) 9 (boxship! (ship-col paint) near mid) unit)
+      (when (and (ship? k) (and (>= name 0) (and (not wreck) (< d (if (great? k) 300.0 90.0))))) (ship-letters! k (str-addr (fleet-ship-name name))))
       (when (and (not wreck) (> (fabs v) 0.2)) (wake! k x z yaw v)))))
+;; her name on either bow, and across her stern
+(defn ship-letters! [(k : I32) (says : I32)] : Unit
+  (let [big (great? k) (hl : F32) (fkf k (fk-hl)) (z : F32) (* hl (if big 0.52 (case k 4 0.42 5 0.40 6 -0.55 -0.30))) (y : F32) (if big (- (fkf k (fk-deck)) 3.4) (case k 4 3.5 5 3.5 6 2.7 2.3)) (dot : F32) (if big 0.30 (if (= k 6) 0.085 0.075)) col (rgb 246 242 226)
+        ;; along her side as it runs there
+        (half : F32) (* dot (* 3.5 (f32 (str-len-at says)))) (w1 : F32) (beam k (+ z half)) (w2 : F32) (beam k (- z half)) (x : F32) (+ (fmax2 (* 0.5 (+ w1 w2)) (- (beam k z) 0.05)) (if big 0.25 0.16)) (ux : F32) (/ (- w1 w2) (* 2.0 half))]
+    (ink-line! says x y z ux 1.0 dot col) (ink-line! says (- 0.0 x) y z ux -1.0 dot col) (ink-line! says 0.0 (+ y (if big 0.0 0.4)) (- (- 0.0 hl) (if big 0.4 0.2)) 1.0 0.0 (* 0.8 dot) col)))
 ;; what it leaves on the water: foam from under its bow down both sides, and what its screw stirs up
 (defn wake! [(k : I32) (x : F32) (z : F32) (yaw : F32) (v : F32)] : Unit
   (let [(hl : F32) (fkf k (fk-hl)) (hw : F32) (fkf k (fk-hw)) (size : F32) (clamp-f (* 0.22 hw) 0.55 3.0) n (if (great? k) 28 18) (long : F32) (+ (* 1.2 hl) (* 22.0 (fmin2 2.0 (fabs v))))]
@@ -308,7 +315,7 @@
     (gi! (g-pa) 255)))
 (defn vessel-draw! [(c : I32) (alpha : F32)] : Unit
   (let [k (vk c) (x : F32) (lerp (cf c (c-px)) (cf c (c-x)) alpha) (y : F32) (lerp (cf c (c-py)) (cf c (c-y)) alpha) (z : F32) (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (yaw : F32) (+ (cf c (c-pyaw)) (* alpha (arv-dyaw (cf c (c-pyaw)) (cf c (c-yaw))))) wreck (= (ci c (c-on)) 2)]
-    (vessel-show! k (vw c (v-paint)) x y z yaw (cf c (c-pit)) (cf c (c-roll)) (cf c (c-v)) (vwf c (v-sail)) (cf c (c-wheel)) wreck)
+    (vessel-show! k (vw c (v-paint)) x y z yaw (cf c (c-pit)) (cf c (c-roll)) (cf c (c-v)) (vwf c (v-sail)) (cf c (c-wheel)) wreck (ship-name-of (ci c (c-home))))
     (when (and (= (ci c (c-who)) 2) (seen? x y z 20.0))      ; two of The Men: one steers, one is at the gun
       (dotimes [i 2] (vf-at! x y z yaw (cf c (c-pit)) (cf c (c-roll))) (vf-out! 0.0 (if (= i 0) 1.3 2.8) (if (= i 0) 0.4 4.6)) (fr! (sf 20) (sf 21) (sf 22) yaw 0.0 0.86) (man! (skins (+ c i)) (rgb 34 36 42) (rgb 28 28 34) 0.0 0.0 1 false)))
     (when (or wreck (and (great? k) (< (* 100 (ci c (c-hp))) (* 22 (fleet-hull k))))) (burning! c k x y z yaw wreck))))
@@ -344,4 +351,4 @@
     (dotimes [i (rd-n)]
       (let [key (si (rd i 0)) here (gone? key) k (si (rd i 2)) sails (si (rd i 3)) (x : F32) (sf (rd i 5)) (z : F32) (sf (rd i 6))]
         (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) key)) (set! here true)))
-        (when (not here) (vessel-show! k (si (rd i 4)) x (if (great? k) 0.0 (* 0.55 (wave-y x z))) z (sf (rd i 7)) 0.0 0.0 (if (= sails 1) (lane-speed) 0.0) (f32 sails) 0.0 false))))))
+        (when (not here) (vessel-show! k (si (rd i 4)) x (if (great? k) 0.0 (* 0.55 (wave-y x z))) z (sf (rd i 7)) 0.0 0.0 (if (= sails 1) (lane-speed) 0.0) (f32 sails) 0.0 false (ship-name-of key)))))))

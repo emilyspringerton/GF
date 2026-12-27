@@ -16,6 +16,7 @@
 #   run      : A2, a run of ARCADE: every rule once, and whole runs by a machine
 #   kit      : A4, GF's own characters: the founder's spec line by line, and whole runs from an action bar
 #   newell   : A3, Newell University: more floor than the Louvre, every room of it to be walked to, thirteen lifts to every storey, and the horde behind you
+#   beach    : R9, there is a crowd on it, everybody does what he is there for, runs when the dead come, and goes back afterwards
 #   fleet    : R8, SHANKPIT's ships are where it has them; each can be walked on, steered, run into something and sunk
 #   phone    : S1, the SHANKPHONE's page is whole and the game starts in it
 set -euo pipefail
@@ -43,6 +44,7 @@ echo "== arcade (run, over, up, slide, random keys)"; node gf/tests/arcade_test.
 echo "== arcade town (SHANKPIT's cities)"; node gf/tests/arcade_town_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade hills (SHANKPIT's, and everybody on them)"; node gf/tests/arcade_hills_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade isles (SHANKPIT's; across in a boat, dig, swim, home)"; node gf/tests/arcade_isles_test.mjs "$W/web/arcade.wasm" | tail -1
+echo "== arcade beach (a crowd: who is there, what they do, what they do when the dead come)"; node gf/tests/arcade_beach_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade fleet (SHANKPIT's ships: where they are, their decks, their wheels, their end)"; node gf/tests/arcade_fleet_test.mjs "$W/web/arcade.wasm" | tail -1
 echo "== arcade run (the horde, the pack, the bosses, cars, whole runs)"; node gf/tests/arcade_run_test.mjs "$W/web/arcade.wasm" | tail -3
 echo "== arcade kit (the action bar: every line of the spec, whole runs)"; node gf/tests/arcade_kit_test.mjs "$W/web/arcade.wasm" | tail -3

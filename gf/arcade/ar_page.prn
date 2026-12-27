@@ -28,7 +28,7 @@
       ;; 117 which of the lift's storeys have a paper nobody has read (bit storey + 1), 118 papers read
       (hw! 117 (if (>= l 0) (nu-paper-bits (nl-vol l)) 0)) (hw! 118 (ri (nu-papers))))
     (hud-at)))
-(defn district-here [] : I32 (if (nu-block? (ffloor-i (/ (p-x 0) (tw-pitch))) (ffloor-i (/ (p-z 0) (tw-pitch)))) 15 (if (sea? (p-x 0)) (if (out-at-sea?) 14 13) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0))))))
+(defn district-here [] : I32 (if (nu-block? (ffloor-i (/ (p-x 0) (tw-pitch))) (ffloor-i (/ (p-z 0) (tw-pitch)))) 15 (if (sea? (p-x 0)) (if (on-beach?) (+ 16 (beach-scene (ffloor-i (/ (p-z 0) (tw-pitch))))) (if (out-at-sea?) 14 13)) (town-district (town-block-of (p-x 0)) (town-block-of (p-z 0))))))
 
 (defn sp-run-start [(seed : I32) (kind : I32) (best : I32)] : Unit (run-begin! seed kind best))
 (defn sp-choose [(k : I32)] : I32 (choose! k))
@@ -45,7 +45,7 @@
 (defn sp-text [(what : I32) (n : I32)] : I32
   (let [k (ri (tw-kind)) h (hash4 (ri (tw-seed)) 3 5 19006)]
     (str-addr (case what 9 (fleet-name n) 10 (fleet-ship-name n) 7 (nu-name (nu-theme (max-i 0 (ri (nu-v))) n)) 8 (nu-house (max-i 0 (ri (nu-v)))) 4 (isle-name-first (umod (ushr (isle-hash-here) 4) (isle-name-firsts))) 5 (isle-name-last (max-i 0 (isle-kind-here)) (umod (ushr (isle-hash-here) 21) 3)) 6 (isle-label (max-i 0 (isle-kind-here))) 0 (bigo-name-first k (umod h (bigo-name-firsts))) 1 (bigo-name-last k (umod (ushr h 8) (bigo-name-lasts))) 2 (bigo-kind-label k)
-                    (case n 0 "Downtown" 1 "Lofts" 2 "Market" 3 "Civic" 4 "Car park" 5 "Industrial" 6 "Suburbs" 7 "Ranches" 8 "Rowhouses" 9 "Trailer park" 10 "Apartments" 11 "The strip" 12 "The green" 14 "The sea" 15 "Newell University" "The harbor")))))
+                    (case n 0 "Downtown" 1 "Lofts" 2 "Market" 3 "Civic" 4 "Car park" 5 "Industrial" 6 "Suburbs" 7 "Ranches" 8 "Rowhouses" 9 "Trailer park" 10 "Apartments" 11 "The strip" 12 "The green" 14 "The sea" 15 "Newell University" 16 "The beach" 17 "Beach volleyball" 18 "The drum circle" 19 "Muscle Beach" "The harbor")))))
 
 ;; ---- the map: 112 x 112, up is the way you look, 3 units to a point -------------------------------------------------------------------------------------------------------------
 (defn map-at [] : I32 3342336)        ; 0x330000
@@ -113,6 +113,9 @@
 (defn sp-t-isle [(a : I32) (b : I32)] : I32 (isle-of a b))
 (defn sp-t-land [(x : F32) (z : F32)] : F32 (do (isle-near x z) (gf (g-isle-y))))
 (defn sp-t-pier [(bz1 : I32)] : I32 (b2i (pier! bz1)))
+(defn sp-t-scene [(bz1 : I32)] : I32 (beach-scene bz1))
+(defn sp-t-volley [(bz1 : I32) (c : I32) (k : I32)] : Unit (volley-at! bz1 c k))
+(defn sp-t-sf [(k : I32)] : F32 (sf k))
 (defn sp-t-water [(x : F32) (z : F32)] : F32 (water-y x z))
 (defn sp-t-hit [(x : F32) (y : F32) (z : F32) (r : F32) (h : F32)] : I32 (be-box x (+ y (gnd-y x z)) z r h))
 (defn sp-t-solid [] : I32 (ri (rw-solid)))
