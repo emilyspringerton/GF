@@ -47,7 +47,7 @@
             (arv-top?) (do (set! tx (+ ox (* 100.0 (fwd-x (gf (g-arv-hyaw)))))) (set! ty oy) (set! tz (+ oz (* 100.0 (fwd-z (gf (g-arv-hyaw)))))))
             :else      ; whatever the middle of the picture is on, past himself
               (let [(cx : F32) (gf (g-cam-x)) (cy : F32) (gf (g-cam-y)) (cz : F32) (gf (g-cam-z)) (s0 : F32) (+ 2.0 (len3 (- cx ox) (- cy oy) (- cz oz)))
-                    (t : F32) (+ s0 (ray-world (+ cx (* s0 (cam-dx))) (+ cy (* s0 (cam-dy))) (+ cz (* s0 (cam-dz))) (cam-dx) (cam-dy) (cam-dz) 240.0))]
+                    (t : F32) (+ s0 (ray-all (+ cx (* s0 (cam-dx))) (+ cy (* s0 (cam-dy))) (+ cz (* s0 (cam-dz))) (cam-dx) (cam-dy) (cam-dz) 240.0))]
                 (set! tx (+ cx (* t (cam-dx)))) (set! ty (+ cy (* t (cam-dy)))) (set! tz (+ cz (* t (cam-dz))))))
           (rf! (rw-aim-yaw) (norm-yaw (yaw-to (- tx ox) (- tz oz))))
           (rf! (rw-aim-pitch) (clamp-pitch (* (rad2deg) (atan2f (- ty oy) (len2 (- tx ox) (- tz oz))))))
@@ -59,7 +59,7 @@
     (let [w (p-weapon 0)]
       (when (!= w 0) (nu-shots! ox oy oz dx dy dz (gun-reach w)))
       (if (= w 0) (bite!)
-          (let [through (if (= w 4) 3 1) dmg (wpn-dmg w) (from : F32) 0.0 (far : F32) (ray-world ox oy oz dx dy dz (gun-reach w))]
+          (let [through (if (= w 4) 3 1) dmg (wpn-dmg w) (from : F32) 0.0 (far : F32) (ray-all ox oy oz dx dy dz (gun-reach w))]
             (cars-ray! ox oy oz dx dy dz far dmg)
             (dotimes [k through]
               (let [i (be-ray (+ ox (* dx from)) (+ oy (* dy from)) (+ oz (* dz from)) dx dy dz (- far from) 0.25 false)]

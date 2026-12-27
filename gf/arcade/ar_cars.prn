@@ -3,7 +3,7 @@
 ;; A car is a row of 32 words. Its road-holding is GF's own and simple (it goes where it points, and slides a little); what a crash, a body, a
 ;; bullet or a fare is worth is SHANKPIT's (rules/bigo_run_rules.prn, rules/taxi_rules.prn). km/h on the dial = units a tick x 112.5, as there.
 
-(defn ca-n [] : I32 16)
+(defn ca-n [] : I32 24)
 (defn ci [(c : I32) (k : I32)] : I32 (load32 (+ 3317760 (+ (* c 128) (shl k 2)))))
 (defn ci! [(c : I32) (k : I32) (v : I32)] : Unit (store32! (+ 3317760 (+ (* c 128) (shl k 2))) v))
 (defn cf [(c : I32) (k : I32)] : F32 (loadf32 (+ 3317760 (+ (* c 128) (shl k 2)))))
@@ -37,7 +37,7 @@
   (let [n 0]
     (dotimes [c (ca-n)]
       (when (!= (ci c (c-on)) 0)
-        (if (and (= (ci c (c-who)) 0) (> (car-dist c (p-x 0) (p-z 0)) 330.0)) (ci! c (c-on) 0) (set! n (+ n 1)))))
+        (if (and (= (ci c (c-who)) 0) (and (not (ship? (vk c))) (> (car-dist c (p-x 0) (p-z 0)) 330.0))) (ci! c (c-on) 0) (set! n (+ n 1)))))
     (when (< n (+ (bigo-car-max) 2))
       (dotimes [j 5] (dotimes [i 5]
         (let [bx1 (+ (ri (tw-cbx)) (- i 2)) bz1 (+ (ri (tw-cbz)) (- j 2)) h (hash4 (ri (tw-seed)) bx1 bz1 51966) id (bit-or h 1) here false]
@@ -51,13 +51,14 @@
 (defn car-hurt! [(c : I32) (n : I32) (yours : I32)] : Unit
   (when (and (>= c 0) (= (ci c (c-on)) 1))
     (ci! c (c-hp) (- (ci c (c-hp)) n)) (when (> yours 0) (ci! c (c-yours) 1))
-    (when (and (< (ci c (c-hp)) 75) (= (ci c (c-burn)) 0)) (ci! c (c-burn) (+ (now) (if (<= (ci c (c-hp)) 0) 60 5000))) (when (= (ri (rw-car)) c) (toast! 35 0)))
+    (when (and (< (ci c (c-hp)) (if (boat? c) (if (great? (vk c)) 1 60) 75)) (= (ci c (c-burn)) 0)) (ci! c (c-burn) (+ (now) (if (<= (ci c (c-hp)) 0) 60 5000))) (when (= (ri (rw-car)) c) (toast! 35 0)))
     (when (and (<= (ci c (c-hp)) 0) (> (ci c (c-burn)) (+ (now) 60))) (ci! c (c-burn) (+ (now) 60)))))
 (defn car-up! [(c : I32)] : Unit
+  (if (> (vk c) 1) (ship-lost! c)
   (let [(x : F32) (cf c (c-x)) (y : F32) (+ (cf c (c-y)) 2.0) (z : F32) (cf c (c-z)) by (if (!= (ci c (c-yours)) 0) 0 2) mine (= (ri (rw-car)) c)]
     (when mine (car-leave! false) (hero-hurt! (bigo-car-eject-damage) x z 0 0))
     (ci! c (c-on) 2) (ci! c (c-who) 0) (ci! c (c-until) (+ (now) (bigo-car-wreck-ms))) (cf! c (c-v) 0.0) (cf! c (c-side) 0.0) (tw-take! (ci c (c-home)))
-    (boom! x y z (f32 (bigo-blast-m)) (bigo-blast-damage) by (not mine))))
+    (boom! x y z (f32 (bigo-blast-m)) (bigo-blast-damage) by (not mine)))))
 ;; an explosion: everybody, every car, every pump in reach; and you
 (defn boom! [(x : F32) (y : F32) (z : F32) (r : F32) (dmg : I32) (by : I32) (hero : Bool)] : Unit
   (do
@@ -69,7 +70,7 @@
         (when (< d r) (hero-hurt! (i32 (* (* (f32 dmg) (* 0.01 (f32 (bigo-blast-hero-pct)))) (- 1.0 (* 0.6 (/ d r))))) x z 0 0))))))
 (defn cars-blast! [(x : F32) (y : F32) (z : F32) (r : F32) (dmg : I32) (yours : I32)] : Unit
   (do
-    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (< (car-dist c x z) r)) (car-hurt! c dmg yours)))
+    (dotimes [c (ca-n)] (when (= (ci c (c-on)) 1) (if (> (vk c) 1) (when (< (car-dist c x z) (+ r (+ 4.0 (fkf (vk c) (fk-hl))))) (vf! c) (when (< (hull-off! (vk c) x z) r) (car-hurt! c (pct dmg (fleet-blast-pct (vk c))) yours))) (when (< (car-dist c x z) r) (car-hurt! c dmg yours)))))
     (dotimes [k (ri (tw-pu-n))]
       (when (and (and (= (pui k 4) 0) (= (pui k 5) 0)) (< (len2 (- (puf k 1) x) (- (puf k 3) z)) (fmax2 r (f32 (bigo-pump-chain-u)))))
         (when (< (len2 (- (puf k 1) x) (- (puf k 3) z)) (+ r 12.0)) (pui! k 5 (+ (now) (bigo-pump-fuse-ms (rr 100)))) (pui! k 6 yours))))))
@@ -84,7 +85,8 @@
   (do
     (dotimes [c (ca-n)]
       (when (and (= (ci c (c-on)) 1) (!= (ri (rw-car)) c))
-        (when (ray-ball? ox oy oz dx dy dz (cf c (c-x)) (+ (cf c (c-y)) 2.0) (cf c (c-z)) 3.4 far) (car-hurt! c (pct dmg (bigo-car-shot-pct)) 1) (gi! (g-hitmark) 12))))
+        (let [k (vk c)]
+          (when (if (ship? k) (if (= (riding) c) false (< (ship-ray c ox oy oz dx dy dz (+ far 1.0)) (+ far 1.0))) (ray-ball? ox oy oz dx dy dz (cf c (c-x)) (+ (cf c (c-y)) 2.0) (cf c (c-z)) (if (> k 1) (fmax2 3.4 (* 0.5 (fkf k (fk-hl)))) 3.4) far)) (car-hurt! c (pct dmg (if (> k 1) (fleet-shot-pct k) (bigo-car-shot-pct))) 1) (gi! (g-hitmark) 12)))))
     (dotimes [k (ri (tw-pu-n))]
       (when (and (= (pui k 4) 0) (= (pui k 5) 0))
         (when (ray-ball? ox oy oz dx dy dz (puf k 1) (+ (puf k 2) 3.0) (puf k 3) 2.4 (+ far 2.0)) (pui! k 5 (+ (now) 120)) (pui! k 6 1))))))
@@ -95,7 +97,7 @@
 ;; ---- in and out ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn car-near [] : I32
   (let [at -1 (best : F32) 9.5]
-    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (= (ci c (c-who)) 0)) (let [(d : F32) (car-dist c (p-x 0) (p-z 0))] (when (and (< d best) (< (fabs (- (p-y 0) (cf c (c-y)))) 6.0)) (set! best d) (set! at c)))))
+    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (= (ci c (c-who)) 0)) (let [(d : F32) (if (> (vk c) 1) (door-dist c) (car-dist c (p-x 0) (p-z 0)))] (when (and (< d best) (or (ship? (vk c)) (< (fabs (- (p-y 0) (cf c (c-y)))) 6.0))) (set! best d) (set! at c)))))
     at))
 (defn car-leave! [(jump : Bool)] : Unit
   (if (boat? (ri (rw-car))) (let [c (ri (rw-car))] (ri! (rw-car) -1) (ci! c (c-who) 0) (ri! (rw-bleed) (now)) (boat-leave! c) (when (and jump (has? 11)) (ci! c (c-who) 3) (ci! c (c-yours) 1) (ci! c (c-burn) (+ (now) 900))))
@@ -112,7 +114,8 @@
   (if (or (not (hero-up?)) (!= (ri (rw-phase)) 1)) 0
       (if (driving?) (do (car-leave! true) (snd-ui! 15) 2)
           (let [c (car-near)]
-            (if (< c 0) 0 (do (ri! (rw-car) c) (ci! c (c-who) 1) (ar-let-go! 0) (gf! (g-cam-yaw) (cf c (c-yaw))) (snd-ui! 15) 1))))))
+            (if (< c 0) (if (swimming?) (if (climb-aboard! (p-x 0) (p-z 0) -1) (do (snd-ui! 15) 1) 0) 0)
+                (do (ri! (rw-car) c) (ci! c (c-who) 1) (ar-let-go! 0) (gf! (g-cam-yaw) (cf c (c-yaw))) (when (boat? c) (vessel-took! c)) (snd-ui! 15) 1))))))
 
 ;; ---- driving it -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn car-room? [(c : I32) (x : F32) (z : F32) (yaw : F32)] : Bool
@@ -155,7 +158,7 @@
 ;; what it runs into that is not a house
 (defn car-rams! [(c : I32)] : Unit
   (let [(v : F32) (cf c (c-v)) k (i32 (kmh v)) who (ci c (c-who)) mine (or (= who 1) (= who 3)) (nx : F32) (+ (cf c (c-x)) (* (if (> v 0.0) 2.4 -2.4) (fwd-x (cf c (c-yaw))))) (nz : F32) (+ (cf c (c-z)) (* (if (> v 0.0) 2.4 -2.4) (fwd-z (cf c (c-yaw)))))]
-    (when (>= k (bigo-ram-min-kmh))
+    (when (and (>= k (bigo-ram-min-kmh)) (not (ship? (vk c))))
       (dotimes [i (be-n)]
         (when (and (live? i) (and (!= (be i (b-side)) 1) (and (< (be-dist i nx nz) (+ 3.0 (bf i (b-r)))) (< (fabs (- (bf i (b-y)) (cf c (c-y)))) 4.0))))
           (when (> (- (now) (be i (b-c))) (bigo-ram-gap-ms))
@@ -169,7 +172,7 @@
               (when (= who 1) (gi! (g-shake) 3))
               (when (= who 3) (ci! c (c-burn) (now)))))))
       (dotimes [o (ca-n)]
-        (when (and (!= o c) (and (= (ci o (c-on)) 1) (< (car-dist o nx nz) 5.0)))
+        (when (and (!= o c) (and (and (= (ci o (c-on)) 1) (not (ship? (vk o)))) (< (car-dist o nx nz) 5.0)))
           (if (and (boat? c) (boat? o))      ; two boats shoulder past each other
             (let [(ax : F32) (- (cf o (c-x)) (cf c (c-x))) (az : F32) (- (cf o (c-z)) (cf c (c-z))) (l : F32) (fmax2 0.1 (len2 ax az)) (yw : F32) (cf c (c-yaw)) (e : F32) (if (>= (+ (* ax (right-x yw)) (* az (right-z yw))) 0.0) 0.22 -0.22)]
               (cf! o (c-x) (+ (cf o (c-x)) (+ (* 0.1 (/ ax l)) (* e (right-x yw))))) (cf! o (c-z) (+ (cf o (c-z)) (+ (* 0.1 (/ az l)) (* e (right-z yw))))) (cf! c (c-v) (* 0.985 v)))
@@ -187,12 +190,12 @@
         (when (boat? c) (boat-step! c (clamp-f f -1.0 1.0) (clamp-f s -1.0 1.0)))
         (when (and (not (car-up? c)) (not (boat? c))) (car-step! c (clamp-f f -1.0 1.0) (clamp-f (* s 1.15) -1.0 1.0) (if (= (ci c (c-kind)) 2) 1.45 1.65)))
         (when (not (arv-held?)) (gf! (g-cam-yaw) (norm-yaw (+ (gf (g-cam-yaw)) (* 0.09 (arv-dyaw (gf (g-cam-yaw)) (cf c (c-yaw)))))))
-          (gf! (g-cam-pitch) (+ (gf (g-cam-pitch)) (* 0.05 (- -13.0 (gf (g-cam-pitch)))))))))))
+          (gf! (g-cam-pitch) (+ (gf (g-cam-pitch)) (* 0.05 (- (helm-pitch) (gf (g-cam-pitch)))))))))))
 
 ;; ---- The Men drive ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn foecars-tick! [] : Unit
   (let [lv (ri (rw-men-level)) n 0]
-    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (= (ci c (c-who)) 2)) (set! n (+ n 1)) (when (> (car-dist c (p-x 0) (p-z 0)) 360.0) (ci! c (c-on) 0))))
+    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (and (= (ci c (c-who)) 2) (not (boat? c)))) (set! n (+ n 1)) (when (> (car-dist c (p-x 0) (p-z 0)) 360.0) (ci! c (c-on) 0))))
     (when (and (< n (bigo-men-cars lv)) (and (>= (now) (ri (rw-foecar-next))) (and (not (out-at-sea?)) (= (ri (rw-calm)) 0))))
       (ri! (rw-foecar-next) (+ (now) (bigo-men-car-gap-ms lv)))
       (when (street-spot! 180.0 40.0) (let [c (car-new! (rf (rw-sx)) (rf (rw-sz)) (norm-yaw (yaw-to (- (p-x 0) (rf (rw-sx))) (- (p-z 0) (rf (rw-sz))))) 9 0)] (when (>= c 0) (ci! c (c-who) 2)))))))
@@ -252,14 +255,15 @@
 
 (defn cars-tick! [] : Unit
   (do
-    (dotimes [c (ca-n)] (car-spin! c) (cf! c (c-px) (cf c (c-x))) (cf! c (c-py) (cf c (c-y))) (cf! c (c-pz) (cf c (c-z))) (cf! c (c-pyaw) (cf c (c-yaw))))
+    (decks-hold!)
+    (dotimes [c (ca-n)] (when (not (boat? c)) (car-spin! c)) (cf! c (c-px) (cf c (c-x))) (cf! c (c-py) (cf c (c-y))) (cf! c (c-pz) (cf c (c-z))) (cf! c (c-pyaw) (cf c (c-yaw))))
     (when (= (mod (now) 512) 0) (boats-moor!) (cars-park!) (foecars-tick!) (ri! (rw-chained) 0))
     (pumps-tick!) (titans-tick!)
     (when (= (ri (rw-phase)) 1) (taxi-tick!))
     (dotimes [c (ca-n)]
       (case (ci c (c-on))
         1 (do
-            (if (boat? c) (when (!= (ci c (c-who)) 1) (boat-step! c (if (= (ci c (c-who)) 3) 0.8 0.0) 0.0))
+            (if (boat? c) (case (ci c (c-who)) 1 unit 2 (patrol-think! c) (boat-step! c (if (= (ci c (c-who)) 3) 0.8 0.0) 0.0))
             (case (ci c (c-who)) 2 (foecar-think! c) 3 (car-step! c 0.6 0.0 1.65) (when (and (= (ci c (c-who)) 0) (> (fabs (cf c (c-v))) 0.01)) (car-step! c 0.0 0.0 1.6))))
             (when (car-up? c)        ; thrown
               (cf! c (c-vy) (- (cf c (c-vy)) 0.03)) (cf! c (c-y) (+ (cf c (c-y)) (cf c (c-vy))))
@@ -269,15 +273,16 @@
             (when (not (boat? c)) (car-floods! c))
             (car-rams! c)
             (when (and (!= (ci c (c-burn)) 0) (>= (now) (ci c (c-burn)))) (car-up! c)))
-        2 (if (< (now) (ci c (c-until))) (when (and (boat? c) (> (cf c (c-y)) -8.0)) (cf! c (c-y) (- (cf c (c-y)) 0.02))) (ci! c (c-on) 0))
+        2 (if (> (vk c) 1) (ship-sinks! c) (if (< (now) (ci c (c-until))) (when (and (boat? c) (> (cf c (c-y)) -8.0)) (cf! c (c-y) (- (cf c (c-y)) 0.02))) (ci! c (c-on) 0)))
         unit))
+    (fleet-tick!) (decks-carry!)
     ;; you go with it
     (when (driving?)
-      (let [c (ri (rw-car))] (set-p-x! 0 (cf c (c-x))) (set-p-z! 0 (cf c (c-z))) (set-p-y! 0 (cf c (c-y))) (set-p-vx! 0 0.0) (set-p-vz! 0 0.0) (set-p-vy! 0 0.0) (ri! (sw-was) 0) (ri! (sw-under) 0) (gf! (g-arv-hyaw) (cf c (c-yaw))) (set-p-yaw! 0 (cf c (c-yaw)))))
+      (let [c (ri (rw-car))] (set-p-x! 0 (cf c (c-x))) (set-p-z! 0 (cf c (c-z))) (set-p-y! 0 (cf c (c-y))) (when (> (vk c) 1) (helm-sits! c)) (set-p-vx! 0 0.0) (set-p-vz! 0 0.0) (set-p-vy! 0 0.0) (ri! (sw-was) 0) (ri! (sw-under) 0) (gf! (g-arv-hyaw) (cf c (c-yaw))) (set-p-yaw! 0 (cf c (c-yaw)))))
     ;; the parked ones near you are in the engine's list: to stand on, to get behind, to go over
     (gi! (g-box-n) (ri (rw-solid)))
     (dotimes [c (ca-n)]
-      (when (and (and (!= (ci c (c-on)) 0) (!= (ri (rw-car)) c)) (and (< (fabs (cf c (c-v))) 0.05) (and (< (gi (g-box-n)) 127) (< (car-dist c (p-x 0) (p-z 0)) 46.0))))
+      (when (and (and (and (!= (ci c (c-on)) 0) (not (ship? (vk c)))) (!= (ri (rw-car)) c)) (and (< (fabs (cf c (c-v))) 0.05) (and (< (gi (g-box-n)) 127) (< (car-dist c (p-x 0) (p-z 0)) 46.0))))
         (when (> (car-dist c (p-x 0) (p-z 0)) 1.0)
-          (let [side (> (fabs (fwd-x (cf c (c-yaw)))) 0.7)] (if (boat? c) (ac-push! (cf c (c-x)) -0.2 (cf c (c-z)) (if side 9.0 3.6) 1.8 (if side 3.6 9.0) 0 -1)      ; (a deck that stays where it is: he does not have to ride every wave of it)
+          (let [side (> (fabs (fwd-x (cf c (c-yaw)))) 0.7)] (if (boat? c) (let [k (vk c) (l : F32) (if (> k 1) (* 1.85 (fkf k (fk-hl))) 9.0) (w : F32) (if (> k 1) (* 1.85 (fkf k (fk-hw))) 3.6) (h : F32) (if (> k 1) (+ 0.9 (fkf k (fk-deck))) 1.8)] (ac-push! (cf c (c-x)) (- (* 0.5 h) 1.1) (cf c (c-z)) (if side l w) h (if side w l) 0 -1))      ; (a deck that stays where it is: he does not have to ride every wave of it)
               (ac-push! (cf c (c-x)) (+ (cf c (c-y)) 1.75) (cf c (c-z)) (if side 9.2 4.2) 3.5 (if side 4.2 9.2) 0 -1))))))))

@@ -73,25 +73,26 @@
               (ri! (sw-was) 2) (ri! (sw-under) (b2i (> (- top (p-y 0)) 5.0)))))))))
 
 ;; ---- a boat ------------------------------------------------------------------------------------------------------------------------------------------------
-;; A row of ar_cars.prn, kind 7. c-y: its floor; the words over 27: how far it is steered, how it pitches and rolls (F32)
+;; A row of ar_cars.prn, kind 7: the skiff. What else there is, up to an oil tanker, is ar_fleet.prn's. c-y: its floor; the words over 27: how far it is steered, how it pitches and rolls (F32)
 (defn boat? [(c : I32)] : Bool (= (ci c (c-kind)) 7))
 (defn c-flood [] : I32 28) (defn c-wheel [] : I32 29) (defn c-pit [] : I32 30) (defn c-roll [] : I32 31)
 (defn in-boat? [] : Bool (if (driving?) (boat? (ri (rw-car))) false))
 (defn boat-new! [(x : F32) (z : F32) (yaw : F32) (home : I32)] : I32
-  (let [c (car-new! x z yaw 7 home)]
+  (let [c (vessel-new! 1 x z yaw home 0)]
     (when (>= c 0) (ci! c (c-hp) (water-boat-hull)) (cf! c (c-y) (wave-y x z)) (cf! c (c-py) (wave-y x z)) (ci! c (c-col) (case (umod home 5) 0 (rgb 226 224 214) 1 (rgb 188 66 52) 2 (rgb 62 118 160) 3 (rgb 226 176 70) (rgb 78 134 108))))
     c))
 ;; is its hull in something there, or up on the land?
 (defn boat-shut? [(c : I32) (x : F32) (z : F32) (yaw : F32)] : Bool
-  (let [hit false (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) n (gi (g-box-n))]
+  (let [k (vk c) (su : F32) (if (> k 1) (/ (fkf k (fk-hw)) 1.95) 1.0) (sv : F32) (if (> k 1) (/ (fkf k (fk-hl)) 5.2) 1.0) hit false (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) n (gi (g-box-n))]
     (gi! (g-box-n) (ri (rw-solid)))
-    (dotimes [k 7]
+    (dotimes [j 7]
       (when (not hit)
-        (let [(a : F32) (case k 0 1.7 1 -1.7 2 0.0 3 1.9 4 -1.9 5 1.8 -1.8) (b : F32) (case k 0 4.4 1 4.4 2 5.2 3 0.0 4 0.0 -4.4) (px : F32) (+ x (+ (* a rx) (* b fx1))) (pz : F32) (+ z (+ (* a rz) (* b fz1)))]
+        (let [(a : F32) (* su (case j 0 1.7 1 -1.7 2 0.0 3 1.9 4 -1.9 5 1.8 -1.8)) (b : F32) (* sv (case j 0 4.4 1 4.4 2 5.2 3 0.0 4 0.0 -4.4)) (px : F32) (+ x (+ (* a rx) (* b fx1))) (pz : F32) (+ z (+ (* a rz) (* b fz1)))]
           (when (or (<= px (rf (tw-shore))) (or (> (gnd-real px pz) 0.9) (and (be-near-town? px pz) (> (be-box px -0.3 pz 0.15 4.6) 0)))) (set! hit true)))))
     (gi! (g-box-n) n)
     hit))
-(defn boat-step! [(c : I32) (gas : F32) (steer : F32)] : Unit
+(defn boat-step! [(c : I32) (gas : F32) (steer : F32)] : Unit (if (> (vk c) 1) (ship-step! c gas steer) (skiff-step! c gas steer)))
+(defn skiff-step! [(c : I32) (gas : F32) (steer : F32)] : Unit
   (let [(yaw : F32) (cf c (c-yaw)) (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (on : F32) (cf c (c-v)) (off : F32) (* (cf c (c-side)) (mu (water-boat-grip-pm))) (top : F32) (mu (water-boat-top-mu)) (gain : F32) (mu (water-boat-gain-mu)) (at : F32) (/ on top)]
     (cond (> gas 0.02) (set! on (+ on (* (* gain gas) (if (> at 0.0) (- 1.0 (* at at)) 1.6))))
           (< gas -0.02) (when (> on (* (- 0.0 top) (mu (water-boat-back-pm)))) (set! on (+ on (* (* gain gas) (if (> on 0.0) 1.8 0.7)))))
@@ -115,23 +116,10 @@
         (cf! c (c-y) (+ (cf c (c-y)) (* 0.3 (- y (cf c (c-y))))))
         (cf! c (c-pit) (+ (cf c (c-pit)) (* 0.12 (- (+ (/ (- bow stern) 8.8) (+ (* 0.09 (* gas (- 1.0 (* 0.7 (fabs at))))) (* 0.05 (fmax2 0.0 at)))) (cf c (c-pit))))))
         (cf! c (c-roll) (+ (cf c (c-roll)) (* 0.10 (- (+ (/ (- port star) 4.0) (* (* 0.34 (cf c (c-wheel))) (clamp-f at -0.3 1.0))) (cf c (c-roll))))))))))
-;; where they lie: at the piers and the jetties near you
-(defn moor! [(id : I32) (x : F32) (z : F32) (yaw : F32)] : Unit
-  (when (< (len2 (- x (p-x 0)) (- z (p-z 0))) (f32 (water-boat-reach-u)))
-    (let [here false] (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) id)) (set! here true)))
-      (when (and (not here) (not (tw-taken? id))) (boat-new! x z yaw id) unit))))
-(defn boats-moor! [] : Unit
-  (when (and (> (ri (tw-coast)) 0) (> (p-x 0) (- (rf (tw-shore)) 240.0)))
-    (let [bz1 (ffloor-i (/ (p-z 0) (tw-pitch))) a (isle-ca (p-x 0)) b (isle-cb (p-z 0))]
-      (dotimes [k 5]
-        (when (pier! (+ (- bz1 2) k))
-          (dotimes [i (water-boats 0)] (moor! (bit-or (hash4 (ri (pr 3)) i 7 45223) 1) (+ (pier-x) (+ 109.0 (* 16.0 (f32 i)))) (+ (rf (pr 0)) (* (rf (pr 1)) (+ (* 0.5 (f32 (water-pier-wide-u))) 4.6))) 270.0))))
-      (dotimes [k 9]
-        (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))]
-          (when (!= q 0)
-            (dotimes [i (isle-boats (qi q (ik-kind)))] (moor! (bit-or (hash4 (qi q (ik-h)) i 9 45223) 1) (+ (qf q (ik-jx0)) (+ 8.0 (* 14.0 (f32 i)))) (+ (qf q (ik-jz)) (* (f32 (qi q (ik-jway))) (+ (* 0.5 (jetty-wide)) 4.6))) 90.0))))))))
-;; out of one: on to whatever is beside it and highest, a pier before a beach before the water
+;; out of one: on to its deck if it has one, on to a ship it lies beside, else on to whatever is beside it and highest, a pier before a beach before the water
 (defn boat-leave! [(c : I32)] : Unit
+  (cond (ship? (vk c)) (ship-leave! c) (climb-aboard! (cf c (c-x)) (cf c (c-z)) c) unit :else (boat-off! c)))
+(defn boat-off! [(c : I32)] : Unit
   (let [(best : F32) -1000.0 (bx1 : F32) (cf c (c-x)) (bz1 : F32) (+ (cf c (c-z)) 4.0) (y : F32) (cf c (c-y))]
     (dotimes [k 16]
       (let [(a : F32) (+ (cf c (c-yaw)) (+ 90.0 (* 45.0 (f32 (bit-and k 7))))) (r : F32) (if (< k 8) 6.0 9.0) (x : F32) (+ (cf c (c-x)) (* r (fwd-x a))) (z : F32) (+ (cf c (c-z)) (* r (fwd-z a))) (f : F32) (arw-under x z (+ y 6.0) 0.6) (good : F32) (- (fmin2 f 4.0) (* 0.01 (f32 k)))]
@@ -168,7 +156,7 @@
 (defn listed? [(at : I32) (n : I32) (most : I32) (id : I32)] : Bool (let [hit false] (dotimes [k (min-i n most)] (when (= (load32 (+ at (shl k 2))) id) (set! hit true))) hit))
 (defn dug? [(id : I32)] : Bool (listed? (dug-at 0) (ri (is-dug-n)) 96 id))
 (defn isle-id [(q : I32)] : I32 (bit-or (qi q (ik-h)) 1))
-(defn sea-begin! [] : Unit (do (zero-words! 4955136 4096) (zero-words! 4971520 256) (isle-colors!)))
+(defn sea-begin! [] : Unit (do (zero-words! 4955136 4096) (zero-words! 4971520 256) (isle-colors!) (fleet-begin!)))
 
 (defn put-bottle! [(id : I32) (x : F32) (z : F32)] : Unit
   (when (and (< (ri (is-bottles)) 8) (and (< (len2 (- x (p-x 0)) (- z (p-z 0))) 420.0) (not (listed? (drunk-at 0) (ri (is-drunk-n)) 32 id))))

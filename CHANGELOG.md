@@ -1,3 +1,17 @@
+## 2026-12-27
+
+- **feat(gf): the ships** (founder, having met them in SHANKPIT: "We should add the ships to GF"). SHANKPIT's fleet, in GF: a jet ski, a speedboat, a trawler, a tugboat, a schooner, The Men's
+  patrol boat, an oil tanker and a container ship, beside the skiff there was.
+  - **Where SHANKPIT has them.** The rules are its own (`rules/bigo_fleet_rules.prn`, copied): a seed has the same ships at anchor, the same ones passing at the same hour, the same boats at the same piers.
+    Checked against its own code for 8 cities: 71 ships and 96 berths.
+  - **You walk about on them.** A deck carries you, through a jump too. Out of the sea or a small boat on to a tanker's landing stage, up the gangway, four flights of stairs, and her bridge is yours.
+  - **They handle as they do there**: a jet ski does 105 units a second, a tanker takes a quarter of a minute to get to 35, the schooner goes by the wind.
+  - **They run into each other**, by weight; a tanker takes about nine rockets, goes up from end to end, burns on the water and settles with her house showing. The Men have boats.
+  - The camera and your shots stop at a hull. Behind a ship's wheel the eye is further back and higher.
+  - GF's own: rails on the stairs and landings of the great ones that hold you, and E climbs aboard out of the water.
+  - Not there yet: their sounds, names painted on hulls, anybody aboard the ships that pass. Not played on a tablet.
+  - 121 checks (`gf/tests/arcade_fleet_test.mjs`). The island test now crosses in a jet ski and steps over the haven's schooner to its jetty, because that is what lies there.
+
 ## 2026-12-26
 
 - **feat(gf): the land shark, on a skateboard** (the founder's spec again, its second character; every line of it in [`docs/GF_CHARACTERS.md`](docs/GF_CHARACTERS.md)).

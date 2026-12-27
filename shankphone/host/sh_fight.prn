@@ -64,6 +64,9 @@
 (defn killer [(k : I32)] : String
   (case k 1 "The horde got you." 2 "A giant bug got you." 4 "The Men silenced you." 5 "A scientist got you." 6 "BIG RIG stood on you." 7 "THE DUCK got you." 8 "The robot dogs got you." 9 "The raptors got you." 10 "A baby dragon got you." "You blew up."))
 (defn island-says [] : String (str (proper (text-of (js/call x "sp_text" 4 0))) ". " (proper (text-of (js/call x "sp_text" 5 0)))))
+(defn vessel-name [(k : I32)] : String (proper (text-of (js/call x "sp_text" 9 k))))
+;; at a schooner's wheel: where the wind is (rules fleet-point)
+(defn wind-says [(v : I32)] : String (case (math/floor (/ v 16.0)) 1 ". Wind ahead: turn away from it" 2 ". Close to the wind" 3 ". Wind on the beam" 4 ". Wind behind" ""))
 (defn toast-says [(id : I32) (n : I32)] : String
   (cond
     (and (>= id 40) (< id 49)) (str (ult-name (- id 40)) ", " n)
@@ -75,7 +78,8 @@
                18 (str n " more biomatter. Take it from the dead") 19 "Biomatter: press Raise for a horde of your own" 20 "Frost is in you: your pack slows them" 21 "Rot is in you: your pack rots them" 22 "Jitter is in you: you run faster" 23 "Titan is in you: there is more of you"
                24 "Climber is in you: hold jump against a wall" 25 "BIG RIG lives here" 26 "BIG RIG is down. Take a part" 27 "Something heard your horde" 28 "THE DUCK. Do not step on the eggs" 29 "THE DUCK bows" 30 "Raptors. Not friends of yours" 31 "Robot dogs"
                32 (str "They're in. " n " seconds") 33 (str "Thank you! +" n " XP") 34 "Too late: they got out" 35 "The car is on fire. Get out" 36 "Petrol. Get back" 37 "A bug molted. It's bigger" 38 (blade-name n) 50 "You moved: no tower" 51 "Stand still: a tower" 52 (island-says) 53 "Buried treasure! Its crew wants it back" 54 "A map in a bottle. The X is on your map" 55 "Your car is in the water" 58 (if (= n 1) "Autorun" "Autorun off") 57 "A boat. Get in and make for an island"
-               56 (if (= n 1) "A paper: choose a power. The lifts show which floors have one" "A paper: choose a power") 59 "It's out, and it hunts with you" "")))
+               56 (if (= n 1) "A paper: choose a power. The lifts show which floors have one" "A paper: choose a power") 59 "It's out, and it hunts with you"
+               100 (str (vessel-name (mod n 100)) (if (> n 99) (str ", the " (proper (text-of (js/call x "sp_text" 10 (- (math/floor (/ n 100.0)) 1))))) "")) 101 "She's going down. Get clear" 102 "She won't go there: too shallow" 103 "The Men have boats" "")))
 
 ;; ---- writing on the page only what has changed ----------------------------------------------------------------------------------------------------------------
 (defn put! [(id : String) (v : Any)] : Unit (let [s (str v)] (when (!= (js/aget shown id) s) (do (js/aset! shown id s) (set-text! id s)))))
@@ -171,7 +175,7 @@
         (let [k (if (pounces? (h 4)) 1 0)] (when (!= (js/aget shown "own") k) (do (js/aset! shown "own" k) (data! (el "btn-special") "what" k))))
         (let [k (cond (= (h 19) 2) (h 103) (> (h 102) 0) 2 :else (h 107))] (when (!= (js/aget shown "what") k) (do (js/aset! shown "what" k) (data! (el "btn-car") "what" k))))   ; a car, a boat, a spade
         (data! (body) "drive" (if (= (h 19) 2) 1 0))
-        (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (str (if (= (h 103) 1) "Boat " "Car ") (h 21) "%") (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
+        (put! "gun-word" (if (= (h 19) 2) (str (h 20) " km/h") (gun-name (h 4)))) (put! "gun-ammo" (cond (= (h 19) 2) (if (= (h 103) 1) (str (vessel-name (mod (h 119) 16)) " " (h 21) "%" (wind-says (h 119))) (str "Car " (h 21) "%")) (> (h 7) 0) "Loading" (>= (h 5) 0) (str (h 5) " / " (h 6)) :else ""))
         (show! "boss" (> (h 30) 0)) (when (> (h 30) 0) (do (put! "boss-name" (if (= (h 30) 7) "THE DUCK" "BIG RIG")) (bar! "bar-boss" (/ (h 31) 10.0))))
         (show! "fare" (= (h 40) 2)) (when (= (h 40) 2) (put! "fare" (str (math/max 0 (h 41)) " s, " (h 42) " m")))
         (lift!) (room! t) (when (> who 0) (bar-frame! t))

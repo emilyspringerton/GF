@@ -245,7 +245,7 @@
           (when (and (> n best) (sees? i (pack-x) (pack-y) (pack-z))) (set! best n) (set! at i)))))
     at))
 (defn slug! [(dx : F32) (dz : F32) (range : F32) (wide : F32) (dmg0 : I32) (carry : I32)] : Unit
-  (let [(x : F32) (pack-x) (z : F32) (pack-z) dmg dmg0 (last : F32) -1.0 (end : F32) (ray-world x (pack-y) z dx 0.0 dz range)]
+  (let [(x : F32) (pack-x) (z : F32) (pack-z) dmg dmg0 (last : F32) -1.0 (end : F32) (ray-all x (pack-y) z dx 0.0 dz range)]
     (loop [g 0]
       (let [at -1 (best : F32) end]
         (dotimes [i (be-n)]
@@ -346,7 +346,7 @@
 (defn rocket! [] : I32
   (if (and (!= (ri (rw-launcher)) 0) (and (hero-up?) (>= (now) (ri (rw-rocket-ms)))))
       (let [(dx : F32) (aim-x (p-yaw 0) (p-pitch 0)) (dy : F32) (aim-y (p-pitch 0)) (dz : F32) (aim-z (p-yaw 0) (p-pitch 0)) (x : F32) (p-x 0) (y : F32) (+ (p-y 0) 4.0) (z : F32) (p-z 0)
-            (t : F32) (ray-world x y z dx dy dz 190.0) i (be-ray x y z dx dy dz t 0.8 false) (tt : F32) (- (gf (g-ray-t)) 0.5)]
+            (t : F32) (ray-all x y z dx dy dz 190.0) i (be-ray x y z dx dy dz t 0.8 false) (tt : F32) (- (gf (g-ray-t)) 0.5)]
         (ri! (rw-rocket-ms) (+ (now) 1300))
         (flash! 13 x y z (+ x (* dx tt)) (+ y (* dy tt)) (+ z (* dz tt)) 1.2 200)
         (blast! (+ x (* dx tt)) (+ y (* dy tt)) (+ z (* dz tt)) 20.0 (pct 260 (bigo-growth-pct (ri (rw-level)))) 1.1 0)
@@ -458,7 +458,7 @@
 (defn run-begin! [(seed : I32) (kind : I32) (best : I32)] : Unit
   (do
     (ar-start! 0)
-    (zero-words! (be-at 0 0) (* 96 64)) (zero-words! (fxa 0 0) (* 96 12)) (zero-words! 3317760 512) (zero-words! 3321856 768)
+    (zero-words! (be-at 0 0) (* 96 64)) (zero-words! (fxa 0 0) (* 96 12)) (zero-words! 3317760 768) (zero-words! 3321856 768)
     (zero-words! (rw-base) 1024)
     (ri! (rw-rng) (bit-xor seed 1540483477))
     (ri! (rw-on) 1) (ri! (rw-best) best) (ri! (rw-max-hp) (bigo-hero-hp)) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-prey) -1) (ri! (rw-touch) 1)

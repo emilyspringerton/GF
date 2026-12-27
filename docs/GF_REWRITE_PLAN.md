@@ -480,6 +480,7 @@ Claimed by GF:
 | `0x32C400`, `0x32C800` | in ARCADE's run: what the action bar shows (45 words), and until when each of the 96 beings is held, slowed, past mending or stunned |
 | `0x2E8000`..`0x2FAFFF` | ARCADE: the raptor, unpacked, the joints and corners of whichever model is being drawn (its own joints at rest at `0x2F8000`, the shark's at `0x2F8200`) |
 | `0x4E8000`..`0x4F7FFF` | ARCADE: the land shark and his skateboard, unpacked |
+| `0x4F8000`..`0x4FFFFF` | ARCADE's ships (`gf/arcade/ar_fleet.prn`): what each kind is, read from its rules once; what a vessel's row knows besides; whose deck you are on, and which ships of the roads are not where the clock has them |
 | `0x500000`.. | ARCADE's build only: the wasm's own data and stack (`# global-base` in `gf/arcade.modules`) |
 | `0x090000`..`0x0BFFFF` | rigid bodies (P2) |
 | `0x0C0000`..`0x0FFFFF` | audio PCM out (E4) |

@@ -121,7 +121,7 @@
     (dotimes [k 5]
       (let [(s : F32) (case k 1 0.9 2 -0.9 0.0)
             (u : F32) (case k 3 0.7 4 -0.7 0.0)
-            (t : F32) (ray-world (+ x (* rx s)) (+ y u) (+ z (* rz s)) (- 0.0 fx) (- 0.0 fy) (- 0.0 fz) (+ arm 0.7))]
+            (t : F32) (ray-all (+ x (* rx s)) (+ y u) (+ z (* rz s)) (- 0.0 fx) (- 0.0 fy) (- 0.0 fz) (+ arm 0.7))]
         (when (< (- t 0.7) best) (set! best (- t 0.7)))))
     (fmax2 0.0 best)))
 
@@ -148,13 +148,19 @@
 ;; through his own eyes, where the engine always had them
 (defn arv-eyes! [(alpha : F32)] : Bool
   (do (arv-stand! alpha)
-      (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (cond (in-boat?) 6.0 (driving?) (car-eye-y (ri (rw-car))) (!= (p-crouching 0) 0) 1.6 :else (c-eye-height)) (gf (g-arv-eye))))))
+      (gf! (g-arv-eye) (+ (gf (g-arv-eye)) (* 0.25 (- (cond (in-boat?) (if (> (helm-k) 1) 5.4 6.0) (driving?) (car-eye-y (ri (rw-car))) (!= (p-crouching 0) 0) 1.6 :else (c-eye-height)) (gf (g-arv-eye))))))
       (gf! (g-arv-fov) (+ (gf (g-arv-fov)) (* 0.10 (- (if (!= (abi 0 (ab-run)) 0) (f32 (run-view-fov)) 75.0) (gf (g-arv-fov))))))
       (gf! (g-fov) (gf (g-arv-fov)))
       (when (and (driving?) (not (in-boat?)))
         (let [c (ri (rw-car)) (e : F32) (car-eye-z c)] (gf! (g-aro-x) (+ (gf (g-aro-x)) (* e (fwd-x (cf c (c-yaw)))))) (gf! (g-aro-z) (+ (gf (g-aro-z)) (* e (fwd-z (cf c (c-yaw))))))))
       (set-camera! (gf (g-aro-x)) (if (swimming?) (sea-eye (gf (g-aro-x)) (+ (lerp-pos 0 1 alpha) (gf (g-arv-eye))) (gf (g-aro-z))) (+ (+ (lerp-pos 0 1 alpha) (cam-off 1 alpha)) (gf (g-arv-eye)))) (gf (g-aro-z)) (gf (g-cam-yaw)) (gf (g-cam-pitch)) (gf (g-arv-fov)))
       true))
+;; behind a ship's wheel the eye is further back and higher, by what she is (rules fleet-cam), and looks past her middle, not past him
+(defn helm-cam [(w : I32)] : F32 (let [k (helm-k)] (if (= k 0) 0.0 (f32 (fleet-cam k w)))))
+(defn helm-pitch [] : F32 (let [k (helm-k)] (cond (= k 0) -13.0 (great? k) -17.0 :else -14.0)))
+(defn helm-stand! [(alpha : F32)] : I32
+  (do (when (> (helm-k) 0)
+    (let [c (ri (rw-car)) (a : F32) (helm-cam 2)] (gf! (g-aro-x) (+ (lerp (cf c (c-px)) (cf c (c-x)) alpha) (* a (fwd-x (cf c (c-yaw)))))) (gf! (g-aro-z) (+ (lerp (cf c (c-pz)) (cf c (c-z)) alpha) (* a (fwd-z (cf c (c-yaw)))))))) 0))
 ;; with a gun out the view hangs over his right shoulder, so that he does not stand in front of what he shoots at; not into a wall
 (defn g-arv-side [] : I32 862)        ; F32
 (defn arv-shoulder! [] : F32
@@ -165,15 +171,15 @@
     (gf! (g-arv-side) (if (< (fabs want) (fabs now-at)) (if (covered?) (+ now-at (* 0.4 (- want now-at))) want) (+ now-at (* 0.10 (- want now-at)))))
     (gf (g-arv-side))))
 (defn arv-behind! [(alpha : F32)] : Bool
-  (let [out (arv-stand! alpha)
+  (let [out (arv-stand! alpha) helm (> (helm-k) 0) off (helm-stand! alpha)
         (side : F32) (arv-shoulder!)
         (hx : F32) (+ (gf (g-aro-x)) (* side (right-x (gf (g-cam-yaw)))))
-        (feet : F32) (+ (lerp-pos 0 1 alpha) (cam-off 1 alpha))
+        (feet : F32) (if helm (cf (ri (rw-car)) (c-y)) (+ (lerp-pos 0 1 alpha) (cam-off 1 alpha)))
         (hz : F32) (+ (gf (g-aro-z)) (* side (right-z (gf (g-cam-yaw)))))
         (pitch : F32) (clamp-f (gf (g-cam-pitch)) (arv-pitch-min) (arv-pitch-max))
         (yaw : F32) (gf (g-cam-yaw))
-        (arm0 : F32) (* (cond (driving?) 1.45 (covered?) (- 0.82 (* 0.30 (rf (cv-out)))) :else 1.0) (/ (f32 (gi (g-arv-arm))) 1000.0))
-        (want-eye : F32) (cond (driving?) 6.4 (covered?) (cu (cover-view-up-cu (if (= (ri (cv-shot)) 2) 1 0) (ri (cv-kind)))) (!= (p-crouching 0) 0) 3.0 (and (rw-on?) (not (arv-top?))) 5.6 :else (arv-focus))
+        (arm0 : F32) (+ (helm-cam 0) (* (cond (driving?) 1.45 (covered?) (- 0.82 (* 0.30 (rf (cv-out)))) :else 1.0) (/ (f32 (gi (g-arv-arm))) 1000.0)))
+        (want-eye : F32) (cond (driving?) (+ 6.4 (helm-cam 3)) (covered?) (cu (cover-view-up-cu (if (= (ri (cv-shot)) 2) 1 0) (ri (cv-kind)))) (!= (p-crouching 0) 0) 3.0 (and (rw-on?) (not (arv-top?))) 5.6 :else (arv-focus))
         (hy : F32) (fmin2 (+ feet (gf (g-arv-eye))) (- (arw-ceiling hx hz (+ feet 1.0)) 0.6))        ; not up in the landing he is under
         (r : F32) (* (- 0.0 yaw) 0.0174533)
         (p : F32) (* pitch 0.0174533)

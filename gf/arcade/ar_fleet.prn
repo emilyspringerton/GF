@@ -1,0 +1,561 @@
+;; gf/arcade/ar_fleet.prn -- ships: SHANKPIT's fleet (packages/simulation/bigo_fleet.c), from a jet ski to an oil tanker.
+;;
+;; Founder, 2026-12-27, having met them in SHANKPIT: "We should add the ships to GF". What each is, how it steers, what its deck is like to walk on,
+;; where they lie and where they sail are the shared rules' (rules/bigo_fleet_rules.prn), so a seed has the same ships in both games.
+;;
+;; A vessel is a row of ar_cars.prn of kind 7, as the skiff always was (ar_sea.prn); c-look says which of the nine. What is new here:
+;;   SIZE       a hull is an outline: other boats, piers and the bottom meet that
+;;   DECKS      from the trawler up you walk about on it, and it takes you with it. A deck is not in the engine's list of boxes (those stand square
+;;              and still): after the engine's step he is put right against it, in the ship's own directions
+;;   THE ROADS  ships at anchor along the coast and ships that pass, each a function of (seed, the clock). Near you a ship is a row; further off a picture
+;;   THE END    of a tanker is a long one, and the oil burns on the water
+;; The renderer's half is ar_fleet_show.prn.
+;;
+;; Memory: 0x4F8000, ten rows of 768 words. Row k is what kind k is, read from its rules once; row 0 is a scratch pad. 0x4FF800: 16 words for each
+;; of the rows of ar_cars.prn; 0x4FFE00: 128 words, one of each.
+
+(defn fk-at [(k : I32) (w : I32)] : I32 (+ 5210112 (+ (* k 3072) (shl w 2))))
+(defn fki [(k : I32) (w : I32)] : I32 (load32 (fk-at k w)))
+(defn fkf [(k : I32) (w : I32)] : F32 (loadf32 (fk-at k w)))
+(defn fk-n [] : I32 1) (defn fk-kn [] : I32 2) (defn fk-hl [] : I32 3) (defn fk-hw [] : I32 4) (defn fk-deep [] : I32 5) (defn fk-deck [] : I32 6) (defn fk-top [] : I32 7) (defn fk-weight [] : I32 8) (defn fk-decked [] : I32 9)
+(defn fk-gate0 [] : I32 11) (defn fk-gate1 [] : I32 12) (defn fk-rail [] : I32 13) (defn fk-seat [] : I32 14) (defn fk-door [] : I32 17) (defn fk-kz [] : I32 20) (defn fk-kw [] : I32 36)      ; its outline: how far along, half as wide
+(defn fk-part [(k : I32) (i : I32)] : I32 (fk-at k (+ 64 (* i 7))))      ; what (98 a box, 104 one from side to side, 122 and 120 slopes along z and x), then F32 x0 x1 y0 y1 z0 z1 (a slope's y: at its low end of the axis, at the other)
+(defn pf [(q : I32) (k : I32)] : F32 (loadf32 (+ q (shl k 2))))
+;; the scratch pad: 0..8 a frame (where, ahead, right, how it is tilted), 12..14 a place in it, 16..18 a speed in it, 20..22 a place in the world, 24 25 the way out, 26..28 where you stood, 30 a cursor, 32..73 discs, 79.. the roads
+(defn sf [(w : I32)] : F32 (fkf 0 w)) (defn sf! [(w : I32) (v : F32)] : Unit (storef32! (fk-at 0 w) v))
+(defn si [(w : I32)] : I32 (fki 0 w)) (defn si! [(w : I32) (v : I32)] : Unit (store32! (fk-at 0 w) v))
+;; what a row of ar_cars.prn knows besides, when it is a vessel
+(defn vw [(c : I32) (w : I32)] : I32 (load32 (+ 5240832 (+ (* c 64) (shl w 2))))) (defn vw! [(c : I32) (w : I32) (v : I32)] : Unit (store32! (+ 5240832 (+ (* c 64) (shl w 2))) v))
+(defn vwf [(c : I32) (w : I32)] : F32 (loadf32 (+ 5240832 (+ (* c 64) (shl w 2))))) (defn vwf! [(c : I32) (w : I32) (v : F32)] : Unit (storef32! (+ 5240832 (+ (* c 64) (shl w 2))) v))
+(defn v-way [] : I32 0) (defn v-mine [] : I32 1) (defn v-blown [] : I32 2) (defn v-blow-ms [] : I32 3) (defn v-leak-ms [] : I32 4) (defn v-lost-ms [] : I32 5) (defn v-paint [] : I32 6) (defn v-sail [] : I32 7) (defn v-road [] : I32 8)
+(defn v-gun-n [] : I32 9) (defn v-gun-ms [] : I32 10) (defn v-stuck [] : I32 11) (defn v-back [] : I32 12)      ; way: it sails by the clock. road: 1 it lay at anchor, 2 it was passing, 0 it lies at a pier. sail: F32, how much of it is up
+;; one of each
+(defn fs [(w : I32)] : I32 (load32 (+ 5242368 (shl w 2)))) (defn fs! [(w : I32) (v : I32)] : Unit (store32! (+ 5242368 (shl w 2)) v))
+(defn f-ride [] : I32 0) (defn f-air [] : I32 1) (defn f-home [] : I32 2) (defn f-look-ms [] : I32 3) (defn f-burn-ms [] : I32 4) (defn f-ground-ms [] : I32 5)      ; ride: the row + 1 whose deck you are on
+(defn f-came [] : I32 6) (defn f-taken [] : I32 7) (defn f-sunk [] : I32 8) (defn f-boarded [] : I32 9) (defn f-men [] : I32 10) (defn f-gone-n [] : I32 11) (defn f-gone [] : I32 12)      ; 12..35 ships of the roads that are not where the clock says any more
+
+(defn vk [(c : I32)] : I32 (if (boat? c) (max-i 1 (ci c (c-look))) 0))
+(defn ship? [(k : I32)] : Bool (!= (fki k (fk-decked)) 0))               ; you walk about on it
+(defn great? [(k : I32)] : Bool (> (fkf k (fk-hl)) 100.0))               ; and it feels no wave
+(defn ship-row? [(c : I32)] : Bool (if (= (ci c (c-on)) 0) false (ship? (vk c))))
+(defn helm-k [] : I32 (if (in-boat?) (let [k (vk (ri (rw-car)))] (if (> k 1) k 0)) 0))      ; what you have the wheel of, 0: nothing, or a skiff
+
+;; ---- what each is, read from the rules --------------------------------------------------------------------------------------------------------------------------
+(defn rd-int! [] : I32
+  (let [v 0 neg false on true]
+    (loop [w true] (when (and w (= (load8 (si 30)) 32)) (si! 30 (+ (si 30) 1)) (recur true)))
+    (when (= (load8 (si 30)) 45) (set! neg true) (si! 30 (+ (si 30) 1)))
+    (loop [w true] (when on (let [d (load8 (si 30))] (if (and (>= d 48) (<= d 57)) (do (set! v (+ (* v 10) (- d 48))) (si! 30 (+ (si 30) 1))) (set! on false))) (recur true)))
+    (if neg (- 0 v) v)))
+(defn rd-space! [] : I32 (do (loop [w true] (when (and w (= (load8 (si 30)) 32)) (si! 30 (+ (si 30) 1)) (recur true))) (load8 (si 30))))
+(defn fk-part! [(k : I32) (what : I32) (x0 : F32) (x1 : F32) (y0 : F32) (y1 : F32) (z0 : F32) (z1 : F32)] : Unit
+  (let [n (fki k (fk-n)) q (fk-part k n)]
+    (when (< n 100)
+      (store32! q what) (storef32! (+ q 4) x0) (storef32! (+ q 8) x1) (storef32! (+ q 12) y0) (storef32! (+ q 16) y1) (storef32! (+ q 20) z0) (storef32! (+ q 24) z1)
+      (store32! (fk-at k (fk-n)) (+ n 1)))))
+(defn dm [(v : I32)] : F32 (* 0.1 (f32 v)))
+(defn fleet-load! [] : Unit
+  (do
+    (zero-words! (fk-at 0 0) 7680)
+    (dotimes [j (fleet-kinds)]
+      (let [k (+ j 1)]
+        (dotimes [i 5] (storef32! (fk-at k (+ (fk-hl) i)) (cu (fleet-size k i))))
+        (storef32! (fk-at k (fk-weight)) (f32 (fleet-size k 5))) (store32! (fk-at k (fk-decked)) (fleet-size k 6))
+        (storef32! (fk-at k (fk-gate0)) (dm (fleet-gate k 0))) (storef32! (fk-at k (fk-gate1)) (dm (fleet-gate k 1))) (storef32! (fk-at k (fk-rail)) (dm (fleet-rail-dm k)))
+        (dotimes [i 3] (storef32! (fk-at k (+ (fk-seat) i)) (dm (fleet-seat k i))) (storef32! (fk-at k (+ (fk-door) i)) (dm (fleet-door k i))))
+        (si! 30 (str-addr (fleet-outline k)))
+        (loop [n 0] (when (and (< n 16) (!= (rd-space!) 0))
+          (storef32! (fk-at k (+ (fk-kz) n)) (* (mu (rd-int!)) (fkf k (fk-hl)))) (storef32! (fk-at k (+ (fk-kw) n)) (* (mu (rd-int!)) (fkf k (fk-hw)))) (store32! (fk-at k (fk-kn)) (+ n 1))
+          (recur (+ n 1))))
+        (si! 30 (str-addr (fleet-parts k)))
+        (loop [go true]
+          (when go
+            (let [c (rd-space!)]
+              (if (= c 0) (set! go false)
+                  (let [both (< c 97) what (if both (+ c 32) c) slope (>= what 120)]
+                    (si! 30 (+ (si 30) 1))
+                    (let [(a : F32) (dm (rd-int!)) (b : F32) (dm (rd-int!)) (d : F32) (dm (rd-int!)) (e : F32) (dm (rd-int!)) (f : F32) (dm (rd-int!)) (g : F32) (dm (rd-int!))]
+                      (dotimes [m (if both 2 1)]
+                        (let [(x0 : F32) (if (= m 1) (- 0.0 b) a) (x1 : F32) (if (= m 1) (- 0.0 a) b)]
+                          (if slope (fk-part! k what x0 x1 f g d e) (fk-part! k what x0 x1 d e f g))))))))
+            (recur go)))))
+    ;; the container ship's load
+    (dotimes [bay 8] (dotimes [row 5]
+      (let [n (fleet-stack bay row) (w : F32) (dm (fleet-stack-dm 3)) (x : F32) (* w (- (f32 row) 2.5)) (z : F32) (dm (+ (fleet-stack-dm 0) (* bay (fleet-stack-dm 2)))) (d : F32) (fkf 9 (fk-deck))]
+        (when (> n 0) (fk-part! 9 98 x (+ x w) d (+ d (* (f32 n) (dm (fleet-stack-dm 4)))) z (+ z (dm (fleet-stack-dm 1))))))))))
+(defn fleet-begin! [] : Unit (zero-words! 5240832 512))
+;; half as wide as it is there; 0 beyond its ends
+(defn beam [(k : I32) (z : F32)] : F32
+  (let [(w : F32) 0.0 n (fki k (fk-kn)) done (or (< z (fkf k (fk-kz))) (> z (fkf k (fk-hl))))]
+    (loop [i 1]
+      (when (and (< i n) (not done))
+        (when (<= z (+ (fkf k (+ (fk-kz) i)) 0.0001))
+          (let [(z0 : F32) (fkf k (+ (fk-kz) (- i 1))) (t : F32) (/ (- z z0) (+ 0.000001 (- (fkf k (+ (fk-kz) i)) z0)))] (set! w (lerp (fkf k (+ (fk-kw) (- i 1))) (fkf k (+ (fk-kw) i)) t)) (set! done true)))
+        (recur (+ i 1))))
+    w))
+
+;; ---- its own directions: x to its right, z ahead, y up from the waterline ------------------------------------------------------------------------------------------
+(defn vf-at! [(x : F32) (y : F32) (z : F32) (yaw : F32) (pit : F32) (roll : F32)] : Unit
+  (do (sf! 0 x) (sf! 1 y) (sf! 2 z) (sf! 3 (fwd-x yaw)) (sf! 4 (fwd-z yaw)) (sf! 5 (right-x yaw)) (sf! 6 (right-z yaw)) (sf! 7 (sinf pit)) (sf! 8 (- 0.0 (sinf roll)))))
+(defn vf! [(c : I32)] : Unit (vf-at! (cf c (c-x)) (cf c (c-y)) (cf c (c-z)) (cf c (c-yaw)) (cf c (c-pit)) (cf c (c-roll))))
+(defn vf-in! [(x : F32) (y : F32) (z : F32)] : Unit
+  (let [(dx : F32) (- x (sf 0)) (dz : F32) (- z (sf 2)) (u : F32) (+ (* dx (sf 5)) (* dz (sf 6))) (v : F32) (+ (* dx (sf 3)) (* dz (sf 4)))]
+    (sf! 12 u) (sf! 14 v) (sf! 13 (- (- y (sf 1)) (+ (* v (sf 7)) (* u (sf 8)))))))
+(defn vf-out! [(u : F32) (y : F32) (v : F32)] : Unit
+  (do (sf! 20 (+ (sf 0) (+ (* (sf 5) u) (* (sf 3) v)))) (sf! 22 (+ (sf 2) (+ (* (sf 6) u) (* (sf 4) v)))) (sf! 21 (+ (+ (sf 1) y) (+ (* v (sf 7)) (* u (sf 8)))))))
+;; how far (x, z) is from the side of the hull whose frame is set; under 0 inside. 24, 25: the way out
+(defn hull-off! [(k : I32) (x : F32) (z : F32)] : F32
+  (let [(dx : F32) (- x (sf 0)) (dz : F32) (- z (sf 2)) (u : F32) (+ (* dx (sf 5)) (* dz (sf 6))) (v : F32) (+ (* dx (sf 3)) (* dz (sf 4))) (hl : F32) (fkf k (fk-hl)) (s : F32) (if (< u 0.0) -1.0 1.0) (au : F32) (fabs u) (zz : F32) (clamp-f v (- 0.0 hl) hl) (w : F32) (beam k zz)
+        (nu1 : F32) 0.0 (nv1 : F32) 0.0 (d : F32) 0.0]
+    (if (or (< v (- 0.0 hl)) (> v hl))
+        (let [(eu : F32) (fmax2 0.0 (- au w)) (ev : F32) (- v zz)] (set! d (len2 eu ev)) (set! nu1 (if (> d 0.0001) (* s (/ eu d)) 0.0)) (set! nv1 (if (> d 0.0001) (/ ev d) (if (< v 0.0) -1.0 1.0))))
+        (let [(e : F32) (+ 0.1 (* 0.02 hl)) (g : F32) (/ (- (beam k (fmin2 hl (+ zz e))) (beam k (fmax2 (- 0.0 hl) (- zz e)))) (* 2.0 e)) (l : F32) (/ 1.0 (sqrt (+ 1.0 (* g g)))) (aft : F32) (- 0.0 (+ v hl))]
+          (set! nu1 (* s l)) (set! nv1 (* (- 0.0 g) l)) (set! d (* l (- au w)))
+          (when (and (< d 0.0) (> aft d)) (set! d aft) (set! nu1 0.0) (set! nv1 -1.0))))      ; (its transom is nearer)
+    (sf! 24 (+ (* (sf 5) nu1) (* (sf 3) nv1))) (sf! 25 (+ (* (sf 6) nu1) (* (sf 4) nv1)))
+    d))
+
+;; ---- the roads: ships at anchor off every so many blocks of the coast, and ships that pass, by the clock ------------------------------------------------------------------
+(defn sea-x0 [] : F32 (* (tw-pitch) (f32 (ri (tw-coast)))))      ; the sea's first block: how far out a road is is counted from here
+(defn rd-n [] : I32 (si 79))
+(defn rd [(i : I32) (w : I32)] : I32 (+ 80 (+ (* i 8) w)))      ; key, hash, kind, sails, paint; F32: x, z, yaw
+(defn ship-paint [(h : I32)] : I32 (bit-and (ushr h 9) 7))
+(defn road! [(key : I32) (h : I32) (kind : I32) (sails : I32) (x : F32) (z : F32) (yaw : F32)] : Unit
+  (let [i (rd-n)] (when (< i 10) (si! (rd i 0) key) (si! (rd i 1) h) (si! (rd i 2) kind) (si! (rd i 3) sails) (si! (rd i 4) (ship-paint h)) (sf! (rd i 5) x) (sf! (rd i 6) z) (sf! (rd i 7) yaw) (si! 79 (+ i 1)))))
+(defn lane-dir [] : F32 (if (!= (bit-and (hash4 (ri (tw-seed)) 5 78 990952) 1) 0) 1.0 -1.0))
+(defn lane-speed [] : F32 (/ (* 0.016 (f32 (* (fleet-lane-gap-u) (fleet-lane-ships)))) 3600.0))      ; units a tick
+(defn ships! [(z : F32) (reach : F32)] : Unit
+  (do
+    (si! 79 0)
+    (when (> (ri (tw-coast)) 0)
+      (let [(X : F32) (sea-x0) (span : F32) (* (tw-pitch) (f32 (fleet-road-blocks))) k0 (ffloor-i (/ (- z reach) span)) k1 (+ 1 (ffloor-i (/ (+ z reach) span)))]
+        (dotimes [j (+ 1 (- k1 k0))]
+          (let [k (+ k0 j) bz1 (* k (fleet-road-blocks)) here (if (pier! bz1) true (pier! (+ bz1 1)))]
+            (when here
+              (let [h (hash4 (ri (tw-seed)) k 77 990951) (at : F32) (+ (rf (pr 0)) (f32 (fleet-road-aside-u))) kind (fleet-road-kind (umod h 100) (b2i (= k 0)))]
+                (when (and (> kind 0) (<= (fabs (- at z)) reach)) (road! (bit-or -1073741824 (bit-and k 65535)) h kind 0 (+ X (f32 (fleet-road-u))) at (if (or (= k 0) (!= (bit-and h 16384) 0)) 0.0 180.0)))))))
+        (let [(gap : F32) (f32 (fleet-lane-gap-u)) n (fleet-lane-ships) (dir : F32) (lane-dir) (run : F32) (+ (* dir (* (sea-sec) (/ (* gap (f32 n)) 3600.0))) (f32 (umod (hash4 (ri (tw-seed)) 6 78 990952) 1300)))
+              i0 (ffloor-i (/ (- (- z reach) run) gap)) i1 (+ 1 (ffloor-i (/ (- (+ z reach) run) gap)))]
+          (dotimes [j (+ 1 (- i1 i0))]
+            (let [i (+ i0 j) (at : F32) (+ run (* gap (f32 i))) id (- i (* n (floordiv i n))) h (hash4 (ri (tw-seed)) id 79 990953)]
+              (when (<= (fabs (- at z)) reach) (road! (bit-or -805306368 id) h (fleet-lane-kind (umod h 100)) 1 (+ X (f32 (fleet-lane-u))) at (if (> dir 0.0) 180.0 0.0))))))))))
+(defn gone? [(key : I32)] : Bool (let [hit false] (dotimes [i 24] (when (= (fs (+ (f-gone) i)) key) (set! hit true))) hit))
+(defn gone! [(c : I32)] : Unit (when (and (!= (vw c (v-road)) 0) (not (gone? (ci c (c-home))))) (fs! (+ (f-gone) (mod (fs (f-gone-n)) 24)) (ci c (c-home))) (fs! (f-gone-n) (+ 1 (fs (f-gone-n))))))
+(defn ship-name-of [(key : I32)] : I32
+  (let [a (bit-xor key (ri (tw-seed))) b (* (bit-xor a (ushr a 15)) -1640531535) c (* (bit-xor b (ushr b 13)) -2048144789) d (bit-xor c (ushr c 16))] (umod (ushr d 13) (fleet-ship-names))))
+
+;; ---- the wind: where it comes from, the way you would face it -----------------------------------------------------------------------------------------------------------------
+(defn wind-yaw [] : F32
+  (let [(t : F32) (* (sea-sec) 0.0017453293)] (norm-yaw (+ (f32 (fleet-wind-from (umod (hash4 (ri (tw-seed)) 9 80 202525) 100))) (* (f32 (fleet-wind-swing-deg)) (+ (* 0.7 (sinf (* 7.0 t))) (* 0.3 (sinf (+ 1.0 (* 31.0 t))))))))))
+(defn wind-off [(yaw : F32)] : F32 (arv-dyaw yaw (wind-yaw)))      ; how far off the bow, -180..180: + from the left
+
+;; ---- one more of them -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn vessel-new! [(kind : I32) (x : F32) (z : F32) (yaw : F32) (home : I32) (paint : I32)] : I32
+  (let [c0 (car-new! x z yaw 7 home) c c0]
+    (when (< c0 0)      ; no room: the furthest car nobody sits in makes some
+      (let [at -1 (far : F32) 60.0]
+        (dotimes [i (ca-n)] (when (and (not (boat? i)) (and (= (ci i (c-who)) 0) (> (car-dist i (p-x 0) (p-z 0)) far))) (set! at i) (set! far (car-dist i (p-x 0) (p-z 0)))))
+        (when (>= at 0) (ci! at (c-on) 0) (set! c (car-new! x z yaw 7 home)))))
+    (when (>= c 0)
+      (dotimes [w 16] (vw! c w 0))
+      (ci! c (c-look) kind) (ci! c (c-hp) (fleet-hull kind)) (ci! c (c-col) 0) (vw! c (v-paint) paint)
+      (let [(y : F32) (if (= kind 1) (wave-y x z) 0.0)] (cf! c (c-y) y) (cf! c (c-py) y)))
+    c))
+;; is there a pier or a jetty?
+(defn berth? [(x : F32) (z : F32)] : Bool
+  (let [hit false]
+    (when (pier! (ffloor-i (/ z (tw-pitch)))) (when (and (and (> x (- (pier-x) 1.0)) (< x (+ (pier-end) 0.6))) (< (fabs (- z (rf (pr 0)))) (+ 0.4 (* 0.5 (f32 (water-pier-wide-u)))))) (set! hit true)))
+    (dotimes [e 2] (let [q (isle-of (+ (isle-ca x) e) (isle-cb z))] (when (!= q 0) (when (and (and (> x (- (qf q (ik-jx0)) 0.6)) (< x (qf q (ik-jx1)))) (< (fabs (- z (qf q (ik-jz)))) (+ 0.4 (* 0.5 (jetty-wide))))) (set! hit true)))))
+    hit))
+;; does its hull, there, stand in something: the land, too little water, a pier, a jetty?
+(defn ship-shut? [(k : I32) (x : F32) (z : F32) (yaw : F32)] : Bool
+  (let [hit false (hl : F32) (fkf k (fk-hl)) n (+ 1 (i32 (/ (* 2.0 hl) 11.0))) (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (d : F32) (* -0.92 (fkf k (fk-deep)))]
+    (loop [i 0]
+      (when (and (<= i n) (not hit))
+        (let [(v : F32) (- (/ (* (* 2.0 hl) (f32 i)) (f32 n)) hl) (w : F32) (beam k v)]
+          (dotimes [s 2] (when (not hit) (let [(u : F32) (if (= s 0) w (- 0.0 w)) (px : F32) (+ x (+ (* rx u) (* fx1 v))) (pz : F32) (+ z (+ (* rz u) (* fz1 v)))]
+            (cond (<= px (rf (tw-shore))) (set! hit true) (> (gnd-real px pz) d) (set! hit true) (berth? px pz) (set! hit true) :else unit)))))
+        (recur (+ i 1))))
+    hit))
+(defn vessel-shut? [(c : I32) (k : I32) (x : F32) (z : F32) (yaw : F32)] : Bool (if (ship? k) (ship-shut? k x z yaw) (boat-shut? c x z yaw)))
+
+;; ---- where they lie ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn moored! [(kind : I32) (id : I32) (x : F32) (z : F32) (yaw : F32)] : Unit
+  (when (< (len2 (- x (p-x 0)) (- z (p-z 0))) (+ (f32 (water-boat-reach-u)) (* 0.5 (fkf kind (fk-hl)))))
+    (let [here false] (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) id)) (set! here true)))
+      (when (and (not here) (not (tw-taken? id))) (if (= kind 1) (boat-new! x z yaw id) (vessel-new! kind x z yaw id (bit-and (ushr (* id -1640531535) 24) 7))) unit))))
+(defn boats-moor! [] : Unit
+  (when (and (> (ri (tw-coast)) 0) (> (p-x 0) (- (rf (tw-shore)) 240.0)))
+    (let [bz1 (ffloor-i (/ (p-z 0) (tw-pitch))) a (isle-ca (p-x 0)) b (isle-cb (p-z 0)) (half : F32) (* 0.5 (f32 (water-pier-wide-u)))]
+      (dotimes [k 5]
+        (let [pz (+ (- bz1 2) k) first (b2i (or (= pz 0) (= pz 1)))]
+          (when (pier! pz)
+            (let [h (ri (pr 3)) (z : F32) (rf (pr 0)) (way : F32) (rf (pr 1)) (at : F32) (+ (pier-x) 104.0) big (fleet-far-berth (umod (ushr h 4) 100) first)]
+              (dotimes [i (water-boats 0)]      ; noses out to sea
+                (let [kind (fleet-berth 0 i (umod (ushr h (+ 3 (* 7 i))) 100) first) (hl : F32) (fkf kind (fk-hl))]
+                  (moored! kind (bit-or (hash4 h i 7 45223) 1) (+ at hl) (+ z (* way (+ half 4.6))) 270.0) (set! at (+ at (+ 2.5 (* 2.0 hl))))))
+              ;; and across from them, where it is deep, one that is more than a boat
+              (when (> big 0) (moored! big (bit-or (hash4 h 4 7 45223) 1) (- (pier-end) 22.0) (- z (* way (+ half (+ 0.7 (fkf big (fk-hw)))))) 270.0))))))
+      (dotimes [k 9]
+        (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))]
+          (when (!= q 0)
+            (dotimes [i (isle-boats (qi q (ik-kind)))]      ; one on either side of the jetty; what is more than a boat lies across the end of it
+              (let [kind (fleet-isle-berth (qi q (ik-kind)) i (umod (ushr (qi q (ik-h)) (+ 2 (* 5 i))) 100)) id (bit-or (hash4 (qi q (ik-h)) i 9 45223) 1) (side : F32) (* (f32 (qi q (ik-jway))) (if (= (bit-and i 1) 0) 1.0 -1.0))]
+                (if (ship? kind) (moored! kind id (- (qf q (ik-jx0)) (+ 1.2 (fkf kind (fk-hw)))) (qf q (ik-jz)) (if (!= (bit-and (qi q (ik-h)) 64) 0) 0.0 180.0))
+                    (moored! kind id (+ (qf q (ik-jx0)) (+ 3.0 (fkf kind (fk-hl)))) (+ (qf q (ik-jz)) (* side (+ (* 0.5 (jetty-wide)) 4.6))) 90.0))))))))))
+
+;; ---- how one moves --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; one that keeps to its lane
+(defn ship-sails! [(c : I32)] : Unit
+  (let [found false]
+    (ships! (cf c (c-z)) 90.0)
+    (dotimes [i (rd-n)]
+      (when (= (si (rd i 0)) (ci c (c-home)))
+        (let [k (vk c) (x : F32) (sf (rd i 5)) (z : F32) (sf (rd i 6)) (y : F32) (if (great? k) 0.0 (* 0.55 (wave-y x z)))]
+          (set! found true)
+          (cf! c (c-x) x) (cf! c (c-z) z) (cf! c (c-yaw) (sf (rd i 7))) (cf! c (c-v) (lane-speed)) (cf! c (c-side) 0.0) (cf! c (c-y) y) (vwf! c (v-sail) 1.0)
+          (when (not (great? k)) (cf! c (c-pit) (* 0.02 (sinf (* 0.9 (sea-sec))))) (cf! c (c-roll) (if (= k 6) (* 0.012 (f32 (sail-heel k (cf c (c-yaw))))) (* 0.03 (sinf (* 0.7 (sea-sec))))))))))
+    (when (not found) (vw! c (v-way) 0))))      ; (its clock has turned)
+;; what the wind lays her over, in degrees, + to the right
+(defn sail-heel [(k : I32) (yaw : F32)] : I32 (if (!= k 6) 0 (let [(off : F32) (wind-off yaw)] (* (/ (fleet-heel-cdeg (i32 (fabs off))) 100) (if (> off 0.0) 1 -1)))))
+(defn ship-step! [(c : I32) (gas0 : F32) (steer0 : F32)] : Unit
+  (if (and (!= (vw c (v-way)) 0) (!= (ci c (c-who)) 1)) (ship-sails! c)
+  (let [k (vk c) deckd (ship? k) big (great? k) (hl : F32) (fkf k (fk-hl)) who (ci c (c-who)) manned (!= who 0) mine (= (ri (rw-car)) c) (gas : F32) (if manned gas0 0.0) (steer : F32) (if manned steer0 0.0)
+        (yaw : F32) (cf c (c-yaw)) (fx1 : F32) (fwd-x yaw) (fz1 : F32) (fwd-z yaw) (x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (pull : F32) 1.0 (heel : F32) 0.0]
+    (when (= k 6)      ; her sails go up by themselves, and the sheets are trimmed for you
+      (let [up (and manned (> gas -0.02)) (s : F32) (vwf c (v-sail))]
+        (vwf! c (v-sail) (+ s (* (if up 0.012 0.02) (- (if up 1.0 0.0) s))))
+        (set! pull (+ 0.34 (* (vwf c (v-sail)) (- (mu (fleet-sail-pm (i32 (fabs (wind-off yaw))))) 0.34)))) (set! heel (* (vwf c (v-sail)) (* 0.0174533 (f32 (sail-heel k yaw)))))))
+    (let [(on : F32) (cf c (c-v)) (off : F32) (* (cf c (c-side)) (mu (fleet-drive k 4))) (top : F32) (* pull (mu (fleet-drive k 0))) (gain : F32) (mu (fleet-drive k 1)) (at : F32) (/ on top)]
+      (cond (> gas 0.02) (set! on (+ on (* (* gain gas) (if (> at 0.0) (- 1.0 (* at at)) 1.6))))
+            (< gas -0.02) (when (> on (* (- 0.0 top) (mu (fleet-drive k 2)))) (set! on (+ on (* (* gain gas) (if (> on 0.0) 1.8 0.7)))))
+            :else (set! on (* on (* 0.0001 (f32 (fleet-drive k 3))))))
+      (when (and (> on 0.0) (> (gnd-real (+ x (* (* 0.88 hl) fx1)) (+ z (* (* 0.88 hl) fz1))) (if deckd (- -0.6 (fkf k (fk-deep))) -1.1))) (set! on (* on (mu (water-boat-beach-pm)))) (set! off (* 0.8 off)))
+      (cf! c (c-wheel) (+ (cf c (c-wheel)) (* (if big 0.03 0.14) (- steer (cf c (c-wheel))))))
+      (let [way (min-i 1000 (max-i (i32 (* 1000.0 (fabs at))) (i32 (* (fabs gas) (f32 (fleet-drive k 8)))))) (slow : F32) (dm (fleet-drive k 5)) (fast : F32) (dm (fleet-drive k 6)) (comes : F32) (if (< way 300) (/ (* slow (f32 way)) 300.0) (+ slow (/ (* (- fast slow) (f32 (- way 300))) 700.0)))
+            back (or (< on -0.02) (and (< on 0.02) (< gas 0.0))) (turn : F32) (* (* (cf c (c-wheel)) comes) (if back -1.0 1.0)) (yaw2 : F32) (norm-yaw (- yaw (* 0.016 turn)))
+            (rx : F32) (right-x yaw) (rz : F32) (right-z yaw) (vx : F32) (+ (* on fx1) (* off rx)) (vz : F32) (+ (* on fz1) (* off rz)) (nx : F32) (+ x vx) (nz : F32) (+ z vz)]
+        (when (or (not deckd) (or (> (+ (fabs vx) (fabs vz)) 0.0005) (> (fabs turn) 0.01)))
+          (when (vessel-shut? c k nx nz yaw2)
+            (let [hit (i32 (kmh on))]
+              (when (and deckd (and mine (and (> (fabs on) 0.05) (>= (now) (fs (f-ground-ms)))))) (fs! (f-ground-ms) (+ (now) 6000)) (toast! 102 0))
+              (cond (not (vessel-shut? c k x nz yaw2)) (do (set! nx x) (set! vx (* -0.25 vx)) (set! vz (* 0.97 vz)))
+                    (not (vessel-shut? c k nx z yaw2)) (do (set! nz z) (set! vz (* -0.25 vz)) (set! vx (* 0.97 vx)))
+                    :else (do (set! nx x) (set! nz z) (set! vx (* -0.3 vx)) (set! vz (* -0.3 vz)) (when (not (vessel-shut? c k x z yaw)) (set! yaw2 yaw))))
+              (when (> hit 18) (snd-at! 30 x 0.0 z) (when mine (gi! (g-shake) (min-i 10 (/ hit 12))))
+                (let [dmg (pct (bigo-crash-damage hit) (fleet-crash-pct k))] (when (> dmg 0) (car-hurt! c dmg (b2i mine))))))))
+        (when (and (not manned) (not big)) (set! vx (* 0.97 vx)) (set! vz (* 0.97 vz)))
+        (cf! c (c-x) nx) (cf! c (c-z) nz) (cf! c (c-yaw) yaw2) (cf! c (c-v) (+ (* vx fx1) (* vz fz1))) (cf! c (c-side) (+ (* vx rx) (* vz rz)))
+        (if big (do (cf! c (c-y) 0.0) (cf! c (c-pit) 0.0) (cf! c (c-roll) 0.0))
+            ;; on the waves: bow, stern and either side of it
+            (let [(a : F32) (* 0.002 (f32 (fleet-float k 3))) (b : F32) (* 0.002 (f32 (fleet-float k 4))) (gx : F32) (fwd-x yaw2) (gz : F32) (fwd-z yaw2) (hx : F32) (right-x yaw2) (hz : F32) (right-z yaw2) (part1 : F32) (if deckd 0.55 1.0) (soft : F32) (if deckd 0.05 0.12)
+                  (bow : F32) (* part1 (wave-y (+ nx (* a gx)) (+ nz (* a gz)))) (stern : F32) (* part1 (wave-y (- nx (* a gx)) (- nz (* a gz)))) (port : F32) (* part1 (wave-y (- nx (* b hx)) (- nz (* b hz)))) (star : F32) (* part1 (wave-y (+ nx (* b hx)) (+ nz (* b hz)))) (sp : F32) (clamp-f at 0.0 1.0)
+                  (want : F32) (fmax2 (+ (* 0.5 (+ bow stern)) (* (* 0.45 (mu (fleet-float k 5))) sp)) (+ (gnd-real nx nz) 0.4)) (y : F32) (cf c (c-y))
+                  (mp : F32) (* 0.000174533 (f32 (fleet-float k 6))) (mr : F32) (* 0.000174533 (f32 (fleet-float k 7)))
+                  (pw : F32) (clamp-f (+ (/ (- bow stern) (* 2.0 a)) (if deckd 0.0 (+ (* 0.09 (* gas (- 1.0 (* 0.7 (fabs at))))) (* 0.05 sp)))) (- 0.0 mp) mp) (rw : F32) (clamp-f (+ (/ (- port star) (* 2.0 b)) (+ heel (* (* (* 0.55 (mu (fleet-drive k 7))) (cf c (c-wheel))) (clamp-f at -0.3 1.0)))) (- 0.0 mr) mr)
+                  (fall : F32) (- (cf c (c-vy)) 0.012)]
+              (if (and (not deckd) (> (+ y fall) (+ want 0.02))) (do (cf! c (c-y) (+ y fall)) (cf! c (c-vy) fall))      ; thrown clear of the water
+                  (let [(up : F32) (* (if deckd 0.08 0.3) (- want y))]
+                    (when (< (cf c (c-vy)) -0.09) (splash! (+ nx (* (* 0.6 hl) gx)) (+ nz (* (* 0.6 hl) gz)) 0.5))
+                    (cf! c (c-y) (+ y up)) (cf! c (c-vy) (if deckd 0.0 (* up (+ 1.0 (* (if (= k 2) 1.6 0.6) (* sp sp))))))))
+              (cf! c (c-pit) (+ (cf c (c-pit)) (* soft (- pw (cf c (c-pit)))))) (cf! c (c-roll) (+ (cf c (c-roll)) (* soft (- rw (cf c (c-roll))))))))))))) 
+
+;; ---- one vessel and another: the heavier one hardly moves ------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn discs! [(c : I32)] : I32
+  (let [k (vk c) n (cond (great? k) 14 (ship? k) 6 :else 3) (hl : F32) (fkf k (fk-hl)) (m : F32) (/ (* 1.6 hl) (f32 n)) (yaw : F32) (cf c (c-yaw))]
+    (dotimes [i n] (let [(v : F32) (* hl (- (/ (* 1.84 (f32 i)) (f32 (- n 1))) 0.92))] (sf! (+ 32 (* 3 i)) (+ (cf c (c-x)) (* v (fwd-x yaw)))) (sf! (+ 33 (* 3 i)) (+ (cf c (c-z)) (* v (fwd-z yaw)))) (sf! (+ 34 (* 3 i)) (clamp-f (beam k v) 0.5 m))))
+    n))
+(defn alongside! [] : Unit
+  (dotimes [i (ca-n)]
+    (dotimes [j (ca-n)]
+      (when (and (< i j) (and (and (= (ci i (c-on)) 1) (= (ci j (c-on)) 1)) (and (boat? i) (boat? j))))
+        (when (or (ship? (vk i)) (ship? (vk j)))
+          (let [swap (< (fkf (vk i) (fk-weight)) (fkf (vk j) (fk-weight))) a (if swap j i) b (if swap i j) ka (vk a) kb (vk b)]
+            (when (< (len2 (- (cf a (c-x)) (cf b (c-x))) (- (cf a (c-z)) (cf b (c-z)))) (+ 8.0 (+ (fkf ka (fk-hl)) (fkf kb (fk-hl)))))
+              (let [n (discs! b) (deep : F32) 0.0 (nx : F32) 0.0 (nz : F32) 0.0 (ax : F32) 0.0 (az : F32) 0.0]
+                (vf! a)
+                (dotimes [e n] (let [(x : F32) (sf (+ 32 (* 3 e))) (z : F32) (sf (+ 33 (* 3 e))) (o : F32) (- (hull-off! ka x z) (sf (+ 34 (* 3 e))))] (when (< o deep) (set! deep o) (set! nx (sf 24)) (set! nz (sf 25)) (set! ax x) (set! az z))))
+                (when (< deep 0.0)
+                  (let [wa (!= (vw a (v-way)) 0) (ha : F32) (if wa 0.0 (/ (fkf kb (fk-weight)) (+ (fkf ka (fk-weight)) (fkf kb (fk-weight))))) (hb : F32) (- 1.0 ha)]
+                    (when (and (not wa) (!= (vw b (v-way)) 0)) (vw! b (v-way) 0) (gone! b))
+                    (cf! a (c-x) (+ (cf a (c-x)) (* (* nx deep) ha))) (cf! a (c-z) (+ (cf a (c-z)) (* (* nz deep) ha))) (cf! b (c-x) (- (cf b (c-x)) (* (* nx deep) hb))) (cf! b (c-z) (- (cf b (c-z)) (* (* nz deep) hb)))
+                    (let [(cl : F32) (+ (* nx (- (row-vx a) (row-vx b))) (* nz (- (row-vz a) (row-vz b))))]
+                      (when (> cl 0.0)
+                        (shove! a (- 0.0 (* nx (* (* 1.15 cl) ha))) (- 0.0 (* nz (* (* 1.15 cl) ha)))) (shove! b (* nx (* (* 1.15 cl) hb)) (* nz (* (* 1.15 cl) hb)))
+                        (when (not (great? kb)) (let [(t : F32) (- (* (- ax (cf b (c-x))) nz) (* (- az (cf b (c-z))) nx))] (cf! b (c-yaw) (norm-yaw (+ (cf b (c-yaw)) (* (if (> t 0.0) -1.4 1.4) (fmin2 0.6 cl)))))))      ; it is shouldered round
+                        (when (= (ci a (c-who)) 1) (ci! b (c-yours) 1))
+                        (let [hit (i32 (kmh cl)) dmg (pct (bigo-crash-damage hit) (fleet-crash-pct kb)) mine (or (= (ci a (c-who)) 1) (= (ci b (c-who)) 1))]
+                          (when (> hit 18) (snd-at! 30 ax 0.0 az) (splash! ax az 0.5) (when mine (gi! (g-shake) (min-i 12 (/ hit 10)))))
+                          (when (> dmg 0) (car-hurt! b dmg (b2i mine))))))))))))))))
+(defn row-vx [(c : I32)] : F32 (+ (* (cf c (c-v)) (fwd-x (cf c (c-yaw)))) (* (cf c (c-side)) (right-x (cf c (c-yaw))))))
+(defn row-vz [(c : I32)] : F32 (+ (* (cf c (c-v)) (fwd-z (cf c (c-yaw)))) (* (cf c (c-side)) (right-z (cf c (c-yaw))))))
+(defn shove! [(c : I32) (dx : F32) (dz : F32)] : Unit
+  (let [(yaw : F32) (cf c (c-yaw))] (cf! c (c-v) (+ (cf c (c-v)) (+ (* dx (fwd-x yaw)) (* dz (fwd-z yaw))))) (cf! c (c-side) (+ (cf c (c-side)) (+ (* dx (right-x yaw)) (* dz (right-z yaw)))))))
+
+;; ---- decks ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn slope-y [(q : I32) (x : F32) (z : F32)] : F32
+  (let [(t : F32) (if (= (load32 q) 122) (/ (- z (pf q 5)) (- (pf q 6) (pf q 5))) (/ (- x (pf q 1)) (- (pf q 2) (pf q 1))))] (lerp (pf q 3) (pf q 4) (clamp-f t 0.0 1.0))))
+;; a landing between two flights of a great one's stairs. The top one is longer: it leads in to the bridge
+(defn landing? [(k : I32) (q : I32)] : Bool (if (great? k) (and (< (fabs (- (- (pf q 2) (pf q 1)) 4.0)) 0.1) (and (< (- (pf q 4) (pf q 3)) 1.65) (> (pf q 3) (+ 1.0 (fkf k (fk-deck)))))) false))
+;; one body and one ship, in the ship's directions: 12..14 where, 16..18 how fast. was: how high it stood before the step. Does it stand on it?
+(defn meet! [(k : I32) (was : F32)] : Bool
+  (let [on false (x : F32) (sf 12) (y : F32) (sf 13) (z : F32) (sf 14) (vx : F32) (sf 16) (vy : F32) (sf 17) (vz : F32) (sf 18) (B : F32) 0.97 (T : F32) 6.4 (step : F32) 1.05 (hl : F32) (fkf k (fk-hl)) (deep : F32) (fkf k (fk-deep)) (dk : F32) (fkf k (fk-deck)) n (fki k (fk-n)) (w : F32) (beam k z)
+        gap (and (> z (fkf k (fk-gate0))) (< z (fkf k (fk-gate1)))) (deck : F32) (+ dk (if (and (and gap (not (great? k))) (> (fabs x) (- w 1.6))) 0.5 0.0))]      ; (a step in the gap of the rail: a pier is never higher than that)
+    ;; the slopes first: a foot that is on one is over the side of whatever it leans on
+    (dotimes [i n]
+      (let [q (fk-part k i)]
+        (when (>= (load32 q) 120)
+          (when (and (and (>= x (- (pf q 1) 0.3)) (<= x (+ (pf q 2) 0.3))) (and (>= z (- (pf q 5) 0.3)) (<= z (+ (pf q 6) 0.3))))
+            (let [(s : F32) (slope-y q x z)]
+              (when (and (<= y (+ s (if (<= vy 0.0) 0.55 0.0))) (>= y (- s 1.9)))
+                (when (or (< vy 0.0) (< y s)) (set! y s) (when (< vy 0.0) (set! vy 0.0)) (set! on true)
+                  ;; its handrails hold him, but for where it begins and ends (GF's own: at a run he was over the side of every flight)
+                  (let [along (= (load32 q) 122) (t : F32) (if along (/ (- z (pf q 5)) (- (pf q 6) (pf q 5))) (/ (- x (pf q 1)) (- (pf q 2) (pf q 1))))]
+                    (when (and (> t 0.05) (< t 0.95)) (if along (set! x (clamp-f x (+ (pf q 1) 0.3) (- (pf q 2) 0.3))) (set! z (clamp-f z (+ (pf q 5) 0.3) (- (pf q 6) 0.3)))))))))))))
+    ;; the hull: from outside its side, from above its deck, on it its rail
+    (when (and (not on) (and (> z (- (- 0.0 hl) B)) (< z (+ hl B))))
+      (let [inside (and (< (fabs x) w) (and (> z (- 0.0 hl)) (< z hl)))]
+        (cond (and inside (or (>= y deck) (or (>= was (- deck 0.5)) (< (- deck y) step))))
+                (when (< y deck) (set! y deck) (when (< vy 0.0) (set! vy 0.0)) (set! on true))
+              (and (> (- dk y) 0.6) (and (< was (- dk 0.5)) (> (+ y T) (- 0.0 deep))))      ; against its side
+                (let [(f0 : F32) (sf 0) (f1 : F32) (sf 2) (f3 : F32) (sf 3) (f4 : F32) (sf 4) (f5 : F32) (sf 5) (f6 : F32) (sf 6)]
+                  (sf! 0 0.0) (sf! 2 0.0) (sf! 3 0.0) (sf! 4 1.0) (sf! 5 1.0) (sf! 6 0.0)
+                  (let [(d : F32) (- (hull-off! k x z) B) (a : F32) (sf 24) (b : F32) (sf 25)]
+                    (sf! 0 f0) (sf! 2 f1) (sf! 3 f3) (sf! 4 f4) (sf! 5 f5) (sf! 6 f6)
+                    (when (< d 0.0) (set! x (- x (* a d))) (set! z (- z (* b d))) (let [(in : F32) (+ (* vx a) (* vz b))] (when (< in 0.0) (set! vx (- vx (* a in))) (set! vz (- vz (* b in))))))))
+              :else unit)
+        (set! w (beam k z))
+        (when (and (and (>= y (- dk 0.6)) (< y (+ dk (fkf k (fk-rail))))) (not (and (> z (fkf k (fk-gate0))) (< z (fkf k (fk-gate1))))))
+          (let [(in : F32) (- w (* 0.8 B)) (s : F32) (if (< x 0.0) -1.0 1.0) (a : F32) (fabs x)]
+            (when (and (and (> a in) (< a (+ w B))) (and (> z (- 0.0 hl)) (< z hl)))
+              (when (> (* (* vx s) (if (< a w) 1.0 -1.0)) 0.0) (set! vx 0.0)) (set! x (* s (if (< a w) in (+ w B)))))
+            (when (and (< a w) (and (< z (- (* 0.8 B) hl)) (> z (- -0.2 hl)))) (set! z (- (* 0.8 B) hl)) (when (< vz 0.0) (set! vz 0.0)))))))
+    ;; what stands on it
+    (dotimes [i n]
+      (let [q (fk-part k i) what (load32 q)]
+        (when (< what 120)
+          (let [wide (= what 104) (x1 : F32) (if wide (beam k z) (pf q 2)) (x0 : F32) (if wide (- 0.0 x1) (pf q 1)) (y0 : F32) (pf q 3) (y1 : F32) (pf q 4) (z0 : F32) (pf q 5) (z1 : F32) (pf q 6)]
+            (when (and (not (and wide (<= x1 0.0))) (and (and (< y y1) (> (+ y T) y0)) (and (and (> x (- x0 B)) (< x (+ x1 B))) (and (> z (- z0 B)) (< z (+ z1 B))))))
+              (let [over (and (and (> x (- x0 0.35)) (< x (+ x1 0.35))) (and (> z (- z0 0.35)) (< z (+ z1 0.35))))]
+                (cond (and over (or (>= was (- y1 0.45)) (and (< (- y1 y) step) (<= vy 0.001)))) (do (set! y y1) (when (< vy 0.0) (set! vy 0.0)) (set! on true)
+                             (when (landing? k q)      ; its rail, on the sides that lead nowhere
+                               (if (> x0 0.0) (set! x (fmin2 x (- x1 0.6))) (set! x (fmax2 x (+ x0 0.6)))) (set! z (fmax2 z (+ z0 0.6))) (when (< (- z1 z0) 8.5) (set! z (fmin2 z (- z1 0.6))))))
+                      (and (< (- y1 y) step) (> y (- y0 0.5))) unit      ; (a step up: not yet on it, but nothing to run into)
+                      (and (> vy 0.0) (and (< (- (+ y T) y0) 1.6) (< y y0))) (do (set! y (- y0 T)) (set! vy 0.0))      ; his head
+                      :else
+                        (let [(l : F32) (if wide 100000.0 (- x (- x0 B))) (r : F32) (if wide 100000.0 (- (+ x1 B) x)) (a : F32) (- z (- z0 B)) (b : F32) (- (+ z1 B) z)]
+                          (if (< (fmin2 l r) (fmin2 a b))
+                              (if (< l r) (do (set! x (- x0 B)) (when (> vx 0.0) (set! vx 0.0))) (do (set! x (+ x1 B)) (when (< vx 0.0) (set! vx 0.0))))
+                              (if (< a b) (do (set! z (- z0 B)) (when (> vz 0.0) (set! vz 0.0))) (do (set! z (+ z1 B)) (when (< vz 0.0) (set! vz 0.0)))))))))))))
+    (sf! 12 x) (sf! 13 y) (sf! 14 z) (sf! 16 vx) (sf! 17 vy) (sf! 18 vz)
+    on))
+(defn riding [] : I32 (- (fs (f-ride)) 1))      ; the row whose deck you are on, -1 none
+(defn ride! [(c : I32)] : Unit (do (fs! (f-ride) (+ c 1)) (fs! (f-air) 0) (fs! (f-home) (ci c (c-home))) (fs! (f-boarded) 1)))
+;; after the engine's step
+(defn decks-push! [] : Unit
+  (when (and (> (ri (tw-coast)) 0) (> (p-x 0) (rf (tw-shore))))
+    (if (or (not (hero-up?)) (driving?)) (fs! (f-ride) 0)
+      (when (= (abi 0 (ab-st)) (st-foot))
+        (let [stands -1 (lift : F32) (fmax2 0.0 (- (p-py 0) (p-y 0))) rides (riding)]
+          (dotimes [c (ca-n)]
+            (when (ship-row? c)
+              (let [k (vk c)]
+                (when (< (car-dist c (p-x 0) (p-z 0)) (+ 9.0 (fkf k (fk-hl))))
+                  (vf! c) (vf-in! (p-x 0) (p-y 0) (p-z 0))
+                  (when (and (<= (sf 13) (+ 12.0 (fkf k (fk-top)))) (>= (sf 13) (- -6.4 (fkf k (fk-deep)))))
+                    (let [(x : F32) (sf 12) (y : F32) (sf 13) (z : F32) (sf 14) (vx : F32) (+ (* (p-vx 0) (sf 5)) (* (p-vz 0) (sf 6))) (vz : F32) (+ (* (p-vx 0) (sf 3)) (* (p-vz 0) (sf 4)))]
+                      (sf! 16 vx) (sf! 17 (p-vy 0)) (sf! 18 vz)
+                      (let [on (meet! k (+ y lift))]
+                        (when (or (!= x (sf 12)) (or (!= y (sf 13)) (!= z (sf 14)))) (vf-out! (sf 12) (sf 13) (sf 14)) (set-p-x! 0 (sf 20)) (set-p-y! 0 (sf 21)) (set-p-z! 0 (sf 22)))
+                        (when (or (!= vx (sf 16)) (!= vz (sf 18))) (set-p-vx! 0 (+ (* (sf 5) (sf 16)) (* (sf 3) (sf 18)))) (set-p-vz! 0 (+ (* (sf 6) (sf 16)) (* (sf 4) (sf 18)))))
+                        (set-p-vy! 0 (sf 17))
+                        (cond on (do (set-p-on-ground! 0 1) (set! stands c) (ride! c))
+                              ;; a jump: it goes on under him, and he with it; or he is on the gangway, or falling off it
+                              (and (= rides c) (or (and (> (sf 13) (- (fkf k (fk-deck)) 1.0)) (< (fabs (sf 12)) (+ 1.5 (beam k (sf 14))))) (and (> (sf 13) 0.4) (< (sf 13) (fkf k (fk-deck))))))
+                                (do (fs! (f-air) (+ 1 (fs (f-air)))) (when (< (fs (f-air)) (if (> (sf 13) (- (fkf k (fk-deck)) 1.0)) 220 90)) (set! stands c)))
+                              :else unit))))))))
+          (when (< stands 0) (fs! (f-ride) 0)))))))
+;; the ship goes, and he goes with it: where he stands on it before it moves, and there again after
+(defn decks-hold! [] : Unit (let [c (riding)] (when (>= c 0) (vf! c) (vf-in! (p-x 0) (p-y 0) (p-z 0)) (sf! 26 (sf 12)) (sf! 27 (sf 13)) (sf! 28 (sf 14)))))
+(defn decks-carry! [] : Unit
+  (let [c (riding)]
+    (when (>= c 0)
+      (if (or (not (ship-row? c)) (or (!= (ci c (c-home)) (fs (f-home))) (driving?))) (fs! (f-ride) 0)
+          (do (vf! c) (vf-out! (sf 26) (sf 27) (sf 28)) (set-p-x! 0 (sf 20)) (set-p-y! 0 (sf 21)) (set-p-z! 0 (sf 22)))))
+    (when (swimming?) (decks-push!))))
+;; a line and what is solid of a ship, in the world's units; far when it meets nothing
+(defn slab-t [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (x0 : F32) (x1 : F32) (y0 : F32) (y1 : F32) (z0 : F32) (z1 : F32) (far : F32)] : F32
+  (let [(t : F32) (fmax2 (arw-in ox dx x0 x1) (fmax2 (arw-in oy dy y0 y1) (arw-in oz dz z0 z1))) (o : F32) (fmin2 (arw-out ox dx x0 x1) (fmin2 (arw-out oy dy y0 y1) (arw-out oz dz z0 z1)))] (if (and (> t 0.0) (and (<= t o) (< t far))) t far)))
+(defn ship-ray [(c : I32) (ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far0 : F32)] : F32
+  (let [k (vk c) (far : F32) far0 (mx : F32) (- (cf c (c-x)) ox) (mz : F32) (- (cf c (c-z)) oz) (dd : F32) (+ (* dx dx) (* dz dz)) (u : F32) (clamp-f (if (> dd 0.000001) (/ (+ (* mx dx) (* mz dz)) dd) 0.0) 0.0 far0)]
+    (when (< (len2 (- mx (* dx u)) (- mz (* dz u))) (+ 6.0 (fkf k (fk-hl))))
+      (vf! c) (vf-in! ox oy oz)
+      (let [(x : F32) (sf 12) (y : F32) (sf 13) (z : F32) (sf 14) (vx : F32) (+ (* dx (sf 5)) (* dz (sf 6))) (vz : F32) (+ (* dx (sf 3)) (* dz (sf 4))) (vy : F32) (- dy (+ (* vz (sf 7)) (* vx (sf 8)))) kn (fki k (fk-kn))]
+        (dotimes [i (- kn 1)] (let [(w : F32) (* 0.5 (+ (fkf k (+ (fk-kw) i)) (fkf k (+ (fk-kw) (+ i 1)))))] (set! far (slab-t x y z vx vy vz (- 0.0 w) w (- 0.0 (fkf k (fk-deep))) (fkf k (fk-deck)) (fkf k (+ (fk-kz) i)) (fkf k (+ (fk-kz) (+ i 1))) far))))
+        (dotimes [i (fki k (fk-n))]
+          (let [q (fk-part k i) what (load32 q)]
+            (when (< what 120)
+              (let [wide (= what 104) (w : F32) (if wide (beam k (* 0.5 (+ (pf q 5) (fmin2 (pf q 6) (fkf k (fk-hl)))))) 0.0)] (set! far (slab-t x y z vx vy vz (if wide (- 0.0 w) (pf q 1)) (if wide w (pf q 2)) (pf q 3) (pf q 4) (pf q 5) (pf q 6) far))))))))
+    far))
+(defn ships-ray [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far0 : F32) (but : I32)] : F32
+  (let [(far : F32) far0] (when (> (ri (tw-coast)) 0) (dotimes [c (ca-n)] (when (and (!= c but) (ship-row? c)) (set! far (ship-ray c ox oy oz dx dy dz far))))) far))
+;; how far a shot or the camera's eye gets: the town, or a ship
+(defn ray-all [(ox : F32) (oy : F32) (oz : F32) (dx : F32) (dy : F32) (dz : F32) (far : F32)] : F32
+  (let [(t : F32) (ray-world ox oy oz dx dy dz far)] (if (rw-on?) (ships-ray ox oy oz dx dy dz t (ri (rw-car))) t)))
+
+;; ---- on board, and off again ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn door-dist [(c : I32)] : F32
+  (if (not (ship? (vk c))) (- (car-dist c (p-x 0) (p-z 0)) (fmax2 0.0 (* 0.6 (- (fkf (vk c) (fk-hl)) 5.0))))
+      (let [k (vk c)] (vf! c) (vf-out! (fkf k (fk-door)) (fkf k (+ (fk-door) 1)) (fkf k (+ (fk-door) 2))) (if (< (fabs (- (p-y 0) (sf 21))) 6.0) (len2 (- (p-x 0) (sf 20)) (- (p-z 0) (sf 22))) 1000.0))))
+;; is there a ship beside (x, z) to climb on to? 20..22: where to. A great one only by its landing stage. Its row, -1 none
+(defn board-at! [(x : F32) (z : F32) (own : I32)] : I32
+  (let [at -1 (bx1 : F32) 0.0 (by1 : F32) 0.0 (bz1 : F32) 0.0]
+    (dotimes [c (ca-n)]
+      (when (and (< at 0) (!= c own))
+        (when (ship-row? c)
+          (let [k (vk c) (hl : F32) (fkf k (fk-hl)) (hw : F32) (fkf k (fk-hw))]
+            (when (< (car-dist c x z) (+ hl 20.0))
+              (vf! c) (vf-in! x 0.0 z)
+              (let [(s : F32) (if (< (sf 12) 0.0) -1.0 1.0) (u : F32) (fabs (sf 12)) (v : F32) (sf 14)]
+                (if (great? k)
+                    (dotimes [i (fki k (fk-n))]
+                      (let [q (fk-part k i)]
+                        (when (and (= (load32 q) 98) (and (< (pf q 4) 4.0) (> (* s (pf q 1)) 0.0)))
+                          (when (and (and (> v (- (pf q 5) 14.0)) (< v (+ (pf q 6) 14.0))) (< u (+ hw 17.0))) (set! at c) (vf-out! (* 0.5 (+ (pf q 1) (pf q 2))) (+ 0.05 (pf q 4)) (* 0.5 (+ (pf q 5) (pf q 6))))))))
+                    (when (and (< (fabs v) (* 0.85 hl)) (< u (+ hw 8.0))) (set! at c) (vf-out! (* s (- (beam k v) 1.7)) (+ 0.05 (fkf k (fk-deck))) v)))
+                (when (= at c) (set! bx1 (sf 20)) (set! by1 (sf 21)) (set! bz1 (sf 22)))))))))
+    (sf! 20 bx1) (sf! 21 by1) (sf! 22 bz1)
+    at))
+(defn put-hero! [(x : F32) (y : F32) (z : F32)] : Unit
+  (do (set-p-x! 0 x) (set-p-y! 0 y) (set-p-z! 0 z) (set-p-px! 0 x) (set-p-py! 0 y) (set-p-pz! 0 z) (set-p-vx! 0 0.0) (set-p-vy! 0 0.0) (set-p-vz! 0 0.0) (ri! (sw-was) 0) (ri! (sw-under) 0)))
+(defn climb-aboard! [(x : F32) (z : F32) (own : I32)] : Bool
+  (let [c (board-at! x z own)] (if (< c 0) false (do (put-hero! (sf 20) (sf 21) (sf 22)) (ride! c) true))))
+(defn can-board? [] : Bool (if (swimming?) (>= (board-at! (p-x 0) (p-z 0) -1) 0) false))
+(defn ship-leave! [(c : I32)] : Unit      ; the wheel
+  (let [k (vk c)] (vf! c) (vf-out! (fkf k (fk-door)) (+ 0.05 (fkf k (+ (fk-door) 1))) (fkf k (+ (fk-door) 2))) (put-hero! (sf 20) (sf 21) (sf 22)) (ride! c)))
+;; you have the wheel of it: it is yours from here on
+(defn vessel-took! [(c : I32)] : Unit
+  (let [k (vk c)]
+    (when (= (vw c (v-mine)) 0) (vw! c (v-mine) 1) (fs! (f-taken) (+ 1 (fs (f-taken)))) (gone! c) (toast! 100 (+ k (if (ship? k) (* 100 (+ 1 (ship-name-of (ci c (c-home))))) 0))))
+    (vw! c (v-way) 0) (fs! (f-ride) 0)))
+(defn helm-sits! [(c : I32)] : Unit
+  (let [k (vk c)] (vf! c) (vf-out! (fkf k (fk-seat)) (fkf k (+ (fk-seat) 1)) (fkf k (+ (fk-seat) 2))) (set-p-x! 0 (sf 20)) (set-p-y! 0 (sf 21)) (set-p-z! 0 (sf 22))))
+
+;; ---- ships come and go ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn lookout! [] : Unit
+  (let [(near : F32) (f32 (fleet-near-u)) (hx : F32) (p-x 0) (hz : F32) (p-z 0)]
+    (when (> hx (- (sea-x0) near))
+      (ships! hz (+ near 170.0))
+      (dotimes [i (rd-n)]
+        (let [key (si (rd i 0)) kind (si (rd i 2)) have (gone? key) (x : F32) (sf (rd i 5)) (z : F32) (sf (rd i 6)) (yaw : F32) (sf (rd i 7))]
+          (dotimes [c (ca-n)] (when (and (!= (ci c (c-on)) 0) (= (ci c (c-home)) key)) (set! have true)))
+          (when (and (not have) (<= (len2 (- hx x) (fmax2 0.0 (- (fabs (- hz z)) (fkf kind (fk-hl))))) near))
+            (let [c (vessel-new! kind x z yaw key (si (rd i 4)))]
+              (when (>= c 0) (vw! c (v-road) (+ 1 (si (rd i 3)))) (vw! c (v-way) (si (rd i 3))) (fs! (f-came) (+ 1 (fs (f-came))))))))))
+    ;; and out of sight again: back to being a picture on the horizon, if it is where the clock has it
+    (dotimes [c (ca-n)]
+      (when (ship-row? c)
+        (when (and (!= (ci c (c-who)) 1) (!= (riding) c))
+          (let [away (or (!= (vw c (v-mine)) 0) (= (ci c (c-on)) 2)) (d : F32) (- (car-dist c hx hz) (fkf (vk c) (fk-hl)))]
+            (when (>= d (if away 620.0 (+ near 60.0))) (when away (gone! c) (tw-take! (ci c (c-home)))) (ci! c (c-on) 0))))))))
+
+;; ---- the end of one ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn ship-lost! [(c : I32)] : Unit
+  (let [k (vk c) mine (= (ri (rw-car)) c) foe (= (ci c (c-who)) 2) by (if (!= (ci c (c-yours)) 0) 0 2) lv (max-i 1 (ri (rw-men-level)))]
+    (when mine (car-leave! false) (hero-hurt! (bigo-car-eject-damage) (cf c (c-x)) (cf c (c-z)) 0 0))
+    (when (and foe (= by 0)) (pay! (* 2 (bigo-men-xp lv)) (bigo-men-flow)))
+    (ci! c (c-on) 2) (ci! c (c-who) 0) (cf! c (c-v) 0.0) (cf! c (c-side) 0.0) (vw! c (v-way) 0) (vw! c (v-lost-ms) (max-i 1 (now))) (vw! c (v-blown) 1) (vw! c (v-blow-ms) (+ (now) (fleet-blast-gap-ms 0)))
+    (ci! c (c-until) (+ (now) (cond (great? k) 150000 (ship? k) (+ 6000 (fleet-sink-ms k)) :else (fleet-sink-ms k))))
+    (gone! c) (tw-take! (ci c (c-home)))
+    (when (great? k) (toast! 101 0) (when (= by 0) (fs! (f-sunk) (+ 1 (fs (f-sunk))))))
+    (boom! (cf c (c-x)) (+ (cf c (c-y)) (+ 2.0 (if (ship? k) (fkf k (fk-deck)) 0.0))) (cf c (c-z)) (f32 (fleet-blast-u k)) (fleet-blast-damage k) by (not mine))))
+;; how far the oil burns round its wreck
+(defn slick [(c : I32)] : F32
+  (let [(R : F32) (f32 (fleet-slick-u (vk c))) (sec : F32) (* 0.001 (f32 (- (now) (vw c (v-lost-ms))))) (all : F32) (* 0.001 (f32 (fleet-slick-ms)))]
+    (if (or (<= R 0.0) (or (!= (ci c (c-on)) 2) (or (< sec 0.8) (> sec all)))) 0.0
+        (let [(t : F32) (/ sec 17.0)] (* R (* (if (< t 1.0) (* t (- 2.0 t)) 1.0) (clamp-f (/ (- all sec) 9.0) 0.0 1.0)))))))
+(defn in-slick? [(c : I32) (R : F32) (x : F32) (z : F32)] : Bool
+  (do (vf! c) (vf-in! x 0.0 z) (< (len2 (fmax2 0.0 (- (fabs (sf 14)) (* 0.8 (fkf (vk c) (fk-hl))))) (sf 12)) R)))
+;; it goes down: stern first, slowly; one of the great ones comes to rest on the bottom with its house and its bow out of the water
+(defn ship-sinks! [(c : I32)] : Unit
+  (let [k (vk c) big (great? k) (t0 : F32) (clamp-f (/ (f32 (- (now) (vw c (v-lost-ms)))) (f32 (fleet-sink-ms k))) 0.0 1.0) (t : F32) (* (* t0 t0) (- 3.0 (* 2.0 t0))) (g : F32) (gnd-real (cf c (c-x)) (cf c (c-z))) (low : F32) (fmin2 0.0 (if big (+ g (+ 3.0 (fkf k (fk-deep)))) (+ g 1.0))) (s : F32) (if (= (bit-and c 1) 0) -1.0 1.0)]
+    (cf! c (c-y) (* low t)) (cf! c (c-pit) (* t (if big 0.0593 0.297))) (cf! c (c-roll) (* (* s t) (if big 0.0873 0.419)))
+    (when (and (< (vw c (v-blown)) (fleet-blasts k)) (>= (now) (vw c (v-blow-ms))))      ; and it goes up again, from end to end
+      (let [n (vw c (v-blown)) (f : F32) (fract (* 0.618034 (f32 n)))]
+        (vw! c (v-blown) (+ n 1)) (vw! c (v-blow-ms) (+ (now) (fleet-blast-gap-ms n)))
+        (vf! c) (vf-out! (* (fkf k (fk-hw)) (if (= (bit-and n 1) 0) -0.45 0.45)) (+ 2.0 (fkf k (fk-deck))) (* (fkf k (fk-hl)) (- (* 1.4 f) 0.62)))
+        (let [(x : F32) (sf 20) (y : F32) (fmax2 1.0 (sf 21)) (z : F32) (sf 22)] (boom! x y z (f32 (fleet-blast-u k)) (fleet-blast-damage k) (if (!= (ci c (c-yours)) 0) 0 2) true) (splash! x z 1.4))))
+    (when (>= (now) (ci c (c-until))) (ci! c (c-on) 0))))
+(defn fleet-burns! [] : Unit
+  (do
+    (dotimes [c (ca-n)]      ; a ship that is burning will not stop by itself
+      (when (and (= (ci c (c-on)) 1) (boat? c))
+        (let [k (vk c)] (when (and (great? k) (and (< (* 100 (ci c (c-hp))) (* 22 (fleet-hull k))) (>= (now) (vw c (v-leak-ms))))) (vw! c (v-leak-ms) (+ (now) 500)) (car-hurt! c (/ (fleet-hull k) 90) 0)))))
+    (when (>= (now) (fs (f-burn-ms)))
+      (fs! (f-burn-ms) (+ (now) (fleet-slick-gap-ms)))
+      (dotimes [c (ca-n)]
+        (when (= (ci c (c-on)) 2)
+          (when (boat? c)
+            (let [(R : F32) (slick c)]
+              (when (> R 0.0)
+                (when (and (and (< (p-y 0) 2.4) (not (under?))) (and (not (driving?)) (sea? (p-x 0)))) (when (in-slick? c R (p-x 0) (p-z 0)) (hero-hurt! (fleet-slick-damage) (cf c (c-x)) (cf c (c-z)) 0 0)))      ; under it you are safe
+                (dotimes [i (be-n)] (when (and (live? i) (< (bf i (b-y)) 2.4)) (when (and (sea? (bf i (b-x))) (in-slick? c R (bf i (b-x)) (bf i (b-z)))) (be-hurt! i (* 3 (fleet-slick-damage)) (if (!= (ci c (c-yours)) 0) 0 2)))))
+                (dotimes [o (ca-n)] (when (and (= (ci o (c-on)) 1) (boat? o)) (when (and (not (ship? (vk o))) (in-slick? c R (cf o (c-x)) (cf o (c-z)))) (car-hurt! o (fleet-slick-damage) (b2i (!= (ci c (c-yours)) 0)))))))))))))) 
+
+;; ---- The Men, afloat: where they would send cars they send boats ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn at-sea? [] : Bool (and (rw-on?) (and (> (ri (tw-coast)) 0) (> (p-x 0) (+ (rf (tw-shore)) 90.0)))))
+(defn patrols! [] : Unit
+  (let [lv (ri (rw-men-level)) n 0]
+    (dotimes [c (ca-n)] (when (and (= (ci c (c-on)) 1) (and (boat? c) (= (ci c (c-who)) 2))) (set! n (+ n 1)) (when (or (not (at-sea?)) (> (car-dist c (p-x 0) (p-z 0)) 420.0)) (when (> (car-dist c (p-x 0) (p-z 0)) 200.0) (ci! c (c-on) 0)))))
+    (when (and (at-sea?) (and (< n (bigo-men-cars lv)) (and (>= (now) (ri (rw-foecar-next))) (and (= (ri (rw-calm)) 0) (= (ri (is-at)) 0)))))
+      (let [done false]
+        (dotimes [t 20]
+          (when (not done)
+            (let [(a : F32) (f32 (rr 360)) (d : F32) (f32 (+ (fleet-patrol-come-u) (rr 50))) (x : F32) (+ (p-x 0) (* d (fwd-x a))) (z : F32) (+ (p-z 0) (* d (fwd-z a)))]
+              (when (> x (+ 190.0 (sea-x0)))
+                (when (and (< (gnd-real x z) -5.0) (not (near-ship? x z 24.0 -1)))
+                  (let [c (vessel-new! (fleet-patrol) x z (norm-yaw (yaw-to (- (p-x 0) x) (- (p-z 0) z))) 0 0)]
+                    (set! done true)
+                    (when (>= c 0) (ci! c (c-who) 2) (vw! c (v-gun-ms) (+ (now) 2600)) (ri! (rw-foecar-next) (+ (now) (bigo-men-car-gap-ms lv))) (when (= (fs (f-men)) 0) (toast! 103 0)) (fs! (f-men) (+ 1 (fs (f-men)))))))))))))))
+(defn near-ship? [(x : F32) (z : F32) (r : F32) (but : I32)] : Bool
+  (let [hit false] (dotimes [o (ca-n)] (when (and (not hit) (!= o but)) (when (ship-row? o) (when (< (car-dist o x z) (+ r (+ 2.0 (fkf (vk o) (fk-hl))))) (vf! o) (when (< (hull-off! (vk o) x z) r) (set! hit true)))))) hit))
+;; bursts from a gun on a post in the bow, most of them into the water round you or into what you sit in. Not through a ship
+(defn patrol-gun! [(c : I32) (d : F32)] : Unit
+  (let [lv (clamp-i (ri (rw-men-level)) 1 4)]
+    (if (or (not (hero-up?)) (or (under?) (> d (f32 (fleet-gun 0 lv))))) (vw! c (v-gun-n) 0)
+        (when (>= (now) (vw c (v-gun-ms)))
+          (when (<= (vw c (v-gun-n)) 0) (vw! c (v-gun-n) (fleet-gun 1 lv)))
+          (vw! c (v-gun-n) (- (vw c (v-gun-n)) 1)) (vw! c (v-gun-ms) (+ (now) (if (> (vw c (v-gun-n)) 0) (fleet-gun 2 lv) (fleet-gun 3 lv))))
+          (vf! c) (vf-out! 0.0 6.1 9.0)
+          (let [(x : F32) (sf 20) (y : F32) (sf 21) (z : F32) (sf 22) (dx : F32) (- (p-x 0) x) (dy : F32) (- (+ (p-y 0) 3.2) y) (dz : F32) (- (p-z 0) z) (l : F32) (fmax2 1.0 (len3 dx dy dz)) (t : F32) (ships-ray x y z (/ dx l) (/ dy l) (/ dz l) (- l 1.5) -1) mine (ri (rw-car)) quick (and (driving?) (> (fabs (cf (max-i 0 mine) (c-v))) 0.5))]
+            (snd-at! 30 x y z)
+            (if (< t (- l 1.6)) (flash! 2 x y z (+ x (* t (/ dx l))) (+ y (* t (/ dy l))) (+ z (* t (/ dz l))) 0.2 160)
+                (let [hit (< (rr 100) (fleet-gun (if quick 5 4) lv)) (off : F32) (if hit 0.0 (* (if (= (rr 2) 0) 1.0 -1.0) (+ 2.2 (* 4.0 (rrf))))) (tx1 : F32) (- (p-x 0) (* off (/ dz l))) (tz1 : F32) (+ (p-z 0) (* off (/ dx l)))]
+                  (flash! 2 x y z tx1 (if hit (+ (p-y 0) 3.2) 0.4) tz1 0.2 160)
+                  (if hit (hero-hurt! (fleet-gun 6 lv) x z 4 0)
+                      (do (splash! tx1 tz1 0.18) (when (driving?) (when (< (rr 100) (fleet-gun 7 lv)) (car-hurt! mine (max-i 1 (pct (fleet-gun 6 lv) (fleet-shot-pct (vk mine)))) 0))))))))))))
+;; his hands: at you, and then round you, never where it gets shallow. It looks nine ways, further the faster it goes
+(defn patrol-think! [(c : I32)] : Unit
+  (let [(x : F32) (cf c (c-x)) (z : F32) (cf c (c-z)) (dx : F32) (- (p-x 0) x) (dz : F32) (- (p-z 0) z) (d : F32) (+ 0.01 (len2 dx dz)) (yaw : F32) (cf c (c-yaw)) (v : F32) (fabs (cf c (c-v))) on (if (driving?) (vk (ri (rw-car))) (if (>= (riding) 0) (vk (riding)) 0))
+        (hold : F32) (+ (* (f32 (fleet-patrol-hold-u)) (+ 1.0 (* 0.35 (f32 (mod c 3))))) (if (> on 0) (fkf on (fk-hw)) 0.0)) (way : F32) (if (= (bit-and c 1) 0) -1.0 1.0) (want : F32) 1.0 (look : F32) (+ 26.0 (* 34.0 v)) (best : F32) -100000.0 (gx : F32) dx (gz : F32) dz]
+    (patrol-gun! c d)
+    (when (< d (* 2.2 hold))
+      (let [(t : F32) (clamp-f (/ (- d hold) hold) -1.0 1.0) (k : F32) (- 1.0 (* 0.6 (fabs t))) (ox : F32) (* way (- 0.0 (/ dz d))) (oz : F32) (* way (/ dx d))] (set! dx (+ (* t (/ dx d)) (* k ox))) (set! dz (+ (* t (/ dz d)) (* k oz))) (set! want (if (driving?) 1.0 0.62))))
+    (let [(l : F32) (+ 0.0001 (len2 dx dz)) (ux0 : F32) (/ dx l) (uz0 : F32) (/ dz l)]
+      (dotimes [t 9]
+        (let [(a : F32) (* (* 0.42 (f32 (/ (+ t 1) 2))) (if (= (bit-and t 1) 0) -1.0 1.0)) (cs : F32) (cosf a) (sn : F32) (sinf a) (ux : F32) (- (* ux0 cs) (* uz0 sn)) (uz : F32) (+ (* ux0 sn) (* uz0 cs)) (bad : F32) 0.0]
+          (dotimes [e 2] (let [(r : F32) (* (* 0.5 look) (f32 (+ e 1))) (px : F32) (+ x (* ux r)) (pz : F32) (+ z (* uz r))]
+            (cond (< px (+ 60.0 (rf (tw-shore)))) (set! bad (+ bad 2.0)) (> (gnd-real px pz) -3.2) (set! bad (+ bad 2.0)) :else unit) (when (near-ship? px pz 7.0 c) (set! bad (+ bad 1.5)))))
+          (let [(good : F32) (- (- 0.0 bad) (* 0.35 (fabs a)))] (when (> good best) (set! best good) (set! gx ux) (set! gz uz)))))
+      (let [(err : F32) (* 0.0174533 (- 0.0 (arv-dyaw yaw (yaw-to gx gz)))) (steer : F32) (clamp-f (* 1.9 err) -1.0 1.0)]
+        (when (> v 0.05) (vw! c (v-stuck) (now)))
+        (when (> (- (now) (vw c (v-stuck))) 1500) (vw! c (v-back) (+ (now) 1600)) (vw! c (v-stuck) (+ (now) 1600)))
+        (cond (< (now) (ci c (c-ice))) (cf! c (c-v) 0.0)      ; (held: a Frost Nova)
+              (< (now) (vw c (v-back))) (boat-step! c -1.0 (- 0.0 steer))
+              :else (boat-step! c (if (> (fabs err) 1.2) 0.45 want) steer))))))
+
+;; ---- once a tick, when everything has moved ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn fleet-tick! [] : Unit
+  (when (> (ri (tw-coast)) 0)
+    (when (>= (now) (fs (f-look-ms))) (fs! (f-look-ms) (+ (now) 250)) (lookout!) (patrols!))
+    (alongside!) (fleet-burns!)))

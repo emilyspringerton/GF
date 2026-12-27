@@ -35,6 +35,7 @@ gf/arcade/rules/bow_rules.prn
 gf/arcade/rules/bigo_water_rules.prn
 gf/arcade/rules/bigo_isle_rules.prn
 gf/arcade/rules/street_car_rules.prn
+gf/arcade/rules/bigo_fleet_rules.prn
 gf/arcade/ar_mem.prn
 gf/arcade/ar_store.prn
 gf/arcade/ar_rules.prn
@@ -72,9 +73,11 @@ gf/arcade/ar_foes.prn
 gf/arcade/ar_hide.prn
 gf/arcade/ar_cars.prn
 gf/arcade/ar_sea.prn
+gf/arcade/ar_fleet.prn
 gf/arcade/ar_bosses.prn
 gf/arcade/ar_carbody.prn
 gf/arcade/ar_show.prn
+gf/arcade/ar_fleet_show.prn
 gf/arcade/ar_tools.prn
 gf/arcade/ar_kit_show.prn
 gf/arcade/ar_page.prn
