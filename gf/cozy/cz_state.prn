@@ -63,11 +63,12 @@
 (defn cz-th-take! [(i : I32)] : Unit (cz! (+ (cz-gone) (cz-th-word i)) (bit-or (cz (+ (cz-gone) (cz-th-word i))) (shl 1 (- i (cz-th-first i))))))
 ;; 600..: the neighbours, 16 words each
 (defn cz-nb [(i : I32) (k : I32)] : I32 (+ 600 (+ (* i 16) k)))
-;; 700..: what floats in the air, 48 of 10 words: kind (0 none, 1 a seed, 2 a heart, 3 a splash, 4 a note, 5 a spark), x y z, vx vy vz, born, for how long
+;; 700..: what floats in the air, 48 of 10 words: kind (0 none, 1 a seed, 2 a heart, 3 a splash, 6 popcorn, 7 steam), x y z, vx vy vz, born, for how long
 (defn cz-fx [(i : I32) (k : I32)] : I32 (+ 700 (+ (* i 10) k)))
 
 ;; what the page is told has happened: 1 a day begins (a), 2 picked up item a, b of them, 3 neighbour a says b (his n-th hello, c), 4 neighbour a wants b, c of them, 5 a thanks you and gives you b, c of them,
 ;; 6 a fish: a, 7 it got away, 8 planted a, 9 watered, 10 picked crop a, 11 kicked a dandelion (a: which small answer), 12 hugged a tree (a), 13 dug up a trinket, 14 the village has something new (a),
+;; 17 ate at restaurant a, gave b for it (-1 nothing), his c-th different one (0: been here before), 18..26 the flamethrower (cz_flame.prn),
 ;; 15 not yet: the button was pressed and a is why (1 the tree still remembers the last one, 2 asleep for the night), 16 he has had his today (a)
 (defn cz-say! [(ev : I32) (a : I32) (b : I32) (c : I32)] : Unit (do (cz! (cz-ev) ev) (cz! (cz-ev-a) a) (cz! (cz-ev-b) b) (cz! (cz-ev-c) c) (cz+! (cz-ev-k) 1)))
 (defn cz-comfort! [(n : I32)] : Unit (cz! (cz-snug) (clamp-i (+ (cz (cz-snug)) n) 0 1000)))

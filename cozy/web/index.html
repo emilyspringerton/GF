@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SNUGPIT</title>
+<meta name="claude:search" content="A cozy 3D game played in the browser: a raptor lives on a small island village with animal neighbours. Garden, fish, hug trees, kick dandelions, sail to other islands, eat at their restaurants, and toast marshmallows with a flamethrower. Low-poly look, day and night, gentle music. Similar to a life sim or village game.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="host.js"></script>
@@ -28,9 +29,9 @@
 <section id="home">
   <div class="card">
     <h1>SNUGPIT</h1>
-    <p>You are a raptor. You live on an island. There is nothing to win here and nobody to beat.</p>
+    <p>You are a raptor. You live on an island. There is nothing to win here and nobody to beat. There is a flamethrower.</p>
     <div class="start"><button id="btn-play" class="main" type="button" disabled>Loading</button><button id="btn-settings" class="soft" type="button">Settings</button></div>
-    <p class="keys">W and S walk, A and D turn, Shift runs, Space jumps. <b>E does whatever there is to do.</b> Drag to look round, V changes the view, Esc stops for a bit. A gamepad works too.</p>
+    <p class="keys">W and S walk, A and D turn, Shift runs, Space jumps. <b>E does whatever there is to do. Hold Q for the flamethrower.</b> Drag to look round, V changes the view, Esc stops for a bit. A gamepad works too.</p>
   </div>
   <p id="trouble" role="alert" hidden></p>
 </section>
@@ -56,6 +57,7 @@
   <div class="thumbs">
     <button id="btn-run" class="thumb" type="button" data-key="run">Run</button>
     <button id="btn-jump" class="thumb" type="button" data-key="jump">Jump</button>
+    <button id="btn-flame" class="thumb" type="button" data-key="flame">Flame</button>
     <button id="btn-do" class="thumb big idle" type="button" data-key="do"><span id="do-word"></span></button>
   </div>
   <div id="night" aria-hidden="true"></div>

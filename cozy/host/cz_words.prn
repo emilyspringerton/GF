@@ -46,11 +46,21 @@
 (defn hug-says [(k : I32)] : String (case k 0 "The tree is warm on one side." 1 "The leaves rustle. That's probably a yes." 2 "Somebody was here before you and left the bark smooth." 3 "You hear it creak. It's settling in." 4 "It smells of rain from a while ago." "Neither of you says anything. It's nice."))
 (defn new-says [(k : I32)] : String (case k 1 "Fidget has strung up lanterns." 2 "There are flowers by every door." 3 "Somebody has hung bunting. Everybody says it wasn't them." 4 "The windmill is finished. The windmill has started." 5 "There's a pond now, with lilies." "Fidget has built a balloon. It mostly stays down."))
 
+;; a text of the wasm's, by its address: they are shouted on a sign, and not when somebody says them
+(defn wtext [(a : I32)] : String
+  (let [b (js/new "Uint8Array" (js/get mem "buffer"))] (loop [i a t ""] (let [ch (js/aget b i)] (if (or (= ch 0) (> (- i a) 80)) t (recur (+ i 1) (str t (js/call (js/global "String") "fromCharCode" ch))))))))
+(defn place [(k : I32)] : String
+  (let [w (js/call (js/call (wtext (js/call x "sp_rest_name" k)) "toLowerCase") "split" " ") n (js/get w "length")]
+    (loop [i 0 t ""] (if (< i n) (recur (+ i 1) (str t (if (= i 0) "" " ") (if (and (> i 0) (js/call (js/array "in" "the" "and") "includes" (js/aget w i))) (js/aget w i) (cap (js/aget w i))))) (cond (= k 15) "the smoothie stand" (= k 16) "the taco stand" (= k 17) "the ice cream stand" :else t)))))
+(defn ate-says [(k : I32) (paid : I32) (n : I32)] : String
+  (str "You have " (wtext (js/call x "sp_rest_dish" k)) ". " (if (>= paid 0) (str "The cook is delighted with " (it-one paid) ".") "On the house.") (cond (= n 0) "" (= n 1) " That's the first place on your food tour. Every island has one." :else (str " That's " n " places on your food tour."))))
+(defn toast-says [(i : I32)] : String (case i 0 "Barnaby holds out a marshmallow. He's been holding it since you started walking over." 1 "Clover shields the lettuce with one paw and holds out a marshmallow with the other." 2 "Pebble stands much too close, extremely pleased, with two marshmallows." 3 "Mabel hands you the whole tray. Golden, please, not black." "Fidget is taking notes. The notes are on fire. Fidget is thrilled."))
+
 ;; ---- the button ------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn does [(k : I32) (n : I32)] : String
   (case k 1 (str "Talk to " (nb-name n)) 2 (str "Give " (nb-name n) " " (some (c (+ 35 n)) (c (+ 40 n)))) 3 "Plant something" 4 "Water it" 5 "Pick it" 6 "Kick the dandelion" 7 "Dig" 8 "Hug the tree" 9 "Sit by the fire" 10 "Sleep till morning"
-          11 "Fish" 12 "Pack up the rod" 13 "Pull!" 14 "Get in the boat" 15 "Get out" 16 "Get up" ""))
-(defn does-short [(k : I32)] : String (case k 1 "Talk" 2 "Give" 3 "Plant" 4 "Water" 5 "Pick" 6 "Kick" 7 "Dig" 8 "Hug" 9 "Sit" 10 "Sleep" 11 "Fish" 12 "Pack up" 13 "Pull!" 14 "Get in" 15 "Get out" 16 "Get up" ""))
+          11 "Fish" 12 "Pack up the rod" 13 "Pull!" 17 (str "Eat at " (place n)) 14 "Get in the boat" 15 "Get out" 16 "Get up" ""))
+(defn does-short [(k : I32)] : String (case k 1 "Talk" 2 "Give" 3 "Plant" 4 "Water" 5 "Pick" 6 "Kick" 7 "Dig" 8 "Hug" 9 "Sit" 10 "Sleep" 11 "Fish" 12 "Pack up" 13 "Pull!" 17 "Eat" 14 "Get in" 15 "Get out" 16 "Get up" ""))
 
 ;; ---- said ----------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn speak! [(t : String)] : Unit
@@ -78,6 +88,9 @@
     14 (note-it! (new-says a))
     15 (note-it! (if (= a 1) "Give it a minute. It's still blushing from the last one." "It's shut for the night. Try it in the morning."))
     16 (bubble! a (nb-done a b))
+    17 (do (note-it! (ate-says a b n)) (save!))
+    18 (note-it! (toast-says a)) 19 (note-it! "Popcorn!") 20 (note-it! "Roasted, not ruined. The vegetables were ready for this.") 21 (note-it! "The fire approves.") 22 (note-it! "Up she goes!") 23 (note-it! "The sea has made you a cup of tea.")
+    24 (note-it! "The tree is fine. The tree is a bit disappointed in you.") 25 (note-it! "They ask if you do birthday cakes.") 26 (note-it! "Fidget made you a flamethrower. It's for marshmallows. It's completely safe. Mostly completely.")
     unit))
 
 ;; ---- every picture -----------------------------------------------------------------------------------------------------------------------------------------------------------

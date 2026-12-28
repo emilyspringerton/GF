@@ -1,3 +1,11 @@
+## 2026-12-28
+
+- **feat(cozy): SNUGPIT, a cozy game forked from GF** (working title; branch `cozy`; `docs/COZY_NORTHSTAR.md`; founder: "let's take ShankPit GF and we'll fork it into a cozy game"). GF's world with nobody hostile in it:
+  an island village, five neighbours who each want something small every day, a garden, fishing, dandelions, trees to hug, days and nights, a village that grows. Kept in the browser. `scripts/cozy_web.sh`.
+- **feat(cozy): a flamethrower** ("Fuck it. Let's add a flamethrower."). For marshmallows. It hurts nobody.
+- **feat(cozy): fifteen new restaurants you can eat at**, one on every island and Mabel's at home, and the beach's three stands serve too ("There are restaurants already, but add more.").
+- `gf/tests/cozy_test.mjs`: 391 checks, in `scripts/gf_test.sh`. Played in Chrome with keys and with emulated thumbs; not on a real phone or with a real gamepad.
+
 ## 2026-12-27
 
 - **feat(gf): what the beach sounds like.** All of it computed, no recordings, like the rest of GF's sound.

@@ -1,0 +1,91 @@
+;; gf/cozy/cz_eat.prn -- the restaurants. (Founder, 2026-12-28: "Oh, add restaurants." "There are restaurants already, but add more.")
+;; Every island has one by its jetty, a counter with a cook behind it; Mabel's is the hall at home, and the stands on the town's beach serve as well. Nobody
+;; pays: you give the cook something for the pot if you have it, and if you have not, you eat anyway. Where you have eaten is kept, so there is always one more.
+;;   0 Mabel's, 1..14 one to an island, 15..17 the beach's own stands
+(defn rs-name [(k : I32)] : String
+  (case k 0 "MABEL'S" 1 "THE LAST CAST" 2 "NOODLE BUOY" 3 "PIE IN THE SEA" 4 "THE CURRY FERRY" 5 "WAFFLE ROCK" 6 "DUMPLING POINT" 7 "SOUP O'CLOCK" 8 "THE LOAFING GULL" 9 "TACO TIDE" 10 "PANCAKE BAY" 11 "THE SNUG MUG" 12 "RISE AND BRINE" 13 "CHOWDER HOUR"
+          14 "THE TOASTED FERN" 15 "SMOOTHIES" 16 "TACOS" "ICE CREAM"))
+(defn rs-dish [(k : I32)] : String
+  (case k 0 "a bowl of everything soup" 1 "fish and chips in yesterday's paper" 2 "very long noodles" 3 "a slice of pie bigger than the plate" 4 "a curry that hums" 5 "a waffle with a lake in it" 6 "eleven dumplings" 7 "the soup of the hour" 8 "bread, still warm, and butter" 9 "three tacos and a napkin"
+          10 "a leaning tower of pancakes" 11 "cocoa with too many marshmallows" 12 "pickles on toast, which works" 13 "chowder in a bread bowl" 14 "something green and crunchy" 15 "a smoothie the colour of a sunset" 16 "a taco, and then another taco" "a double scoop, slightly tilted"))
+(defn sp-rest-name [(k : I32)] : I32 (str-addr (rs-name k)))
+(defn sp-rest-dish [(k : I32)] : I32 (str-addr (rs-dish k)))
+;; what a cook is glad of: a fish, strawberries, a pumpkin, a shell
+(defn rs-for [(k : I32)] : I32 (case (mod k 4) 0 7 1 3 2 5 0))
+(defn rs-of [(q : I32)] : I32 (+ 1 (umod (+ (* 5 (qi q (ik-a))) (* 3 (qi q (ik-b)))) 14)))
+(defn rs-side [(q : I32)] : F32 (let [(x : F32) (+ (qf q (ik-jx1)) 19.0) (z : F32) (qf q (ik-jz)) (a : F32) (iq-land q x (+ z 15.0)) (b : F32) (iq-land q x (- z 15.0))] (if (< (fabs (- a 5.0)) (fabs (- b 5.0))) 1.0 -1.0)))
+(defn rs-x [(q : I32)] : F32 (+ (qf q (ik-jx1)) 19.0))
+(defn rs-z [(q : I32)] : F32 (+ (qf q (ik-jz)) (* 15.0 (rs-side q))))
+(defn isle-more-room? [(q : I32) (x : F32) (z : F32)] : Bool (and (cozy?) (and (< (fabs (- x (rs-x q))) 13.0) (< (fabs (- z (rs-z q))) 11.0))))
+(defn rs-floor [(q : I32)] : F32      ; its boards: as high as the highest corner
+  (let [(x : F32) (rs-x q) (z : F32) (rs-z q) (y : F32) -9.0] (dotimes [k 4] (set! y (fmax2 y (iq-land q (+ x (if (= (bit-and k 1) 0) -6.0 6.0)) (+ z (if (< k 2) -4.5 4.5)))))) (+ y 0.25)))
+(defn rs-wall [(k : I32)] : I32 (case (mod k 5) 0 (rgb 238 214 170) 1 (rgb 126 176 180) 2 (rgb 226 146 122) 3 (rgb 160 184 122) (rgb 214 176 206)))
+;; what is solid. s: which side of the path; its front looks at the path
+(defn isle-more! [(q : I32)] : Unit
+  (when (cozy?)
+    (let [k (rs-of q) (x : F32) (rs-x q) (z : F32) (rs-z q) (s : F32) (rs-side q) (y : F32) (rs-floor q) c (rs-wall k) wood (rgb 150 110 74)]
+      (rf! (gr-base) 0.0)
+      (tw-at! x z 13.0 10.0 (- y 4.0) 4.0 (rgb 168 132 92) 4)
+      (tw-at! x (+ z (* s 4.6)) 13.0 0.6 y 9.0 c 4) (dotimes [e 2] (tw-at! (+ x (if (= e 0) -6.2 6.2)) (+ z (* s 1.0)) 0.6 7.6 y 9.0 (shade c 236) 4))
+      (tw-at! x (- z (* s 2.4)) 11.8 1.5 y 3.1 wood 4) (tw-at! x (- z (* s 2.6)) 12.4 2.1 (+ y 3.1) 0.3 (rgb 232 206 160) 2)      ; the counter
+      (tw-at! x (+ z (* s 0.6)) 14.4 9.4 (+ y 9.0) 0.8 (shade c 190) 13)
+      (tw-at! (- x 11.0) (- z (* s 2.0)) 3.4 3.4 (- (gnd-y (- x 11.0) (- z (* s 2.0))) 0.6) 3.2 wood 2))))
+;; the nearest one that serves, -1 none: where you stand to be served
+(defn rs-near [] : I32
+  (let [at -1 q (ri (is-at))]
+    (when (!= q 0)
+      (when (< (cz-to (rs-x q) (- (rs-z q) (* 6.6 (rs-side q)))) 6.5) (set! at (rs-of q)))
+      (when (= q (cz-home)) (when (and (< (fabs (- (p-x 0) (cz-hu 9.0 34.0))) 8.0) (< (fabs (- (p-z 0) (cz-hv 9.0 34.0))) 6.0)) (set! at 0))))
+    (when (on-beach?)
+      (let [bz1 (ffloor-i (/ (p-z 0) (tw-pitch))) m (beach-scene bz1)]
+        (when (= (bit-and m 1) 0)
+          (dotimes [k 2] (let [n (+ k (if (= m 0) 2 0))] (when (and (!= n 3) (< (len2 (- (p-x 0) (beach-x 14.5)) (- (p-z 0) (beach-z bz1 (if (= k 0) 62.0 146.0)))) 6.0)) (set! at (+ 15 n))))))))
+    at))
+;; kept: 100 how many different ones, 101 a bit for each; when the kitchen has had a moment, 166
+(defn cz-ate-n [] : I32 100) (defn cz-ate [] : I32 101)
+(defn cz-eat! [(k : I32)] : Unit
+  (let [want (rs-for k) paid (if (> (cz-have want) 0) want -1) first (= (bit-and (ushr (cz (cz-ate)) k) 1) 0)]
+    (when (>= paid 0) (cz-give! paid -1))
+    (when first (cz! (cz-ate) (bit-or (cz (cz-ate)) (shl 1 k))) (cz+! (cz-ate-n) 1))
+    (cz-comfort! (if (>= paid 0) 170 120)) (cz-busy! 3 1500) (cz! 166 (+ (now) 9000)) (cz-hearts! 5 (p-x 0) (+ (p-y 0) 5.0) (p-z 0))
+    (cz-say! 17 k paid (if first (cz (cz-ate-n)) 0)) (snd-ui! 67)))
+
+;; ---- what it looks like -------------------------------------------------------------------------------------------------------------------------------------------------
+(defn rs-cook! [(k : I32) (x : F32) (y : F32) (z : F32) (yaw : F32)] : Unit
+  (let [h (* 7919 (+ k 3)) c (case (mod k 6) 0 (rgb 236 220 196) 1 (rgb 122 130 146) 2 (rgb 196 134 84) 3 (rgb 240 238 232) 4 (rgb 92 74 66) (rgb 214 170 110)) (b : F32) (* 0.08 (sinf (+ (* 2.6 (sea-sec)) (f32 k)))) (stir : F32) (sinf (* 4.0 (sea-sec)))]
+    (fr! x y z yaw 0.0 1.1)
+    (fb! 0.0 2.6 0.0 0.92 1.5 0.7 (rgb 250 248 240)) (fb! 0.0 (+ 4.9 b) 0.05 0.88 0.8 0.8 c) (cz-eyes! (+ 5.05 b) 0.9 0.4 0.13 (+ 20 k)) (fb! 0.0 (+ 4.65 b) 0.92 0.3 0.2 0.16 (shade c 290))
+    (fb! 0.0 (+ 5.9 b) 0.0 0.7 0.3 0.7 (rgb 252 250 244)) (fb! 0.0 (+ 6.4 b) 0.0 0.92 0.34 0.92 (rgb 252 250 244)) (fb! 0.0 3.9 0.6 0.5 0.18 0.2 (beach-cloth h))
+    (if (< (mod k 3) 2) (do (fb! -0.8 (+ 5.6 b) -0.1 0.22 0.42 0.16 c) (fb! 0.8 (+ 5.6 b) -0.1 0.22 0.42 0.16 c)) (fb! 0.0 (+ 4.7 b) 1.2 0.2 0.14 0.4 (rgb 246 170 70)))
+    (fb! -1.05 3.2 0.5 0.22 0.24 0.8 c) (fb! (+ 1.0 (* 0.15 stir)) 3.4 (+ 0.6 (* 0.2 stir)) 0.22 0.24 0.8 c)))
+(defn rs-lamps! [(x : F32) (y : F32) (z : F32)] : Unit (dotimes [k 3] (let [(lx : F32) (+ x (* 4.6 (f32 (- k 1))))] (fr! lx y z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.45 0.5 0.45 (mix (rgb 232 110 84) (rgb 255 230 160) (i32 (* 150.0 (cz-lamp))))) (cz-glow! lx y z 2.0 (rgb 255 206 120)))))
+(defn rs-draw! [(q : I32)] : Unit
+  (let [k (rs-of q) (x : F32) (rs-x q) (z : F32) (rs-z q) (s : F32) (rs-side q) (y : F32) (rs-floor q) (front : F32) (- z (* s 4.4)) (yaw : F32) (yaw-to 0.0 (- 0.0 s)) (tx1 : F32) (- x 11.0) (tz1 : F32) (- z (* s 2.0)) (ty1 : F32) (+ 2.62 (gnd-y tx1 tz1)) near (< (len2 (- x (gf (g-cam-x))) (- z (gf (g-cam-z)))) 150.0)]
+    (when (seen? x (+ y 5.0) z 16.0)
+      (cz+! (cz-seen-n) 1)
+      ;; an awning in stripes, the name over it, somebody to cook
+      (dotimes [n 9] (fr! (+ x (* 1.6 (f32 (- n 4)))) (+ y 8.3) (- front (* s 0.9)) yaw 0.42 1.0) (fb! 0.0 0.0 0.0 0.8 0.12 1.5 (if (= (bit-and n 1) 0) (rgb 250 244 230) (case (mod k 4) 0 (rgb 214 76 66) 1 (rgb 60 132 150) 2 (rgb 232 164 58) (rgb 110 150 84)))))
+      (fr! x (+ y 11.3) (- front (* s -0.6)) yaw 0.0 1.0) (fb! 0.0 0.0 0.0 6.9 1.25 0.18 (rgb 62 50 52))
+      (when near
+        (ink-line! (str-addr (rs-name k)) 0.0 0.0 0.24 -1.0 0.0 (fmin2 0.17 (/ 12.8 (* 7.0 (f32 (str-len-at (str-addr (rs-name k))))))) (rgb 255 226 150))
+        (rs-cook! k (+ x (* 2.4 (sinf (* 0.3 (sea-sec))))) y (+ z (* s 0.4)) yaw)
+        (rs-lamps! x (+ y 7.3) (- front (* s 1.6)))
+        ;; a pot, steam, a plate on the table when you have been served
+        (fr! (+ x 4.4) (+ y 3.4) (- z (* s 2.4)) 0.0 0.0 1.0) (fb! 0.0 0.5 0.0 0.8 0.5 0.6 (rgb 90 94 104)) (fb! 0.0 1.0 0.0 0.7 0.08 0.52 (rgb 240 180 96))
+        (rs-steam! (+ x 4.4) (+ y 4.6) (- z (* s 2.4)))
+        (dotimes [n 2] (fr! tx1 (- ty1 2.62) (+ tz1 (if (= n 0) -3.2 3.2)) 0.0 0.0 1.0) (fb! 0.0 0.8 0.0 0.8 0.8 0.8 (rgb 176 134 92)))
+        (when (< (now) (cz 166)) (rs-plate! k (+ x -1.0) (+ y 3.4) (- z (* s 2.9))))))))
+(defn rs-steam! [(x : F32) (y : F32) (z : F32)] : Unit
+  (dotimes [k 4] (let [(t : F32) (fract (+ (* 0.0005 (f32 (bit-and (now) 1048575))) (* 0.25 (f32 k))))] (gi! (g-pa) (i32 (* 110.0 (- 1.0 t)))) (fr! (+ x (* 0.5 (sinf (+ (* 5.0 t) (f32 k))))) (+ y (* 3.2 t)) z (* 90.0 t) 0.0 (+ 0.5 t)) (fb! 0.0 0.0 0.0 0.36 0.3 0.36 (rgb 252 252 250)) (gi! (g-pa) 255))))
+(defn rs-plate! [(k : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (do (fr! x y z 0.0 0.0 1.0) (fb! 0.0 0.1 0.0 1.0 0.1 0.8 (rgb 252 250 244))
+      (dotimes [n (+ 2 (mod k 3))] (fb! (- (* 0.5 (f32 (mod n 3))) 0.5) (+ 0.4 (* 0.3 (f32 (/ n 3)))) (* 0.2 (f32 (- (mod n 2) 0))) 0.34 0.24 0.4 (case (mod (+ k n) 5) 0 (rgb 226 150 70) 1 (rgb 240 206 120) 2 (rgb 200 84 60) 3 (rgb 120 168 84) (rgb 236 180 150))))
+      (rs-steam! x (+ y 0.8) z)))
+(defn rs-draw-all! [] : Unit
+  (let [a (isle-ca (gf (g-cam-x))) b (isle-cb (gf (g-cam-z)))]
+    (dotimes [k 9] (let [q (isle-of (+ (- a 1) (mod k 3)) (+ (- b 1) (/ k 3)))] (when (!= q 0) (when (< (len2 (- (rs-x q) (gf (g-cam-x))) (- (rs-z q) (gf (g-cam-z)))) 520.0) (rs-draw! q)))))
+    ;; the hall at home has its name up
+    (when (< (cz-home-r (gf (g-cam-x)) (gf (g-cam-z))) 160.0)
+      (let [(x : F32) (cz-hu 0.0 22.5) (z : F32) (cz-hv 0.0 22.5) (y : F32) (qf (cz-home) (ik-py))]
+        (fr! x (+ y 13.6) z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 6.2 1.3 0.2 (rgb 62 50 52)) (ink-line! (str-addr (rs-name 0)) 0.0 0.0 0.26 -1.0 0.0 0.17 (rgb 255 226 150))
+        (when (< (now) (cz 166)) (when (< (cz-to (cz-hu 9.0 34.0) (cz-hv 9.0 34.0)) 14.0) (rs-plate! 0 (cz-hu 6.0 40.6) (+ y 3.9) (cz-hv 6.0 40.2))))))))

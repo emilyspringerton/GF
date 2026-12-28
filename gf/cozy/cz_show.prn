@@ -114,7 +114,7 @@
       (dotimes [k 6] (let [(w : F32) (* 0.8 (sinf (- (* 0.0034 (f32 (bit-and (now) 1048575))) (* 0.8 (f32 k)))))] (fr! (+ (cz-hu 18.0 -18.0) (* w (* 0.3 (f32 (+ k 1))))) (+ y 31.0) (+ (cz-hv 18.0 -18.0) (+ 1.2 (* 1.6 (f32 k)))) 90.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.82 (- 2.6 (* 0.42 (f32 k))) 0.07 (if (= (bit-and k 1) 0) (rgb 248 190 80) (rgb 250 240 214)))))
       ;; the fire: stones round it, and it is a bigger one after dark
       (dotimes [k 10] (let [(a : F32) (* 0.6283 (f32 k))] (fr! (cz-hu (* 3.3 (cosf a)) (* 3.3 (sinf a))) y (cz-hv (* 3.3 (cosf a)) (* 3.3 (sinf a))) (* 47.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.3 0.0 0.75 0.55 0.6 (if (= (bit-and k 1) 0) (rgb 150 146 140) (rgb 126 122 118)))))
-      (fire! (cz-hu 0.7 0.5) y (cz-hv 0.7 0.5) (+ 1.3 (* 0.9 (cz-lamp)))) (fire! (cz-hu -0.8 -0.4) y (cz-hv -0.8 -0.4) (+ 1.1 (* 0.7 (cz-lamp))))
+      (fire! (cz-hu 0.7 0.5) y (cz-hv 0.7 0.5) (+ (if (< (now) (cz 168)) 3.4 1.3) (* 0.9 (cz-lamp)))) (fire! (cz-hu -0.8 -0.4) y (cz-hv -0.8 -0.4) (+ 1.1 (* 0.7 (cz-lamp))))
       (cz-glow! (cz-hu 0.0 0.0) (+ y 3.0) (cz-hv 0.0 0.0) (+ 9.0 (* 0.8 (sinf (* 7.0 (sea-sec))))) (rgb 255 176 90))
       ;; a light in every hut when it gets dark
       (dotimes [k 4] (let [(u : F32) (case k 0 -43.0 1 43.0 2 -24.0 27.0) (v : F32) (case k 0 18.0 1 17.0 2 -41.0 -40.0)] (cz-glow! (cz-hu u v) (+ y 6.0) (cz-hv u v) 5.0 (rgb 255 204 120))))
@@ -139,7 +139,7 @@
     (dotimes [k 3] (fr! x (+ y 0.12) z (* 30.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.0 0.0 6.2 0.1 3.4 (mix (rgb 86 166 186) (rgb 40 60 110) (i32 (* 170.0 (cz-lamp))))))
     (dotimes [k 5] (let [(a : F32) (+ (* 1.3 (f32 k)) (* 0.05 (sea-sec))) (r : F32) (+ 1.6 (* 0.7 (f32 k)))] (fr! (+ x (* r (cosf a))) (+ y 0.28) (+ z (* r (sinf a))) (* 50.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.0 0.0 0.8 0.05 0.7 (rgb 96 164 86)) (when (= (bit-and k 1) 0) (fb! 0.0 0.3 0.0 0.3 0.26 0.3 (rgb 250 190 210)))))))
 (defn cz-balloon! [] : Unit
-  (let [(x : F32) (cz-hu -46.0 44.0) (z : F32) (cz-hv -46.0 44.0) (y : F32) (gnd-y x z) (sw : F32) (* 1.4 (sinf (* 0.5 (sea-sec)))) (h : F32) (+ 27.0 (* 0.8 (sinf (* 0.7 (sea-sec)))))]
+  (let [(x : F32) (cz-hu -46.0 44.0) (z : F32) (cz-hv -46.0 44.0) (y : F32) (gnd-y x z) (sw : F32) (* 1.4 (sinf (* 0.5 (sea-sec)))) (up : F32) (clamp-f (/ (f32 (- (cz 169) (now))) 4000.0) 0.0 1.0) (h : F32) (+ 27.0 (+ (* 16.0 (town-smooth (fmin2 up (clamp-f (/ (f32 (- 12000 (- (cz 169) (now)))) 3000.0) 0.0 1.0)))) (* 0.8 (sinf (* 0.7 (sea-sec))))))]
     (rod! x y z (+ x sw) (+ y (- h 12.0)) z 0.08 (rgb 90 70 54)) (fr! (+ x sw) (+ y h) z 0.0 0.0 1.0)
     (dotimes [k 5] (let [(w : F32) (case k 0 3.4 1 5.6 2 6.4 3 5.6 3.4)] (fb! 0.0 (- (* 2.5 (f32 k)) 4.0) 0.0 w 1.26 w (if (= (bit-and k 1) 0) (rgb 236 104 92) (rgb 252 226 170)))))
     (fb! 0.0 -11.4 0.0 1.5 1.0 1.5 (rgb 168 122 78)) (dotimes [k 4] (fb! (if (= (bit-and k 1) 0) -1.4 1.4) -7.8 (if (< k 2) -1.4 1.4) 0.05 2.7 0.05 (rgb 90 70 54)))))
@@ -151,12 +151,14 @@
       (let [k (cz (cz-fx i 0)) ms (- (now) (cz (cz-fx i 7))) all (cz (cz-fx i 8))]
         (when (!= k 0)
           (if (>= ms all) (cz! (cz-fx i 0) 0)
-              (let [(t : F32) (* 0.001 (f32 ms)) (fade : F32) (fmin2 1.0 (/ (f32 (- all ms)) 500.0)) (g : F32) (if (= k 3) -4.0 0.0) (sway : F32) (if (= k 1) (* 0.7 (sinf (+ (* 2.0 t) (f32 i)))) 0.0) (d : F32) (if (= k 1) (- 1.0 (* 0.12 t)) 1.0)
+              (let [(t : F32) (* 0.001 (f32 ms)) (fade : F32) (fmin2 1.0 (/ (f32 (- all ms)) 500.0)) (g : F32) (case k 3 -4.0 6 -9.0 0.0) (sway : F32) (if (= k 1) (* 0.7 (sinf (+ (* 2.0 t) (f32 i)))) 0.0) (d : F32) (if (= k 1) (- 1.0 (* 0.12 t)) 1.0)
                     (x : F32) (+ (cf0 (cz-fx i 1)) (+ sway (* (* d t) (cf0 (cz-fx i 4))))) (y : F32) (+ (cf0 (cz-fx i 2)) (+ (* t (* d (cf0 (cz-fx i 5)))) (* g (* t t)))) (z : F32) (+ (cf0 (cz-fx i 3)) (* (* d t) (cf0 (cz-fx i 6))))]
                 (gi! (g-pa) (max-i 8 (i32 (* 250.0 fade))))
                 (case k
                   1 (do (fr! x y z (* 60.0 t) 0.3 1.0) (fb! 0.0 0.0 0.0 0.15 0.03 0.15 (rgb 255 255 252)) (fb! 0.0 -0.12 0.0 0.02 0.12 0.02 (rgb 196 176 140)))
                   2 (do (fr! x y z (+ 180.0 (gf (g-cam-yaw))) 0.0 0.42) (fb! -0.42 0.36 0.0 0.44 0.4 0.2 (rgb 240 92 110)) (fb! 0.42 0.36 0.0 0.44 0.4 0.2 (rgb 240 92 110)) (fb! 0.0 -0.1 0.0 0.6 0.36 0.2 (rgb 240 92 110)) (fb! 0.0 -0.6 0.0 0.26 0.3 0.2 (rgb 240 92 110)))
+                  6 (do (fr! x y z (* 400.0 t) t 1.0) (fb! 0.0 0.0 0.0 0.34 0.3 0.3 (rgb 255 250 232)) (fb! 0.24 0.2 0.0 0.24 0.22 0.24 (rgb 255 232 170)))
+                  7 (do (gi! (g-pa) (i32 (* 120.0 fade))) (fr! x y z (* 80.0 t) 0.0 (+ 0.8 t)) (fb! 0.0 0.0 0.0 0.7 0.6 0.7 (rgb 250 252 252)))
                   (do (fr! x y z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.14 0.14 0.14 (rgb 214 242 250)))))))))
     (gi! (g-pa) 255)
     ;; the float, and the line to it
@@ -176,4 +178,4 @@
 (defn cz-draw! [] : Unit
   (do (cz! (cz-seen-n) 0)
       (when (< (cz-home-r (gf (g-cam-x)) (gf (g-cam-z))) 520.0) (cz-village!) (cz-garden-draw!) (cz-lies!) (dotimes [i 5] (cz-neighbour! i)))
-      (cz-air!)))
+      (rs-draw-all!) (fl-draw!) (cz-air!)))

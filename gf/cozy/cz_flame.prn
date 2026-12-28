@@ -1,0 +1,67 @@
+;; gf/cozy/cz_flame.prn -- the flamethrower. (Founder, 2026-12-28, of the cozy game: "Fuck it. Let's add a flamethrower.")
+;; Fidget made it, for marshmallows. It hurts nobody and nothing: grass is black for a minute and green again, dandelions go off like popcorn, the fire gets
+;; bigger, the balloon goes up, the sea steams, and whoever stands in front of it holds out a stick.
+;; Held: Q, a gamepad's right trigger, the page's button (sp-cozy-flame). words: 162 the page's button, 163 it is on, 164 since when, 165 until when it is in his hands, 167 when it was last said, 168 until when the fire roars, 169 .. the balloon is up, 170 171 scratch (cz_folk)
+;; kept: 102 he has had it in his hands. 1240..1287: 16 burnt places: x, z, when
+
+(defn sp-cozy-flame [(on : I32)] : Unit (cz! 162 on))
+(defn fl-on? [] : Bool (!= (cz 163) 0))
+(defn fl-reach [] : F32 21.0)
+(defn fl-x [] : F32 (+ (p-x 0) (* 4.4 (fwd-x (p-yaw 0))))) (defn fl-y [] : F32 (+ (p-y 0) 4.5)) (defn fl-z [] : F32 (+ (p-z 0) (* 4.4 (fwd-z (p-yaw 0)))))
+;; is (x, z) in it, or something r wide there?
+(defn fl-at? [(x : F32) (z : F32) (r : F32)] : Bool
+  (let [(dx : F32) (- x (p-x 0)) (dz : F32) (- z (p-z 0)) (a : F32) (+ (* dx (fwd-x (p-yaw 0))) (* dz (fwd-z (p-yaw 0)))) (o : F32) (fabs (- (* dx (fwd-z (p-yaw 0))) (* dz (fwd-x (p-yaw 0)))))]
+    (and (and (> a 1.0) (< a (+ 4.4 (+ r (fl-reach))))) (< o (+ r (+ 1.0 (* 0.2 a)))))))
+;; one thing said at a time, and not the same thing over and over: 18 somebody holds out a marshmallow, 19 popcorn, 20 the garden, 21 the fire, 22 the balloon, 23 steam, 24 a tree, 25 people, 26 the first time
+(defn fl-say! [(ev : I32) (a : I32) (b : I32)] : Unit      ; (1290..: until when each has been said often enough)
+  (when (and (>= (now) (cz 167)) (>= (now) (cz (+ 1272 ev)))) (cz! 167 (+ (now) 1900)) (cz! (+ 1272 ev) (+ (now) 11000)) (cz-say! ev a b 0)))
+(defn fl-touch! [] : Unit
+  (let [(ex : F32) (+ (p-x 0) (* 17.0 (fwd-x (p-yaw 0)))) (ez : F32) (+ (p-z 0) (* 17.0 (fwd-z (p-yaw 0)))) (wet : F32) (water-y ex ez)]
+    (dotimes [i 5] (when (fl-at? (cf0 (cz-nb i 1)) (cf0 (cz-nb i 3)) 1.2) (when (>= (now) (cz 167)) (cz-comfort! 25) (cf0! (cz-nb i 7) (yaw-to (- (p-x 0) (cf0 (cz-nb i 1))) (- (p-z 0) (cf0 (cz-nb i 3))))) (cz! (cz-talk) (+ i 1))) (cz! (cz-nb i 8) (+ (now) 5000)) (fl-say! 18 i (cz (cz-line)))))
+    (dotimes [i 32]
+      (when (not (cz-th-gone? i))
+        (let [(x : F32) (cf0 (cz-th i 1)) (y : F32) (cf0 (cz-th i 2)) (z : F32) (cf0 (cz-th i 3))]
+          (when (and (fl-at? x z 0.6) (< (fabs (- y (p-y 0))) 6.0))
+            (cz-th-take! i) (dotimes [k 9] (cz-puff! 6 x (+ y 1.6) z (- (* 6.0 (rrf)) 3.0) (+ 5.0 (* 4.0 (rrf))) (- (* 6.0 (rrf)) 3.0) (+ 900 (rr 500)))) (cz-comfort! 20) (snd-ui! 68) (fl-say! 19 0 0)))))
+    (when (fl-at? (cz-hu 0.0 0.0) (cz-hv 0.0 0.0) 2.0) (cz! 168 (+ (now) 7000)) (fl-say! 21 0 0))
+    (when (and (>= (cz-stage) 6) (fl-at? (cz-hu -46.0 44.0) (cz-hv -46.0 44.0) 5.0)) (cz! 169 (+ (now) 12000)) (fl-say! 22 0 0))
+    (when (fl-at? (cz-hu 1.5 -34.0) (cz-hv 1.5 -34.0) 9.0) (fl-say! 20 0 0))
+    (dotimes [i (be-n)] (when (= (be i (b-kind)) 3) (when (fl-at? (bf i (b-x)) (bf i (b-z)) 1.0) (fl-say! 25 0 0))))
+    (when (>= (cz-tree-by) 0) (when (fl-at? (tbf (cz-tree-by) 0) (tbf (cz-tree-by) 2) 1.5) (fl-say! 24 0 0)))
+    (if (> wet -900.0)
+        (do (dotimes [k 3] (cz-puff! 7 (+ ex (- (* 5.0 (rrf)) 2.5)) (+ wet 0.4) (+ ez (- (* 5.0 (rrf)) 2.5)) (- (rrf) 0.5) (+ 3.0 (* 2.0 (rrf))) (- (rrf) 0.5) (+ 900 (rr 700)))) (fl-say! 23 0 0))
+        ;; a burnt place, unless there is one there already
+        (let [old 0 near false]
+          (dotimes [k 16] (let [at (+ 1240 (* k 3))] (when (< (cz (+ at 2)) (cz (+ 1242 (* old 3)))) (set! old k)) (when (and (!= (cz (+ at 2)) 0) (< (len2 (- (cf0 at) ex) (- (cf0 (+ at 1)) ez)) 3.0)) (set! near true) (cz! (+ at 2) (now)))))
+          (when (not near) (cf0! (+ 1240 (* old 3)) ex) (cf0! (+ 1241 (* old 3)) ez) (cz! (+ 1242 (* old 3)) (max-i 1 (now))))))))
+(defn fl-tick! [] : Unit
+  (let [want (and (or (!= (cz 162) 0) (or (key-down? (kc-q)) (> (any-trigger 8) 0.25))) (and (= (cz (cz-demo)) 0) (and (= (cz (cz-sleep-at)) 0) (and (= (cz (cz-rod)) 0) (and (not (driving?)) (not (swimming?)))))))]
+    (if (not want) (cz! 163 0)
+        (do
+          (when (= (cz 163) 0) (cz! 163 1) (cz! 164 (now)) (when (= (cz 102) 0) (cz! 102 1) (cz! 167 (+ (now) 4200)) (cz-say! 26 0 0 0)))
+          (cz! 165 (+ (now) 2500))
+          (ri! (rw-bite-ms) (- (now) 120))      ; he looks where it goes, with his mouth open
+          (when (= (mod (now) 192) 0) (snd-ui! 66))
+          (when (and (= (mod (now) 160) 0) (> (- (now) (cz 164)) 220)) (fl-touch!))))))
+
+(defn fl-draw! [] : Unit
+  (do
+    (dotimes [k 16]
+      (let [at (+ 1240 (* k 3)) born (cz (+ at 2)) age (- (now) born) (x : F32) (cf0 at) (z : F32) (cf0 (+ at 1))]
+        (when (and (!= born 0) (< age 45000))
+          (gi! (g-pa) (clamp-i (/ (- 45000 age) 120) 0 190))
+          (dotimes [n 3] (let [(a : F32) (* 2.1 (f32 (+ n k))) (px : F32) (+ x (* 1.5 (cosf a))) (pz : F32) (+ z (* 1.5 (sinf a)))] (fr! px (+ 0.05 (gnd-y px pz)) pz (* 41.0 (f32 (+ n k))) 0.0 1.0) (fb! 0.0 0.0 0.0 (- 2.3 (* 0.4 (f32 n))) 0.05 (- 1.9 (* 0.3 (f32 n))) (rgb 44 38 34))))
+          (gi! (g-pa) 255))))
+    (when (and (< (now) (cz 165)) (= (cz (cz-demo)) 0))
+      (let [(yaw : F32) (p-yaw 0) (x : F32) (p-x 0) (y : F32) (p-y 0) (z : F32) (p-z 0)]      ; two bottles on his back, a pipe past his cheek
+        (fr! x (+ y 2.9) z yaw 0.2 1.0) (dotimes [e 2] (let [(s : F32) (if (= e 0) -0.62 0.62)] (fb! s 0.7 -0.8 0.44 1.0 0.44 (rgb 214 66 52)) (fb! s 1.8 -0.8 0.2 0.16 0.2 (rgb 190 194 200)))) (fb! 0.0 0.5 -0.8 1.1 0.12 0.5 (rgb 90 66 48))
+        (rod! (+ x (* 0.9 (right-x yaw))) (+ y 3.7) (+ z (* 0.9 (right-z yaw))) (fl-x) (fl-y) (fl-z) 0.16 (rgb 96 100 108))
+        (fr! (fl-x) (fl-y) (fl-z) yaw 0.0 1.0) (fb! 0.0 0.0 0.0 0.3 0.3 0.4 (rgb 60 62 70)) (fb! 0.0 0.0 0.5 0.12 0.12 0.12 (rgb 120 190 255))))
+    (when (fl-on?)
+      (let [(yaw : F32) (p-yaw 0) (far : F32) (* (fl-reach) (fmin2 1.0 (/ (f32 (- (now) (cz 164))) 260.0)))]
+        (dotimes [k 26]
+          (let [(t : F32) (fract (+ (* 0.0026 (f32 (bit-and (now) 1048575))) (* 0.0385 (f32 k)))) h (h32 (+ (* k 77) (/ (+ (now) (* 15 k)) 385))) (u : F32) (* 0.01 (f32 (- (umod h 200) 100))) (w : F32) (* 0.01 (f32 (- (umod (ushr h 9) 200) 100))) (d : F32) (* far t) (o : F32) (* t 2.6)]
+            (gi! (g-pa) (i32 (* 235.0 (- 1.0 (* 0.75 t)))))
+            (fr! (+ (fl-x) (+ (* d (fwd-x yaw)) (* (* o u) (right-x yaw)))) (+ (- (fl-y) (* 2.4 (* t t))) (* o (* 0.6 w))) (+ (fl-z) (+ (* d (fwd-z yaw)) (* (* o u) (right-z yaw)))) (+ (* 200.0 u) (* 300.0 t)) (* 2.0 w) (+ 0.35 (* 1.9 t)))
+            (fb! 0.0 0.0 0.0 0.62 0.62 0.62 (cond (< t 0.18) (rgb 255 246 190) (< t 0.5) (rgb 255 196 70) (< t 0.8) (rgb 250 126 40) :else (rgb 150 84 70))) (gi! (g-pa) 255)))
+        (dotimes [n 5] (glow! (+ (fl-x) (* 6.0 (fwd-x yaw))) (fl-y) (+ (fl-z) (* 6.0 (fwd-z yaw))) (* 7.0 (- 1.0 (* 0.19 (f32 n)))) (rgb 255 176 90) (+ 5 (i32 (* (f32 (+ 8 (* 4 n))) (cz-night))))))))))

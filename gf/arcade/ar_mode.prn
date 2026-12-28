@@ -74,6 +74,10 @@
 (defn mod-cmd! [] : Unit (when (arv-live?) (if (!= (gi (g-ar-demo)) 0) (ard-cmd!) (arv-cmd!))))
 (defn mod-camera! [(alpha : F32)] : Bool (if (and (arv-live?) (!= (gi (g-ar-demo)) 0)) (do (ard-camera! alpha) true) (arv-camera! alpha)))
 
+;; what a mode puts on an island of its own (ar_isles.prn isle-build!); and where nothing may grow for it
+(defn isle-more! [(q : I32)] : Unit unit)
+(defn isle-more-room? [(q : I32) (x : F32) (z : F32)] : Bool false)
+
 ;; ---- the hooks -------------------------------------------------------------------------------------------------------------------------------------
 (defn mod-init! [] : Unit (do (md-load!) (cb-load!) (fleet-load!) (ac-build!) (gi! (g-ar-on) 0) (ri! (rw-on) 0) (ri! (rw-car) -1)))
 (defn mod-active? [] : Bool (arv-live?))

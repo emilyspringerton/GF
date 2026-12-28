@@ -70,9 +70,9 @@
   (do (set! stick-id -1) (set! lx 0.0) (set! ly 0.0) (knob!) (class! "stick" "live" false)
       (js/set! (js/get (el "stick") "style") "translate" "none")
       (set! look-id -1) (set! chord false) (set! held (js/obj))
-      (class! "btn-run" "down" false) (class! "btn-do" "down" false) (class! "btn-jump" "down" false) 
+      (class! "btn-run" "down" false) (class! "btn-do" "down" false) (class! "btn-flame" "down" false) (class! "btn-jump" "down" false) 
       (when (not (js/null? x))
-        (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0)
+        (do (js/call x "sp_blur") (js/call x "sp_run" 0) (js/call x "sp_pad_gone" 0) (js/call x "sp_cozy_flame" 0)
             (js/call x "sp_cam_hold" 0) (js/call x "sp_cam_steer" 0) (js/call x "sp_cam_run" 0)))))
 
 (defn go-home! [] : Unit
@@ -231,6 +231,7 @@
 (defn act! [(k : String) (on : Bool)] : Unit
   (cond (= k "jump") (js/call x "sp_key" 32 (if on 1 0))
         (= k "do") (when on (js/call x "sp_cozy_press"))
+        (= k "flame") (js/call x "sp_cozy_flame" (if on 1 0))
         (= k "run") (js/call x "sp_run" (if on 1 0))
         :else unit))
 (defn on-act-down [(e : Any)] : Unit
@@ -329,7 +330,7 @@
     (on! "btn-quit" "click" (callback on-quit))
     (on! "set-look" "input" (callback on-look-speed))
     (on! "sheet" "click" (callback on-pick))
-    (hold! "btn-jump") (hold! "btn-do") (hold! "btn-run")
+    (hold! "btn-jump") (hold! "btn-do") (hold! "btn-flame") (hold! "btn-run")
     (on! "zone-stick" "pointerdown" (callback on-stick-down)) (on! "zone-stick" "pointermove" (callback on-stick-move))
     (on! "zone-stick" "pointerup" (callback on-stick-up)) (on! "zone-stick" "pointercancel" (callback on-stick-up))
     (on! "zone-look" "pointerdown" (callback on-look-down)) (on! "zone-look" "pointermove" (callback on-look-move))

@@ -89,9 +89,9 @@
         (len2 (- x (- (+ ax (* dx t)) (* (/ dz l) bow))) (- z (+ (+ az (* dz t)) (* (/ dx l) bow)))))))
 ;; is something put down at (x, z)?
 (defn iq-taken? [(q : I32) (x : F32) (z : F32) (room : F32)] : Bool
-  (or (and (> (qi q (ik-pads)) 0) (< (len2 (- x (qf q (ik-px))) (- z (qf q (ik-pz)))) (+ (qf q (ik-pr)) room)))
+  (or (isle-more-room? q x z) (or (and (> (qi q (ik-pads)) 0) (< (len2 (- x (qf q (ik-px))) (- z (qf q (ik-pz)))) (+ (qf q (ik-pr)) room)))
       (or (and (< x (+ (+ (qf q (ik-jx1)) 16.0) room)) (< (fabs (- z (qf q (ik-jz)))) (+ 9.0 room)))
-          (and (= (qi q (ik-kind)) 3) (and (< (fabs (- x (qf q (ik-sx)))) (+ 18.0 room)) (< (fabs (- z (qf q (ik-sz)))) (+ 66.0 room)))))))
+          (and (= (qi q (ik-kind)) 3) (and (< (fabs (- x (qf q (ik-sx)))) (+ 18.0 room)) (< (fabs (- z (qf q (ik-sz)))) (+ 66.0 room))))))))
 (defn iq-pad! [(q : I32) (x : F32) (z : F32) (r : F32) (up : F32)] : Unit
   (let [(y : F32) (+ (iq-wild q x z) up)] (qf! q (ik-px) x) (qf! q (ik-pz) z) (qf! q (ik-pr) r) (qf! q (ik-py) y) (qi! q (ik-pads) 1)))
 (defn tau [] : F32 6.2831853)
@@ -309,7 +309,7 @@
       6 (do (rf! (gr-base) 0.0) (tw-loot! 1 (qf q (ik-x)) (+ (iq-land q (qf q (ik-x)) (qf q (ik-z))) 1.0) (qf q (ik-z)) 1))
       unit)
     ;; washed up, or left behind, under a tree
-    (rf! (gr-base) 0.0)
+    (rf! (gr-base) 0.0) (isle-more! q)
     (let [left (if (or (= kind 3) (= kind 5)) 0 3)]
       (dotimes [k 60]
         (when (and (> left 0) (or (< k 12) (= left 3)))

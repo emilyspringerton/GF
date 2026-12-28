@@ -22,7 +22,7 @@
     (when (!= (cz (cz-magic)) (cz-magic-is)) (cz-fresh!))
     (gi! (g-who) 0) (ar-start! 0)
     (zero-words! (be-at 0 0) (* 96 64)) (zero-words! (fxa 0 0) (* 96 12)) (zero-words! 3317760 768) (zero-words! 3321856 768) (zero-words! (rw-base) 1024)
-    (zero-words! (cz-at (cz-kept)) 1100)
+    (zero-words! (cz-at (cz-kept)) 1170)
     (ri! (rw-rng) (+ 1540483477 (* 7919 (cz (cz-day))))) (ri! (rw-on) 1) (ri! (rw-calm) 3) (ri! (rw-god) 1) (ri! (rw-max-hp) 100) (ri! (rw-ult) -1) (ri! (rw-car) -1) (ri! (rw-aim) -1) (ri! (rw-prey) -1) (ri! (rw-touch) 1) (ri! (rw-phase) 1)
     (nu-begin! 1) (town-begin! (cz-town-seed) 0)
     (dotimes [k (min-i 24 (cz (cz-dug-n)))] (store32! (dug-at k) (cz (+ (cz-dug) k)))) (cz! (cz-dug-n) (min-i 24 (cz (cz-dug-n)))) (ri! (is-dug-n) (cz (cz-dug-n)))
@@ -123,6 +123,7 @@
 (defn sp-moving [] : I32 (abi 0 (ab-st)))
 (defn sp-t-plain [(on : I32)] : Unit (gi! (g-ar-plain) on))
 (defn sp-t-free [(x : F32) (y : F32) (z : F32) (h : F32)] : I32 (b2i (arw-free? x (+ y (gnd-y x z)) z h)))
+(defn sp-t-face [(yaw : F32)] : Unit (do (gf! (g-arv-hyaw) yaw) (set-p-yaw! 0 yaw)))
 (defn sp-t-cz [(k : I32)] : I32 (cz k))
 (defn sp-t-czf [(k : I32)] : F32 (cf0 k))
 (defn sp-t-cz-set [(k : I32) (v : I32)] : Unit (cz! k v))
@@ -131,12 +132,12 @@
 (defn sp-t-home [(k : I32)] : F32 (qf (cz-home) k))
 (defn sp-t-water? [] : I32 (b2i (cz-water?)))
 ;; 0 what the button would do, 1 to which, 2 the day, 3 minutes, 4 how snug, 5 events, 6..9 the last one, 10..19 what you carry, 20..24 friends, 25 how far into sleep (0 awake, ms), 26 the float, 27 swimming, 28 in something, 29 whom you talk to (+ 1; 0 when he is
-;; out of earshot), 30 the village, 31 fires near, 32 how much night (0..1000), 33 the island you are on (its kind + 1), 34 sitting, 35..39 what each would like, 40..44 how many, 45..49 had today, 50 met
+;; out of earshot), 30 the village, 31 fires near, 32 how much night (0..1000), 33 the island you are on (its kind + 1), 34 sitting, 35..39 what each would like, 40..44 how many, 45..49 had today, 50 met, 51 different places eaten at, 52 the flame is on
 (defn sp-cozy [] : I32
   (let [t (cz (cz-talk))]
     (dotimes [k 5] (do (cz! (+ 1335 k) (cz-want k)) (cz! (+ 1340 k) (cz-want-n k)) (cz! (+ 1345 k) (cz (+ (cz-gave) k))) (cz! (+ 1320 k) (cz (+ (cz-friend) k)))))
     (dotimes [k 10] (cz! (+ 1310 k) (cz-have k)))
     (cz! 1300 (cz (cz-near))) (cz! 1301 (cz (cz-near-n))) (cz! 1302 (cz (cz-day))) (cz! 1303 (cz-minutes)) (cz! 1304 (cz (cz-snug))) (dotimes [k 5] (cz! (+ 1305 k) (cz (+ (cz-ev-k) k))))
     (cz! 1325 (if (= (cz (cz-sleep-at)) 0) 0 (max-i 1 (- (now) (cz (cz-sleep-at)))))) (cz! 1326 (cz (cz-rod))) (cz! 1327 (b2i (swimming?))) (cz! 1328 (b2i (driving?)))
-    (cz! 1329 (if (and (> t 0) (< (cz-to (cf0 (cz-nb (- t 1) 1)) (cf0 (cz-nb (- t 1) 3))) 15.0)) t 0)) (cz! 1330 (cz-stage)) (cz! 1331 (i32 (cz-to (cz-hu 0.0 0.0) (cz-hv 0.0 0.0)))) (cz! 1332 (i32 (* 1000.0 (cz-night)))) (cz! 1333 (+ 1 (isle-kind-here))) (cz! 1334 (cz (cz-sits))) (cz! 1350 (cz (cz-met)))
+    (cz! 1329 (if (and (> t 0) (< (cz-to (cf0 (cz-nb (- t 1) 1)) (cf0 (cz-nb (- t 1) 3))) 15.0)) t 0)) (cz! 1330 (cz-stage)) (cz! 1331 (i32 (cz-to (cz-hu 0.0 0.0) (cz-hv 0.0 0.0)))) (cz! 1332 (i32 (* 1000.0 (cz-night)))) (cz! 1333 (+ 1 (isle-kind-here))) (cz! 1334 (cz (cz-sits))) (cz! 1350 (cz (cz-met))) (cz! 1351 (cz (cz-ate-n))) (cz! 1352 (cz 163))
     (cz-at 1300)))
