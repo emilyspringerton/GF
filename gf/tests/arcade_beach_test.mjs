@@ -43,6 +43,20 @@ for (let m = 0; m < 4; m++) { const g = game(2).go(m, 38, 104); g.tick(700); con
 // ---- a night of it, with the horde and all: the dead still find room, and it still draws in time ----
 { const g = game(4).go(3, 32, 100); g.x.sp_t_r_set(177, 0); let least = 99, most = 0; for (let k = 0; k < 60; k++) { g.tick(150); let z = 0; for (let i = 0; i < N; i++) if ([1, 8, 9].includes(g.x.sp_t_be(i, KIND))) z++; most = Math.max(most, z); least = Math.min(least, g.free()); } ok(most >= 8, `the horde comes as well: ${most} at once, never fewer than ${least} places left`); }
 for (let m = 0; m < 4; m++) { const g = game(1).go(m, 24, 104); g.tick(700); for (let k = 0; k < 20; k++) g.frame(); const t = performance.now(); for (let k = 0; k < 60; k++) g.frame(); const ms = (performance.now() - t) / 60; ok(ms < 30, `${NAMES[m]}: ${ms.toFixed(1)} ms a picture`); }
+// ---- what there is to hear (ar_beach_sound.prn; the page makes the sound) ----
+{ const ear = (g) => { const a = new Int32Array(g.x.memory.buffer, g.x.sp_ear(), 16); return { surf: a[0], side: a[1], up: a[2], talk: a[3], drums: a[5], loud: a[6], at: a[8], stage: a[9] }; };
+  // everything that was posted while f runs: id -> how often
+  const heard = (g, n) => { const got = {}; let seen = g.x.sp_snd_head(); for (let k = 0; k < n; k++) { g.tick(1); const head = g.x.sp_snd_head(), m = new Int32Array(g.x.memory.buffer, g.x.sp_snd_addr(), 256); for (; seen < head; seen++) { const id = m[(seen & 63) * 4]; got[id] = (got[id] ?? 0) + 1; } } return got; };
+  const look = (g, yaw) => { g.x.sp_t_look(yaw, -8, 9000); for (let k = 0; k < 30; k++) g.frame(); return ear(g); };
+  { const g = game(1).go(0, 40, 165); g.tick(700); const e = look(g, 0), w = look(g, 180), in_ = look(g, 270); ok(e.surf > 700 && e.side * w.side < 0 && Math.abs(e.side) > 150 && Math.abs(in_.side) < Math.abs(e.side), `the surf is loud at the water (${e.surf}), and on the side the water is on (${e.side}, ${w.side})`);
+    const ups = []; for (let k = 0; k < 120; k++) { g.tick(12); ups.push(ear(g).up); } ok(Math.min(...ups) < 60 && Math.max(...ups) > 700, 'waves come and go'); ok(e.talk > 60, `people talk (${e.talk})`); }
+  { const g = game(1).go(0, -60, 20); g.tick(600); const a = look(g, 270).surf; const f = game(1).go(0, -300, 20); f.tick(300); const b = look(f, 270); ok(a > 60 && a < 500 && b.surf === 0 && b.talk === 0, `quieter a street away (${a}), and gone from the middle of town`); }
+  { const g = game(1).go(2, 34, 66); g.tick(700); const e = look(g, 0); ok(e.drums === 31 && e.loud > 300 && e.at === g.x.sp_t_r(21) % 2400 && e.stage > 0, `five drummers (${e.drums}), ${e.loud} loud, and the stage behind them (${e.stage})`);
+    const Z0 = g.bz * 208 + 40; g.x.sp_t_zombie(0, 0, g.shore + 34, Z0 + 14); g.x.sp_t_zombie(0, 0, g.shore + 34, Z0 - 14); const got = heard(g, 90); const q = ear(g); ok(q.drums !== 31 && (got[57] ?? 0) >= 1 && (got[57] ?? 0) <= 5, `the dead come: the drumming breaks off (${q.drums}), and ${got[57]} shriek`); }
+  { const g = game(1).go(1, 24, 104); g.tick(700); look(g, 270); const got = heard(g, 1300 * 20 / 16); ok(got[53] >= 34 && got[53] <= 42, `two games of volleyball: ${got[53]} hits in twenty rounds`); }
+  { const g = game(1).go(3, 30, 110); g.tick(700); look(g, 0); const got = heard(g, 60000 / 16); ok(got[54] >= 40 && got[54] <= 110 && got[56] >= 2 && got[56] <= 12 && got[52] >= 2 && got[52] <= 20, `a minute of Muscle Beach: iron ${got[54]}, dropped ${got[55] ?? 0}, cheers ${got[56]}, gulls ${got[52]}`);
+    const v = crowd(g).find((q) => q.role === 27); g.x.sp_t_zombie(0, 0, g.shore + v.x - 8, v.z); ok((heard(g, 90)[58] ?? 0) === 1, 'the lifeguard blows his whistle, once'); }
+  { const g = game(1, 0); g.tick(400); const e = ear(g); ok(e.surf + e.talk + e.drums + e.stage === 0, 'no sea, no sound of it'); } }
 // ---- and nowhere else ----
 { const g = game(1, 0); g.tick(600); ok(crowd(g).length === 0, 'no beach, nobody on it'); }
 console.log(`arcade_beach_test: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

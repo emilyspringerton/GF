@@ -112,7 +112,7 @@
 (defn killed-here? [(id : I32)] : Bool (let [hit false] (dotimes [k 64] (when (= (fs (+ (bh-dead) k)) id) (set! hit true))) hit))
 (defn beach-tick! [] : Unit
   (when (and (> (ri (tw-coast)) 0) (and (>= (now) (fs (bh-ms))) (> (p-x 0) (- (rf (tw-shore)) 190.0))))
-    (fs! (bh-ms) (+ (now) 64))
+    (fs! (bh-ms) (+ (now) 64)) (beach-noise!)
     (let [n 0 free 0]
       (dotimes [i (be-n)]
         (cond (= (be i (b-kind)) 0) (set! free (+ free 1))
@@ -150,7 +150,7 @@
       (let [(best : F32) 36.0 f -1 bang (and (> (p-is-shooting 0) 0) (< (be-hero i) 60.0))]
         (dotimes [j (be-n)] (when (live? j) (when (and (!= (be j (b-kind)) 3) (and (!= (be j (b-side)) 1) (< (be-dist j x z) best))) (set! best (be-dist j x z)) (set! f j))))
         (when (or bang (>= f 0))
-          (when (>= (now) (be i (b-panic))) (fs! (bh-panics) (+ 1 (fs (bh-panics)))))
+          (when (>= (now) (be i (b-panic))) (fs! (bh-panics) (+ 1 (fs (bh-panics)))) (beach-cry! i))
           (let [(ax : F32) (- x (if (>= f 0) (bf f (b-x)) (p-x 0))) (az : F32) (- z (if (>= f 0) (bf f (b-z)) (p-z 0))) (l : F32) (fmax2 0.5 (len2 ax az))]
             (be! i (b-panic) (+ (now) (+ 2600 (rr 2600))))
             (bf! i (b-gx) (clamp-f (+ x (* 26.0 (/ ax l))) (beach-x -8.0) (beach-x 56.0))) (bf! i (b-gz) (+ z (* 60.0 (if (> az 0.0) 1.0 -1.0))))))))

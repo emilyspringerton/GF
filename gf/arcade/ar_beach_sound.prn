@@ -1,0 +1,72 @@
+;; gf/arcade/ar_beach_sound.prn -- what the beach (ar_beach.prn) sounds like from where you stand. As with everything else here the wasm makes no sound:
+;; it says what is to be heard, and the page makes it (shankphone/host/sh_beach.prn).
+;;
+;; What goes on and on is sp_ear, 16 numbers, afresh every picture (thousandths, but for 5 and 7):
+;;   0 the surf, 1 from which side, 2 how far up the sand this wave is
+;;   3 people talking, 4 from which side
+;;   5 who is drumming (a bit for each of the five), 6 how loud, 7 from which side, 8 where in the bar they are, in ms of 2400
+;;   9 the stage, 10 from which side, 11 where in its tune it is, in ms of 9600
+;; What happens once goes into the ring with the rest (snd-at!): 52 a gull, 53 a volleyball, 54 iron on iron, 55 iron on the floor, 56 a cheer, 57 a shriek, 58 the lifeguard's whistle
+;;
+;; They are what the people do: a drummer who runs stops drumming, a ball nobody is under makes no sound. The drums, the hands on them, the feet of whoever
+;; dances and the stage keep one time, a hundred to the minute, off the game's own clock.
+
+(defn ear-at [] : I32 5242792)      ; 0x4FFFA8, sixteen words: after who was killed here (fs 42..105)
+(defn ear! [(k : I32) (v : I32)] : Unit (store32! (+ (ear-at) (shl k 2)) v))
+(defn ear-shriek [] : I32 122) (defn ear-whistle [] : I32 123)      ; (fs) not again before
+;; from which side something at (x, z) is, -1 to 1, closer to the middle the nearer it is
+(defn ear-side [(x : F32) (z : F32)] : F32
+  (let [(dx : F32) (- x (gf (g-cam-x))) (dz : F32) (- z (gf (g-cam-z))) (d : F32) (len2 dx dz)] (clamp-f (/ (+ (* dx (gf (g-cam-cy))) (* dz (gf (g-cam-sy)))) (+ d 14.0)) -1.0 1.0)))
+(defn ear-near [(x : F32) (z : F32) (half : F32)] : F32 (let [(q : F32) (/ (len2 (- x (gf (g-cam-x))) (- z (gf (g-cam-z)))) half)] (/ 1.0 (+ 1.0 (* q q)))))
+(defn mil [(v : F32)] : I32 (i32 (* 1000.0 v)))
+;; how far up the sand the water comes: two sets of waves, seven seconds and eleven apart
+(defn swell [] : F32
+  (let [(t : F32) (sea-sec) (a : F32) (fmax2 0.0 (sinf (* 0.8727 t))) (b : F32) (fmax2 0.0 (sinf (+ 1.0 (* 0.5712 t))))] (fmin2 1.0 (+ (* 0.75 (* a a)) (* 0.5 (* b b))))))
+(defn drums-here? [(i : I32)] : Bool (and (= (be i (b-ally)) 29) (and (= (be i (b-act)) 0) (and (= (be i (b-dead)) 0) (< (bf i (b-moved)) 0.03)))))
+
+(defn sp-ear [] : I32
+  (do
+    (dotimes [k 16] (ear! k 0))
+    (when (and (rw-on?) (and (> (ri (tw-coast)) 0) (> (gf (g-cam-x)) (- (rf (tw-shore)) 260.0))))
+      (let [(deep : F32) (if (under?) 0.12 1.0) (cx : F32) (gf (g-cam-x)) (cz : F32) (gf (g-cam-z)) (line : F32) (+ (rf (tw-shore)) 52.0)
+            ;; the waterline is a long thing: as loud as its nearest bit, from all of that side. Out at sea there is little of it left, but never nothing
+            (off : F32) (/ (- line cx) (if (< cx line) 62.0 48.0)) (surf : F32) (/ 1.0 (+ 1.0 (* off off)))
+            (talk : F32) 0.0 (side : F32) 0.0 bits 0 (dx : F32) 0.0 (dz : F32) 0.0]
+        (ear! 0 (mil (* deep (if (< cx line) (if (< surf 0.03) 0.0 surf) (fmax2 0.22 surf))))) (ear! 1 (mil (* 0.75 (ear-side line cz)))) (ear! 2 (mil (swell)))
+        (dotimes [i (be-n)]
+          (when (and (beach-one? i) (and (= (be i (b-dead)) 0) (= (be i (b-act)) 0)))
+            (let [(g : F32) (ear-near (bf i (b-x)) (bf i (b-z)) 20.0)]
+              (when (!= (be i (b-ally)) 28) (set! talk (+ talk g)) (set! side (+ side (* g (ear-side (bf i (b-x)) (bf i (b-z)))))))
+              (when (drums-here? i) (set! bits (bit-or bits (shl 1 (- (id-spot (be i (b-spot))) 8)))) (set! dx (bf i (b-x))) (set! dz (bf i (b-z)))))))
+        (when (> talk 0.1) (ear! 3 (mil (* deep (fmin2 1.0 (* 0.11 (- talk 0.1)))))) (ear! 4 (mil (/ side talk))))
+        (when (!= bits 0) (ear! 5 bits) (ear! 6 (mil (* deep (ear-near dx dz 34.0)))) (ear! 7 (mil (ear-side dx dz))) (ear! 8 (mod (now) 2400)))
+        ;; the nearest stage
+        (let [mid (ffloor-i (/ cz (tw-pitch)))]
+          (dotimes [q 5]
+            (let [bz1 (+ mid (- q 2)) (x : F32) (beach-x 36.0) (z : F32) (beach-z bz1 188.0) (g : F32) (* deep (ear-near x z 26.0))]
+              (when (and (= (beach-scene bz1) 2) (and (> g 0.012) (> (mil g) (load32 (+ (ear-at) 36))))) (ear! 9 (mil g)) (ear! 10 (mil (ear-side x z))) (ear! 11 (mod (now) 9600))))))))
+    (ear-at)))
+
+;; did this one's turn come round in the last 64 ms: so many turns of 2 pi a second, from where the drawing has him
+(defn turned? [(i : I32) (w : F32) (at : F32)] : Bool
+  (let [(t : F32) (+ (sea-sec) (* 0.7 (f32 (bit-and i 15)))) (a : F32) (* 0.15915494 (- (* w t) at)) (b : F32) (* 0.15915494 (- (* w (- t 0.064)) at))] (!= (floor a) (floor b))))
+;; every 64 ms, with the beach's own tick
+(defn beach-noise! [] : Unit
+  (let [k (/ (now) (volley-ms)) served (!= k (/ (- (now) 64) (volley-ms)))]
+    (dotimes [i (be-n)]
+      (when (and (beach-one? i) (and (= (be i (b-dead)) 0) (and (= (be i (b-act)) 0) (< (be-hero i) 110.0))))
+        (let [(x : F32) (bf i (b-x)) (y : F32) (+ 3.0 (bf i (b-y))) (z : F32) (bf i (b-z)) still (< (bf i (b-moved)) 0.03) id (be i (b-spot))]
+          (case (be i (b-ally))
+            22 (when served      ; the ball is where volley-at! has it: whoever the throw was for has it
+                 (let [j (- (id-spot id) 8)] (when (and (= (bit-and (/ j 2) 1) (bit-and (- k 1) 1)) (= (bit-and j 1) (volley-who (id-block id) (/ j 4) (- k 1)))) (snd-at! 53 x (+ y 3.0) z))))
+            30 (when (and still (turned? i 1.8 -1.5708)) (snd-at! 54 x y z))
+            31 (when (and still (turned? i 1.6 -1.5708)) (snd-at! 54 x y z))
+            20 (when (and still (< (fx-rand-unit) 0.0025)) (snd-at! 55 x 0.0 z))
+            33 (when (and still (turned? i 0.7069 0.0)) (when (= (mod (+ (/ (now) 8888) (id-spot id)) 3) 0) (snd-at! 56 x y (+ z 26.0))))      ; the steps like what they see
+            unit))))
+    (when (and (< (gf (g-dusk)) 0.5) (< (fx-rand-unit) 0.009))
+      (let [(a : F32) (* 6.28 (fx-rand-unit))] (snd-at! 52 (+ (beach-x 50.0) (* 60.0 (cosf a))) 24.0 (+ (gf (g-cam-z)) (* 60.0 (sinf a))))))))
+;; somebody starts to run
+(defn beach-cry! [(i : I32)] : Unit
+  (let [whistles (= (be i (b-ally)) 27) w (if whistles (ear-whistle) (ear-shriek))]
+    (when (>= (now) (fs w)) (fs! w (+ (now) (if whistles 4000 420))) (snd-at! (if whistles 58 57) (bf i (b-x)) (+ 5.0 (bf i (b-y))) (bf i (b-z))))))

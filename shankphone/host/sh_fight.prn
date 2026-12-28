@@ -413,7 +413,7 @@
       49 (do (hiss! 0.4 (* g 0.8) pan 2600.0 "bandpass") (tone! 240.0 620.0 0.34 (* g 0.3) pan "triangle" 0.0) (hiss! 0.24 (* g 0.5) pan 900.0 "bandpass"))
       50 (do (tone! 118.0 74.0 0.8 (* g 0.9) pan "sawtooth" 0.0) (tone! 177.0 104.0 0.7 (* g 0.5) pan "sawtooth" 0.03) (hiss! 0.7 (* g 0.5) pan 700.0 "bandpass"))
       51 (do (hiss! 0.05 (* g 0.9) pan 3400.0 "highpass") (tone! (* 240.0 pitch) 70.0 0.09 (* g 1.1) pan "triangle" 0.0) (hiss! 0.08 (* g 0.6) pan 1200.0 "lowpass"))
-      unit)))
+      (beach-sound! id g pan pitch))))
 (defn sounds! [] : Unit
   (let [head (js/call x "sp_snd_head") base (js/call x "sp_snd_addr") v (js/new "DataView" (js/get mem "buffer"))]
     (do (when (> (- head snd-seen) 12) (set! snd-seen (- head 12)))        ; a picture that took long does not play it all at once

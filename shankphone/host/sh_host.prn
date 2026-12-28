@@ -320,7 +320,7 @@
             (js/call x "sp_pad" 0 lx ly 0.0 0.0 0.0 0.0 0)))
       (let [t0 (js/call (js/global "performance") "now")] (do (js/call x "sp_frame" t) (judge! t (- (js/call (js/global "performance") "now") t0))))
       (when (and running (= view "play")) (fight-frame! t))
-      (sounds!) (music-frame!)
+      (sounds!) (music-frame!) (beach-frame!)
       (js/call small-pen "putImageData" image 0 0)
       (js/call pen "drawImage" small 0 0 1280 720)
       (when (playing?) (words! t))))

@@ -1,0 +1,124 @@
+;; shankphone/host/sh_beach.prn -- the beach, to listen to. What there is to hear and how loud is the wasm's to say (sp_ear, gf/arcade/ar_beach_sound.prn says
+;; which number is which); this makes it, out of noise and oscillators like every other sound here: no recordings. Surf and voices are noise that goes on
+;; and on, turned up and down; the drums and the stage are played note by note a quarter of a second ahead, in time with the hands and feet in the picture.
+
+(def ear null) (def long-noise null) (def beds null) (def beds-quiet 0.0)
+(def drum-next -1.0) (def drum-step 0) (def stage-next -1.0) (def stage-step 0)
+(def duck 0.0) (def talk-next 0.0)
+
+(defn e01 [(k : I32)] : F64 (/ (js/aget ear k) 1000.0))
+(defn dice [] : F64 (js/call (js/global "Math") "random"))
+;; five seconds of noise: one second going round is heard as one second going round
+(defn long-noise! [] : Any
+  (do
+    (when (js/null? long-noise)
+      (let [rate (js/get actx "sampleRate") n (* 5 rate) buf (js/call actx "createBuffer" 1 n rate) ch (js/call buf "getChannelData" 0)]
+        (do (dotimes [i n] (js/aset! ch i (- (* 2.0 (dice)) 1.0))) (set! long-noise buf))))
+    long-noise))
+;; noise through a filter, to one side, silent until told: {source, filter, gain, panner}
+(defn bed [(kind : String) (cutoff : F64) (q : F64) (speed : F64)] : Any
+  (let [s (js/call actx "createBufferSource") f (js/call actx "createBiquadFilter") g (js/call actx "createGain") p (js/call actx "createStereoPanner")]
+    (do (js/set! s "buffer" (long-noise!)) (js/set! s "loop" true) (js/set! (js/get s "playbackRate") "value" speed)
+        (js/set! f "type" kind) (js/set! (js/get f "frequency") "value" cutoff) (js/set! (js/get f "Q") "value" q) (js/set! (js/get g "gain") "value" 0.0)
+        (js/call s "connect" f) (js/call f "connect" g) (js/call g "connect" p) (js/call p "connect" (js/get actx "destination")) (js/call s "start" 0 (* 5.0 (dice)))
+        (js/array s f g p))))
+(defn bed! [(k : I32) (gain : F64) (pan : F64) (slow : F64)] : Unit
+  (let [b (js/aget beds k) t (js/get actx "currentTime")]
+    (do (js/call (js/get (js/aget b 2) "gain") "setTargetAtTime" gain t slow) (js/call (js/get (js/aget b 3) "pan") "setTargetAtTime" (math/max -1.0 (math/min 1.0 pan)) t 0.1))))
+(defn bed-tone! [(k : I32) (cutoff : F64)] : Unit (js/call (js/get (js/aget (js/aget beds k) 1) "frequency") "setTargetAtTime" cutoff (js/get actx "currentTime") 0.2))
+;; 0 the sea's weight, 1 the wave that breaks, 2 the water running back; 3 to 6 people, who cannot be made out
+(defn beds-on! [] : Unit
+  (when (js/null? beds)
+    (set! beds (js/array (bed "lowpass" 260.0 0.3 0.8) (bed "lowpass" 900.0 0.2 1.0) (bed "highpass" 3200.0 0.2 0.9)
+                         (bed "bandpass" 330.0 3.0 1.0) (bed "bandpass" 520.0 4.0 0.9) (bed "bandpass" 760.0 5.0 1.1) (bed "bandpass" 1180.0 6.0 0.95)))))
+(defn beds-off! [] : Unit
+  (when (not (js/null? beds)) (do (dotimes [k 7] (do (js/call (js/aget (js/aget beds k) 0) "stop") (js/call (js/aget (js/aget beds k) 3) "disconnect"))) (set! beds null))))
+
+;; ---- drums -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; a breath of noise, later
+(defn puff! [(dur : F64) (gain : F64) (pan : F64) (cutoff : F64) (kind : String) (delay : F64)] : Unit
+  (when (> gain 0.0004)
+    (let [t (+ (js/get actx "currentTime") delay) s (js/call actx "createBufferSource") f (js/call actx "createBiquadFilter")]
+      (do (js/set! s "buffer" (long-noise!)) (js/set! f "type" kind) (js/set! (js/get f "frequency") "value" cutoff)
+          (js/call s "connect" f) (js/call f "connect" (out-node gain pan t dur)) (js/call s "start" t (* 4.0 (dice))) (js/call s "stop" (+ t (+ dur 0.03)))))))
+(defn note! [(f0 : F64) (f1 : F64) (dur : F64) (gain : F64) (pan : F64) (kind : String) (delay : F64)] : Unit (when (> gain 0.0004) (tone! f0 f1 dur gain pan kind delay)))
+;; who plays what: B the middle of the skin, T the edge, S a slap, by sixteenths. The first two talk, the third is the big drum, the fourth a bell, the fifth shakes something
+(defn drum-part [(j : I32)] : String (case j 0 "B..TS..TB..TS.TT" 1 "S..SB.TTS..S..TT" 2 "B.....B.B...B..." 3 "x..x..x...x.x..." "xoXoxoXoxoXoxoXo"))
+(defn drum! [(j : I32) (c : String) (g : F64) (pan : F64) (delay : F64)] : Unit
+  (let [v (* g (+ 0.82 (* 0.3 (dice)))) up (if (= j 1) 1.18 1.0)]
+    (case j
+      2 (when (= c "B") (do (note! 96.0 58.0 0.42 (* v 0.62) pan "sine" delay) (puff! 0.03 (* v 0.2) pan 500.0 "lowpass" delay)))
+      3 (when (= c "x") (do (note! 1180.0 1172.0 0.13 (* v 0.045) pan "square" delay) (note! 1767.0 1760.0 0.09 (* v 0.04) pan "triangle" delay)))
+      4 (puff! (if (= c "X") 0.07 0.04) (* v (if (= c "X") 0.11 0.05)) pan 6200.0 "highpass" delay)
+      (cond (= c "B") (do (note! (* up 118.0) (* up 74.0) 0.26 (* v 0.5) pan "sine" delay) (puff! 0.025 (* v 0.14) pan 900.0 "lowpass" delay))
+            (= c "T") (do (note! (* up 262.0) (* up 236.0) 0.13 (* v 0.26) pan "triangle" delay) (puff! 0.018 (* v 0.12) pan 2600.0 "bandpass" delay))
+            (= c "S") (do (puff! 0.055 (* v 0.42) pan 2300.0 "bandpass" delay) (note! (* up 430.0) (* up 370.0) 0.06 (* v 0.15) pan "triangle" delay))
+            :else unit))))
+(defn drum-step! [(step : I32) (bits : I32) (g : F64) (pan : F64) (delay : F64)] : Unit
+  (dotimes [j 5]
+    (when (= (mod (math/floor (/ bits (js/call (js/global "Math") "pow" 2 j))) 2) 1)
+      (drum! j (js/call (drum-part j) "charAt" step) g (math/max -1.0 (math/min 1.0 (+ pan (* 0.16 (- j 2))))) (+ delay (* 0.008 (dice)))))))
+
+;; ---- the stage: four bars of our own, for speakers on sand ---------------------------------------------------------------------------------------------------------------------------------
+(defn stage-bass [] : String "A..A..H.M..H..KHI..I..M.I...H..ID..D..H.K..H..DFK..K..F.K..F..CF")      ; a letter is a note, A the lowest A of a bass
+(defn stage-root [(bar : I32)] : I32 (case bar 0 57 1 53 2 60 55))
+(defn stage-third [(bar : I32)] : I32 (if (= bar 0) 3 4))
+(defn stage-step! [(step : I32) (g : F64) (pan : F64) (delay : F64)] : Unit
+  (let [bar (math/floor (/ step 16.0)) q (mod step 16) b (mod step 4) m (- (js/call (stage-bass) "charCodeAt" step) 32)]
+    (do
+      (when (= b 0) (do (note! 150.0 44.0 0.22 (* g 0.55) pan "sine" delay) (puff! 0.012 (* g 0.16) pan 2500.0 "lowpass" delay)))
+      (when (= b 2) (puff! 0.075 (* g 0.13) pan 7600.0 "highpass" delay))
+      (when (or (= q 4) (= q 12)) (puff! 0.12 (* g 0.26) pan 1700.0 "bandpass" delay))
+      (when (> m 32) (note! (hertz m) (hertz m) 0.2 (* g 0.24) pan "triangle" delay))
+      (when (or (= q 3) (or (= q 6) (or (= q 11) (= q 14))))
+        (dotimes [k 3] (let [c (hertz (+ (stage-root bar) (case k 0 0 1 (stage-third bar) 7)))] (note! c c 0.16 (* g 0.07) pan "sawtooth" delay)))))))
+
+;; ---- every picture -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; when is the next step, by our clock? The game's comes in lumps, a picture at a time, and stands still when a picture takes too long; so ours goes by itself,
+;; and closes in on it six thousandths of a second a step, which nobody hears
+(defn nudge [(off : F64)] : F64 (if (< (math/abs off) 0.02) 0.0 (math/max -0.006 (math/min 0.006 (* 0.2 off)))))
+(defn beach-frame! [] : Unit
+  (when (hear?)
+    (let [t (js/get actx "currentTime") on (and running (and (= view "play") (= sheet "")))]
+      (do
+        (set! ear (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_ear") 16))
+        (let [surf (if on (e01 0) 0.0) talk (if on (e01 3) 0.0) drums (if on (e01 6) 0.0) stage (if on (e01 9) 0.0) up (e01 2)]
+          (do
+            (if (or (> surf 0.0) (> talk 0.0)) (do (set! beds-quiet t) (beds-on!)) (when (> (- t beds-quiet) 2.0) (beds-off!)))
+            (when (not (js/null? beds))
+              (do
+                (bed! 0 (* surf (+ 0.26 (* 0.2 up))) (* 0.6 (e01 1)) 0.15) (bed! 1 (* surf (+ 0.04 (* 0.32 (* up up)))) (e01 1) 0.12) (bed! 2 (* surf (+ 0.014 (* 0.08 (math/max 0.0 (- up 0.25))))) (e01 1) 0.3)
+                (bed-tone! 1 (+ 500.0 (* 1500.0 up)))
+                ;; a syllable here, a syllable there
+                (when (> t talk-next)
+                  (do (set! talk-next (+ t (+ 0.05 (* 0.07 (dice)))))
+                      (let [who-talks (math/floor (* 4.0 (dice))) loud (dice)]
+                        (dotimes [k 4] (let [most (* talk (case k 0 0.52 1 0.46 2 0.34 0.17)) side (+ (e01 4) (* 0.35 (- k 1.5)))] (if (= k who-talks) (bed! (+ 3 k) (* most (+ 0.25 (* 0.9 loud))) side 0.03) (bed! (+ 3 k) (* most 0.10) side 0.09)))))))
+                (when (= talk 0.0) (dotimes [k 4] (bed! (+ 3 k) 0.0 0.0 0.1)))))
+            (if (< drums 0.012) (set! drum-next -1.0)
+                (let [ms (js/aget ear 8) at (mod (+ (math/floor (/ ms 150.0)) 1) 16) due (+ t (/ (- 150.0 (mod ms 150)) 1000.0)) off (- (+ drum-next (* 0.15 (- (mod (+ (- at drum-step) 24) 16) 8))) due)]
+                  (do (when (or (< drum-next 0.0) (< drum-next (- t 0.5))) (do (set! drum-step at) (set! drum-next due)))
+                      (dotimes [k 3] (when (< drum-next (+ t 0.25)) (do (drum-step! drum-step (js/aget ear 5) (* 0.95 drums) (e01 7) (math/max 0.0 (- drum-next t))) (set! drum-step (mod (+ drum-step 1) 16)) (set! drum-next (+ drum-next (- 0.15 (nudge off))))))))))
+            (if (< stage 0.012) (set! stage-next -1.0)
+                (let [ms (js/aget ear 11) at (mod (+ (math/floor (/ ms 150.0)) 1) 64) due (+ t (/ (- 150.0 (mod ms 150)) 1000.0)) off (- (+ stage-next (* 0.15 (- (mod (+ (- at stage-step) 96) 64) 32))) due)]
+                  (do (when (or (< stage-next 0.0) (< stage-next (- t 0.5))) (do (set! stage-step at) (set! stage-next due)))
+                      (dotimes [k 3] (when (< stage-next (+ t 0.25)) (do (stage-step! stage-step (* 0.8 stage) (e01 10) (math/max 0.0 (- stage-next t))) (set! stage-step (mod (+ stage-step 1) 64)) (set! stage-next (+ stage-next (- 0.15 (nudge off))))))))))
+            ;; the soundtrack makes room for them
+            (let [want (math/max (* 0.35 surf) (* 0.75 (math/min 1.0 (* 1.6 (math/max drums stage)))))]
+              (when (and (not (js/null? mus-gain)) (and (mus-wants?) (and (not lift-on) (> (math/abs (- want duck)) 0.04))))
+                (do (set! duck want) (js/call (js/get mus-gain "gain") "setTargetAtTime" (* 0.55 (- 1.0 want)) t 0.4))))
+            (when (not (mus-wants?)) (set! duck 0.0))))))))
+(defn beach-sound! [(id : I32) (g : F64) (pan : F64) (pitch : F64)] : Unit (when (> id 51) (once! id (* 2.0 g) pan pitch)))
+;; what happens once: 52 a gull  53 a volleyball  54 iron on iron  55 iron on the floor  56 a cheer  57 a shriek  58 a whistle
+(defn once! [(id : I32) (g : F64) (pan : F64) (pitch : F64)] : Unit
+  (case id
+    52 (dotimes [k (+ 2 (math/floor (* 3.0 (dice))))]
+         (let [d (* k (+ 0.24 (* 0.05 k))) top (* pitch (- 1500.0 (* k 60.0)))] (do (note! (* 0.75 top) top 0.06 (* g 0.10) pan "triangle" d) (note! top (* 0.62 top) 0.22 (* g 0.16) pan "triangle" (+ d 0.05)) (note! (* 2.01 top) (* 1.25 top) 0.18 (* g 0.045) pan "sawtooth" (+ d 0.05)))))
+    53 (do (note! (* 330.0 pitch) 170.0 0.09 (* g 0.8) pan "triangle" 0.0) (puff! 0.03 (* g 0.6) pan 1500.0 "bandpass" 0.0))
+    54 (do (note! (* 1310.0 pitch) (* 1300.0 pitch) 0.16 (* g 0.12) pan "triangle" 0.0) (note! (* 2170.0 pitch) (* 2160.0 pitch) 0.1 (* g 0.09) pan "square" 0.0) (note! (* 3320.0 pitch) (* 3300.0 pitch) 0.06 (* g 0.06) pan "triangle" 0.0) (puff! 0.02 (* g 0.3) pan 3000.0 "bandpass" 0.0))
+    55 (do (note! 96.0 40.0 0.2 (* g 1.2) pan "sine" 0.0) (puff! 0.08 (* g 0.7) pan 700.0 "lowpass" 0.0) (note! 870.0 860.0 0.2 (* g 0.14) pan "triangle" 0.01) (note! 1490.0 1480.0 0.12 (* g 0.08) pan "square" 0.09))
+    56 (do (dotimes [k 7] (let [f (+ 260.0 (* 330.0 (dice))) d (* 0.35 (dice))] (note! f (* f (+ 1.15 (* 0.4 (dice)))) (+ 0.4 (* 0.5 (dice))) (* g 0.13) (math/max -1.0 (math/min 1.0 (+ pan (- (dice) 0.5)))) "sawtooth" d)))
+           (dotimes [k 14] (puff! 0.03 (* g (* 0.3 (dice))) (math/max -1.0 (math/min 1.0 (+ pan (- (dice) 0.5)))) (+ 1100.0 (* 1400.0 (dice))) "bandpass" (+ 0.15 (* 1.1 (dice))))))
+    57 (do (note! (* 760.0 pitch) (* 1240.0 pitch) 0.13 (* g 0.3) pan "sawtooth" 0.0) (note! (* 1240.0 pitch) (* 700.0 pitch) 0.38 (* g 0.45) pan "sawtooth" 0.09) (note! (* 2480.0 pitch) (* 1400.0 pitch) 0.3 (* g 0.08) pan "triangle" 0.09))
+    58 (dotimes [k 3] (dotimes [q 5] (let [d (+ (* 0.3 k) (* 0.032 q))] (note! (if (= (mod q 2) 0) 2650.0 2380.0) (if (= (mod q 2) 0) 2380.0 2650.0) 0.05 (* g 0.3) pan "square" d))))
+    unit))

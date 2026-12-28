@@ -1,5 +1,12 @@
 ## 2026-12-27
 
+- **feat(gf): what the beach sounds like.** All of it computed, no recordings, like the rest of GF's sound.
+  - **Surf** that comes and goes in two sets of waves, on the side the sea is on, and fades as you walk into town. People talking, louder in a crowd. Gulls by day.
+  - **The drum circle** is five parts, one to a drummer, in time with their hands and with the dancers' feet; a drummer who runs away stops playing. The stage has a tune of its own on the same beat.
+  - Volleyballs, iron at Muscle Beach, cheers for whoever poses, shrieks when the dead come, and the lifeguard's whistle.
+  - The soundtrack goes down to make room at the water, and further by the drums and the stage.
+  - The wasm says what is to be heard (`sp_ear`, `gf/arcade/ar_beach_sound.prn`), the page makes it (`shankphone/host/sh_beach.prn`). Ten more checks in `arcade_beach_test`; measured in a browser, not yet heard on a tablet.
+
 - **feat(gf): the beach** (founder: "evolve the beach scene, like make it more like Muscle Beach ... lots of stuff going on"). GF's own, along the whole shore of every city by the sea. Four stretches,
   over and over: umbrellas and an ice cream stand at a pier, beach volleyball, a drum circle round a fire with a stage, and **Muscle Beach**: the blue gym floor, benches, racks, pull-up bars, a barbell for a
   giant and a sign over the way in.
@@ -8,7 +15,7 @@
   - **They are people, not scenery.** The dead coming, or you shooting, sends them running; when it is quiet they go back to what they were doing. Whoever is killed stays dead.
   - A boardwalk, a path for skaters, palms, lifeguard towers, surfboards, gulls, a kite. The page names the stretch you are on.
   - The ships have their names on their bows and sterns.
-  - 3 to 4 ms more to draw a picture there than before (9 to 10 ms in all, on the build machine). Not played on a tablet. No sounds of its own yet: no drums, no surf.
+  - 3 to 4 ms more to draw a picture there than before (9 to 10 ms in all, on the build machine). Not played on a tablet.
   - 167 checks (`gf/tests/arcade_beach_test.mjs`). The island test drives its car into the sea a little further along, because there is a palm where it used to.
 
 - **feat(gf): the ships** (founder, having met them in SHANKPIT: "We should add the ships to GF"). SHANKPIT's fleet, in GF: a jet ski, a speedboat, a trawler, a tugboat, a schooner, The Men's
