@@ -199,8 +199,9 @@
   (let [q (ri (is-at)) id (ri (is-id)) roll (iq-mix id 50405)]
     (store32! (dug-at (mod (ri (is-dug-n)) 96)) id) (ri+! (is-dug-n) 1)
     (ri! (is-dig) 0) (ri! (is-onx) 0) (ri! (is-chest) (max-i 1 (now))) (when (= (ri (is-map)) id) (ri! (is-map) 0))
-    (pay! (isle-chest-xp) 60) (ri+! (rw-pend-scrap) 1) (ri! (is-gave) 1) (shield-full!)
-    (ri! (is-crew-all) (isle-crew (qi q (ik-kind)) (umod (ushr roll 9) 100))) (ri! (is-crew) (ri (is-crew-all))) (ri! (is-crew-ms) (+ (now) 900))
+    (when (not (cozy?))
+      (pay! (isle-chest-xp) 60) (ri+! (rw-pend-scrap) 1) (ri! (is-gave) 1) (shield-full!)
+      (ri! (is-crew-all) (isle-crew (qi q (ik-kind)) (umod (ushr roll 9) 100))) (ri! (is-crew) (ri (is-crew-all))) (ri! (is-crew-ms) (+ (now) 900)))
     (flash! 7 (rf (is-cx)) (rf (is-cy)) (rf (is-cz)) 0.0 0.0 0.0 5.0 1200) (toast! 53 0) (snd-ui! 21)))
 ;; those who buried it get up, one after the other
 (defn crew-rises! [] : Unit
@@ -227,7 +228,7 @@
                 (ri! (is-was) (ri (is-id))) (ri+! (is-landed) 1) (toast! 52 0) (snd-ui! 21)
                 (ri! (is-guards) (if (listed? (clear-at 0) (ri (is-clear-n)) 8 (ri (is-id))) 0 (isle-guards (qi q (ik-kind)))))
                 (dotimes [i (be-n)] (when (and (is? i 4) (= (be i (b-ally)) 7)) (be-away! i)))
-                (guards-come! q))))
+                (when (not (cozy?)) (guards-come! q)))))
         (bottles!)))
     (let [q (ri (is-at))]
       (ri! (is-onx) (if (= q 0) 0 (b2i (and (hero-up?) (and (not (driving?)) (and (not (dug? (ri (is-id)))) (and (< (len2 (- (p-x 0) (qf q (ik-tx))) (- (p-z 0) (qf q (ik-tz)))) (cu (isle-dig-reach-cu))) (< (fabs (- (p-y 0) (qf q (ik-ty)))) 5.0))))))))
@@ -276,8 +277,9 @@
     (when (and (< d 260.0) (not (dug? (isle-id q)))) (x-mark! (qf q (ik-tx)) (qf q (ik-tz))))
     (case kind
       1 (do (fire! px py pz 1.7)
+            (when (not (cozy?))
             (let [(fx1 : F32) (iq-atx q 18.0 -18.0) (fz1 : F32) (iq-atz q 18.0 -18.0)]      ; the oldest flag there is
-              (dotimes [k 5] (let [(w : F32) (* 0.7 (sinf (- (* 0.0034 (f32 (bit-and (now) 1048575))) (* 0.9 (f32 k)))))] (fr! (+ fx1 (* w (* 0.35 (f32 (+ k 1))))) (+ py 29.0) (+ fz1 (+ 1.6 (* 2.5 (f32 k)))) 90.0 0.0 1.0) (fb! 0.0 0.0 0.0 1.28 3.9 0.08 (rgb 26 26 30)) (when (= k 2) (fb! 0.0 0.9 0.0 1.0 1.0 0.14 (rgb 232 228 214)) (fb! 0.0 -0.6 0.0 0.6 0.5 0.14 (rgb 232 228 214)) (fb! -0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30)) (fb! 0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30))) (when (or (= k 1) (= k 3)) (fb! 0.0 -1.9 0.0 1.2 0.22 0.14 (rgb 232 228 214))))))) 
+              (dotimes [k 5] (let [(w : F32) (* 0.7 (sinf (- (* 0.0034 (f32 (bit-and (now) 1048575))) (* 0.9 (f32 k)))))] (fr! (+ fx1 (* w (* 0.35 (f32 (+ k 1))))) (+ py 29.0) (+ fz1 (+ 1.6 (* 2.5 (f32 k)))) 90.0 0.0 1.0) (fb! 0.0 0.0 0.0 1.28 3.9 0.08 (rgb 26 26 30)) (when (= k 2) (fb! 0.0 0.9 0.0 1.0 1.0 0.14 (rgb 232 228 214)) (fb! 0.0 -0.6 0.0 0.6 0.5 0.14 (rgb 232 228 214)) (fb! -0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30)) (fb! 0.4 0.9 0.0 0.24 0.26 0.2 (rgb 26 26 30))) (when (or (= k 1) (= k 3)) (fb! 0.0 -1.9 0.0 1.2 0.22 0.14 (rgb 232 228 214))))))) )
       4 (beacon! (iq-atx q 0.0 6.0) (+ py 53.6) (iq-atz q 0.0 6.0))
       5 (when (= (bit-and (/ (now) 800) 1) 0) (glow! (iq-atx q 47.0 6.0) (+ py 45.0) (iq-atz q 47.0 6.0) 1.6 (rgb 255 50 40) 230))
       0 (dotimes [k 6]      ; something very big came here to die

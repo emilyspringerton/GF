@@ -1,0 +1,113 @@
+;; cozy/host/cz_words.prn -- what everybody says, what is on the page, and what is kept. The numbers are the wasm's (sp_cozy, gf/cozy/cz_mode.prn says which
+;; is which); the words are here. Everything that is said is also in the live region, so a screen reader has it, and is read out if you ask for that.
+
+(def ev-seen -1) (def bubble-until 0.0) (def kept? false)
+(defn c [(k : I32)] : I32 (js/aget far k))
+(defn h [(k : I32)] : I32 (js/aget hud k))                       ; the arcade's numbers: the music asks for 89 and 109
+
+;; ---- who ----------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nb-name [(i : I32)] : String (case i 0 "Barnaby" 1 "Clover" 2 "Pebble" 3 "Mabel" "Fidget"))
+(defn nb-first [(i : I32)] : String
+  (case i
+    0 "Ah. A visitor. I'm Barnaby. I'd get up, but I sat down around noon and I've only just got comfortable."
+    1 "Oh! Hello! I'm Clover. That's the garden. The beds are yours if you want them. Plant, water, sleep. The sleeping is the important part."
+    2 "You're very tall. I'm Pebble. I find things. If it's shiny and it's wet, I've probably already named it."
+    3 "Come in, come in, you look like somebody who skipped lunch. I'm Mabel. There's always a pot on."
+    "Fidget. Hi. Don't touch that. Actually, do touch that. I want to see what it does."))
+(defn nb-says [(i : I32) (n : I32)] : String
+  (let [k (mod (math/floor (/ n 3)) 5)]
+    (case i
+      0 (case k 0 "The trick to fishing is not minding." 1 "The moonfish only comes up after dark. So do I, if there's soup." 2 "I raced a rabbit once. We both tell it differently." 3 "Sit with me a while. The sea does all the talking." "I've had this hat longer than I've had opinions.")
+      1 (case k 0 "Kick a dandelion and you plant fifty. That's just good gardening." 1 "Strawberries take one night, sunflowers two, pumpkins three. Nothing here ever wilts. It only waits." 2 "Barnaby did not win that race. He was already at the finish line because he lives there." 3 "I talk to the pumpkins. They're good listeners. Bit round." "If you see Mabel, tell her the parsley was the wind.")
+      2 (case k 0 "The tide brings new things every night. I get up early so it knows I appreciate it." 1 "Sea glass is just a bottle that calmed down." 2 "There's an X on this island. I didn't dig it up. I'm telling you so you'll ask me about it." 3 "I can hold my breath for as long as it takes to count to a fish." "This one's Gerald. This one's also Gerald.")
+      3 (case k 0 "Everybody ends up at the fire by evening. I don't ring a bell. They just know." 1 "A soup is a garden that's been told a joke." 2 "Hug a tree on your way past, would you? They don't get out much." 3 "Fidget fixed my ladle. It's a very good clock now." "You can sleep by the fire whenever it's dark. The morning will keep.")
+      (case k 0 "The windmill isn't finished. The windmill also isn't started. Be nice to everybody and see what happens." 1 "I build better when people are getting on. It's not science. I checked." 2 "Take a boat out! They're all fine! Mostly all of them are fine!" 3 "The hall roof used to be a boat. The boat used to be a different roof." "I had a plan, and then a better plan sat on it."))))
+(defn nb-done [(i : I32) (n : I32)] : String
+  (let [k (mod n 2)]
+    (case i
+      0 (if (= k 0) "That'll do me for today. Come and be quiet with me sometime." "Still thinking about how kind that was. I think slowly, so it'll last.")
+      1 (if (= k 0) "I've got everything I need today. Go on, go lie in the grass." "The garden says thank you. I'm translating.")
+      2 (if (= k 0) "I've put it on the good shelf. The good shelf is a rock." "I'm showing everybody. I've shown everybody. I'll show them again.")
+      3 (if (= k 0) "It's in the pot already. Come back when it smells right." "You've done plenty. Sit down before I make you.")
+      (if (= k 0) "Perfect part. No idea what for yet. Perfect, though." "Can't talk, inventing. That's a lie, I can talk. Hi."))))
+;; how he asks: the thing goes in at the end
+(defn nb-asks [(i : I32)] : String
+  (case i 0 "If you happen past any, no hurry in the world: " 1 "Today I could really use " 2 "I'm collecting. Today it has to be " 3 "The pot wants something. I think it wants " "I need parts! Specifically: "))
+(defn nb-thanks [(i : I32)] : String
+  (case i 0 "Well now. That's the nicest thing that's happened since breakfast." 1 "Oh, these are perfect! You're perfect! Here!" 2 "For me? To keep? I'm going to sit down." 3 "Now that is going in the pot this minute. You're a dear." "Yes! That! Exactly that! How did you know? I told you, that's how."))
+;; ---- things ------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn it-one [(i : I32)] : String (case i 0 "a shell" 1 "dandelion fluff" 2 "a piece of driftwood" 3 "a fish" 4 "a piece of sea glass" 5 "a pumpkin" 6 "a sunflower" 7 "strawberries" 8 "a trinket" "a moonfish"))
+(defn it-many [(i : I32)] : String (case i 0 "shells" 1 "bits of dandelion fluff" 2 "pieces of driftwood" 3 "fish" 4 "pieces of sea glass" 5 "pumpkins" 6 "sunflowers" 7 "baskets of strawberries" 8 "trinkets" "moonfish"))
+(defn it-name [(i : I32)] : String (case i 0 "Shells" 1 "Fluff" 2 "Driftwood" 3 "Fish" 4 "Sea glass" 5 "Pumpkins" 6 "Sunflowers" 7 "Strawberries" 8 "Trinkets" "Moonfish"))
+(defn some [(i : I32) (n : I32)] : String (if (= n 1) (it-one i) (str (case n 2 "two" 3 "three" 4 "four" n) " " (it-many i))))
+(defn cap [(s : String)] : String (str (js/call (js/call s "charAt" 0) "toUpperCase") (js/call s "slice" 1)))
+;; six small answers each: gf/cozy/cozy_rules.prn picks which
+(defn kick-says [(k : I32)] : String (case k 0 "Make a wish." 1 "Off they go." 2 "A bee looks annoyed, then forgives you." 3 "Fifty new dandelions, sometime next spring." 4 "You got one up the nose." "Poof."))
+(defn hug-says [(k : I32)] : String (case k 0 "The tree is warm on one side." 1 "The leaves rustle. That's probably a yes." 2 "Somebody was here before you and left the bark smooth." 3 "You hear it creak. It's settling in." 4 "It smells of rain from a while ago." "Neither of you says anything. It's nice."))
+(defn new-says [(k : I32)] : String (case k 1 "Fidget has strung up lanterns." 2 "There are flowers by every door." 3 "Somebody has hung bunting. Everybody says it wasn't them." 4 "The windmill is finished. The windmill has started." 5 "There's a pond now, with lilies." "Fidget has built a balloon. It mostly stays down."))
+
+;; ---- the button ------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn does [(k : I32) (n : I32)] : String
+  (case k 1 (str "Talk to " (nb-name n)) 2 (str "Give " (nb-name n) " " (some (c (+ 35 n)) (c (+ 40 n)))) 3 "Plant something" 4 "Water it" 5 "Pick it" 6 "Kick the dandelion" 7 "Dig" 8 "Hug the tree" 9 "Sit by the fire" 10 "Sleep till morning"
+          11 "Fish" 12 "Pack up the rod" 13 "Pull!" 14 "Get in the boat" 15 "Get out" 16 "Get up" ""))
+(defn does-short [(k : I32)] : String (case k 1 "Talk" 2 "Give" 3 "Plant" 4 "Water" 5 "Pick" 6 "Kick" 7 "Dig" 8 "Hug" 9 "Sit" 10 "Sleep" 11 "Fish" 12 "Pack up" 13 "Pull!" 14 "Get in" 15 "Get out" 16 "Get up" ""))
+
+;; ---- said ----------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn speak! [(t : String)] : Unit
+  (when (and aloud (js/defined? "speechSynthesis"))
+    (let [u (js/new "SpeechSynthesisUtterance" t) s (js/global "speechSynthesis")] (do (js/call s "cancel") (js/set! u "rate" 1.05) (js/call s "speak" u)))))
+(defn hush! [] : Unit (do (set-hidden! "bubble" true) (set! bubble-until 0.0) (when (js/defined? "speechSynthesis") (js/call (js/global "speechSynthesis") "cancel"))))
+(defn note-it! [(t : String)] : Unit (do (say! t (+ 1800.0 (* 45.0 (js/get t "length")))) (speak! t)))
+(defn bubble! [(who : I32) (t : String)] : Unit
+  (do (set-text! "bubble-who" (nb-name who)) (set-text! "bubble-says" t) (data! (el "bubble") "who" who) (set-hidden! "bubble" false) (set! bubble-until (+ (now) (+ 4500.0 (* 60.0 (js/get t "length"))))) (set-hidden! "tip" true) (speak! (str (nb-name who) " says: " t))))
+(defn happened! [(k : I32) (a : I32) (b : I32) (n : I32)] : Unit
+  (case k
+    1 (do (note-it! (if (= a 2) "Morning. The garden grew in the night." (str "Morning. Day " a "."))) (save!))
+    2 (note-it! (str (cap (some a b)) "."))
+    3 (bubble! a (if (= b 0) (nb-first a) (nb-says a b)))
+    4 (bubble! a (str (nb-asks a) (some b n) "."))
+    5 (do (bubble! a (str (nb-thanks a) " (" (nb-name a) " gives you " (some b n) ".)")) (save!))
+    6 (note-it! (if (= a 9) "A moonfish! They only come up after dark." "A fish! It looks surprised."))
+    7 (note-it! (if (= a 1) "Rod packed away." "It got away. There's always another."))
+    8 (note-it! (str "You planted " (case a 5 "a pumpkin" 6 "sunflowers" "strawberries") ". Now give it some water."))
+    9 (note-it! "Watered. It grows while you sleep.")
+    10 (note-it! (str "You picked " (it-one a) "."))
+    11 (note-it! (str "Fluff! " (kick-says a)))
+    12 (note-it! (hug-says a))
+    13 (note-it! "Something somebody buried and forgot. It's yours now.")
+    14 (note-it! (new-says a))
+    15 (note-it! (if (= a 1) "Give it a minute. It's still blushing from the last one." "It's shut for the night. Try it in the morning."))
+    16 (bubble! a (nb-done a b))
+    unit))
+
+;; ---- every picture -----------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn put! [(id : String) (t : String)] : Unit (when (!= (js/aget shown id) t) (do (js/aset! shown id t) (set-text! id t))))
+(defn part-of-day [(m : I32)] : String (cond (< m 720) "Morning" (< m 1080) "Afternoon" (< m 1230) "Evening" :else "Night"))
+(defn clock-says [(m : I32)] : String (let [hh (math/floor (/ m 60)) mm (* 10 (math/floor (/ (mod m 60) 10))) h12 (if (> hh 12) (- hh 12) hh)] (str h12 ":" (if (< mm 10) "00" mm) (if (< hh 12) " am" " pm"))))
+(defn cozy-frame! [(t : F64)] : Unit
+  (do
+    (set! far (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy") 64)) (set! hud (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_hud") 120))
+    (let [near (c 0) m (c 3) snug (math/floor (/ (c 4) 10.0)) asleep (c 25)]
+      (do
+        (put! "day" (str "Day " (c 2))) (put! "clock" (str (part-of-day m) ", " (clock-says m)))
+        (when (!= (js/aget shown "snug") snug) (do (js/aset! shown "snug" snug) (js/set! (js/get (el "snug-fill") "style") "width" (str snug "%")) (js/call (el "snug") "setAttribute" "aria-valuenow" (str snug))))
+        (let [w (does near (c 1))]
+          (when (!= (js/aget shown "does") w)
+            (do (js/aset! shown "does" w) (set-text! "does" w) (set-text! "do-word" (does-short near)) (set-hidden! "prompt" (= w "")) (class! "btn-do" "idle" (= w "")) (class! "btn-do" "now" (= near 13)) (class! "prompt" "now" (= near 13)) (when (= near 13) (do (shell! "tap" 1) (speak! "Pull!"))))))
+        (dotimes [i 10] (let [n (c (+ 10 i)) id (str "it-" i)] (when (!= (js/aget shown id) n) (do (js/aset! shown id n) (set-hidden! id (= n 0)) (set-text! (str "n-" i) (str n)) (js/call (el id) "setAttribute" "aria-label" (str (it-name i) ": " n))))))
+        ;; good night: the picture goes dark, and it is another day
+        (let [dark (cond (= asleep 0) 0.0 (< asleep 1500) (/ asleep 1500.0) (< asleep 2600) 1.0 :else (math/max 0.0 (- 1.0 (/ (- asleep 2600) 1400.0))))] (js/set! (js/get (el "night") "style") "opacity" (str dark)))
+        (when (!= (c 5) ev-seen) (do (when (or (>= ev-seen 0) (> (c 5) 0)) (happened! (c 6) (c 7) (c 8) (c 9))) (set! ev-seen (c 5))))
+        (when (and (> bubble-until 0.0) (or (> t bubble-until) (= (c 29) 0))) (do (set! bubble-until 0.0) (set-hidden! "bubble" true)))))))
+
+;; ---- kept in this browser ----------------------------------------------------------------------------------------------------------------------------------------------------
+(defn save! [] : Unit
+  (when (and (not (js/null? x)) (= view "play"))
+    (let [a (js/call (js/global "Array") "from" (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 128))] (do (keep! "sg-save" (js/call (js/global "JSON") "stringify" a)) (set! kept? true)))))
+(defn load! [] : Unit
+  (let [t (recall "sg-save" "")]
+    (when (!= t "")
+      (let [a (js/call (js/global "JSON") "parse" t) to (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 128)]
+        (when (= (js/get a "length") 128) (do (dotimes [i 128] (js/aset! to i (js/aget a i))) (set! kept? true)))))))
+(defn home-says! [] : Unit
+  (let [s (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 4)] (set-text! "btn-play" (if kept? (str "Carry on, day " (js/aget s 1)) "Go home"))))

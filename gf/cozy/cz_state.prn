@@ -1,0 +1,94 @@
+;; gf/cozy/cz_state.prn -- the cozy game: what it keeps, and what is where.
+;;
+;; Founder, 2026-12-28: "We need to create a cozy game" ... "let's take ShankPit GF and we'll fork it into a cozy game." It is GF's own world (gf/arcade/:
+;; the islands, the beach, the town, the boats, the raptor) with nobody in it who means any harm: no guns, no health, no clock that runs out, nothing to
+;; lose. What there is to do is here: a home on an island, five neighbours, a garden, fishing, shells, dandelions, trees to put your arms round.
+;;
+;; Words at 0x7C0000 (nobody else is up there). 0..127 are what is saved (the page keeps them, sp-cozy-save); the rest is this sitting's.
+
+(defn cz-at [(k : I32)] : I32 (+ 8126464 (shl k 2)))
+(defn cz [(k : I32)] : I32 (load32 (cz-at k)))
+(defn cz! [(k : I32) (v : I32)] : Unit (store32! (cz-at k) v))
+(defn cz+! [(k : I32) (v : I32)] : Unit (cz! k (+ (cz k) v)))
+(defn cf0 [(k : I32)] : F32 (loadf32 (cz-at k)))
+(defn cf0! [(k : I32) (v : F32)] : Unit (storef32! (cz-at k) v))
+
+;; ---- kept ------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-magic [] : I32 0) (defn cz-magic-is [] : I32 1129926229)
+(defn cz-day [] : I32 1)                 ; 1 = the first
+(defn cz-clock [] : I32 2)               ; ms since six in the morning
+(defn cz-snug [] : I32 3)                ; 0..1000: cozy-comfort of cozy_rules.prn
+(defn cz-met [] : I32 4)                 ; a bit for every neighbour you have spoken to
+(defn cz-hugs [] : I32 5) (defn cz-kicks [] : I32 6) (defn cz-caught [] : I32 7)      ; of all time
+(defn cz-hugs-today [] : I32 8)
+(defn cz-item [] : I32 10)               ; 10..19: what you carry, by kind
+(defn cz-friend [] : I32 20)             ; 20..24: how fond each of them is of you
+(defn cz-gave [] : I32 25)               ; 25..29: 1 = he has had what he wanted today
+(defn cz-bed-kind [] : I32 30) (defn cz-bed-age [] : I32 38) (defn cz-bed-wet [] : I32 46)      ; 8 beds: 0 nothing or a crop + 1; how many nights it has grown; watered today
+(defn cz-gone [] : I32 56)               ; 56..59: bits, what of today's has been picked up or kicked (a word for each kind of thing)
+(defn cz-dug-n [] : I32 70) (defn cz-dug [] : I32 72)      ; 72..95: the islands where you have dug
+(defn cz-kept [] : I32 128)
+
+;; what there is to carry: 0 a shell, 1 dandelion fluff, 2 driftwood, 3 a fish, 4 sea glass, 5 a pumpkin, 6 a sunflower, 7 strawberries, 8 a trinket, 9 a moonfish
+(defn cz-have [(i : I32)] : I32 (cz (+ (cz-item) i)))
+(defn cz-give! [(i : I32) (n : I32)] : Unit (cz! (+ (cz-item) i) (max-i 0 (min-i 99 (+ (cz-have i) n)))))
+
+;; ---- this sitting's ----------------------------------------------------------------------------------------------------------------------------------
+(defn cz-demo [] : I32 130)              ; 1 = the picture behind the first screen
+(defn cz-near [] : I32 131)              ; what the one button would do now (below), 0 nothing
+(defn cz-near-n [] : I32 132)            ; to which: a neighbour, a bed, a dandelion
+(defn cz-press [] : I32 133)             ; the button went down
+(defn cz-busy-till [] : I32 134) (defn cz-busy [] : I32 135)      ; doing something with his whole self until then; what: 1 a hug, 2 a kick, 3 a hand in the earth
+(defn cz-sits [] : I32 136)              ; by the fire
+(defn cz-sleep-at [] : I32 137)          ; since when he sleeps, 0 he does not
+(defn cz-rod [] : I32 138) (defn cz-rod-at [] : I32 139)      ; 0 none, 1 the float is out, 2 something bites, 3 it is out of the water; when it changes
+(defn cz-rod-x [] : I32 140) (defn cz-rod-z [] : I32 141)     ; F32: the float
+(defn cz-rod-fish [] : I32 142)
+(defn cz-hug-ms [] : I32 143) (defn cz-kick-ms [] : I32 144)      ; from when he may again
+(defn cz-hx [] : I32 145) (defn cz-hy [] : I32 146) (defn cz-hz [] : I32 147)      ; F32: where the hug is
+(defn cz-ev-k [] : I32 150) (defn cz-ev [] : I32 151) (defn cz-ev-a [] : I32 152) (defn cz-ev-b [] : I32 153) (defn cz-ev-c [] : I32 154)      ; the last thing to say, and how many there have been
+(defn cz-snug-ms [] : I32 155)
+(defn cz-talk [] : I32 156)              ; whom you are talking to, + 1
+(defn cz-line [] : I32 157)              ; counts what they have said, so nobody says a thing twice running
+(defn cz-day-built [] : I32 158)         ; which day's things lie about
+(defn cz-seen-n [] : I32 159)            ; tests: things drawn
+(defn cz-fx-n [] : I32 160)
+(defn cz-bz [] : I32 161)
+;; 200..: today's things, 4 words each: kind, x, y, z (F32). A word of cz-gone to a kind
+(defn cz-th [(i : I32) (k : I32)] : I32 (+ 200 (+ (* i 4) k)))
+(defn cz-things [] : I32 88)             ; 0..31 dandelions, 32..55 shells, 56..71 driftwood, 72..87 sea glass
+(defn cz-th-word [(i : I32)] : I32 (cond (< i 32) 0 (< i 56) 1 (< i 72) 2 :else 3))
+(defn cz-th-first [(i : I32)] : I32 (case (cz-th-word i) 0 0 1 32 2 56 72))
+(defn cz-th-gone? [(i : I32)] : Bool (or (= (cz (cz-th i 0)) 0) (!= (bit-and (ushr (cz (+ (cz-gone) (cz-th-word i))) (- i (cz-th-first i))) 1) 0)))
+(defn cz-th-take! [(i : I32)] : Unit (cz! (+ (cz-gone) (cz-th-word i)) (bit-or (cz (+ (cz-gone) (cz-th-word i))) (shl 1 (- i (cz-th-first i))))))
+;; 600..: the neighbours, 16 words each
+(defn cz-nb [(i : I32) (k : I32)] : I32 (+ 600 (+ (* i 16) k)))
+;; 700..: what floats in the air, 48 of 10 words: kind (0 none, 1 a seed, 2 a heart, 3 a splash, 4 a note, 5 a spark), x y z, vx vy vz, born, for how long
+(defn cz-fx [(i : I32) (k : I32)] : I32 (+ 700 (+ (* i 10) k)))
+
+;; what the page is told has happened: 1 a day begins (a), 2 picked up item a, b of them, 3 neighbour a says b (his n-th hello, c), 4 neighbour a wants b, c of them, 5 a thanks you and gives you b, c of them,
+;; 6 a fish: a, 7 it got away, 8 planted a, 9 watered, 10 picked crop a, 11 kicked a dandelion (a: which small answer), 12 hugged a tree (a), 13 dug up a trinket, 14 the village has something new (a),
+;; 15 not yet: the button was pressed and a is why (1 the tree still remembers the last one, 2 asleep for the night), 16 he has had his today (a)
+(defn cz-say! [(ev : I32) (a : I32) (b : I32) (c : I32)] : Unit (do (cz! (cz-ev) ev) (cz! (cz-ev-a) a) (cz! (cz-ev-b) b) (cz! (cz-ev-c) c) (cz+! (cz-ev-k) 1)))
+(defn cz-comfort! [(n : I32)] : Unit (cz! (cz-snug) (clamp-i (+ (cz (cz-snug)) n) 0 1000)))
+
+;; ---- the day ------------------------------------------------------------------------------------------------------------------------------------------------
+;; six in the morning to midnight in twelve minutes; then it is late, and stays late until you sleep. Nothing is missed by staying up
+(defn cz-day-ms [] : I32 720000)
+(defn cz-minutes [] : I32 (+ 360 (/ (* (/ (cz (cz-clock)) 100) 1080) 7200)))      ; of the day
+;; how much night there is, 0..1
+(defn cz-night [] : F32
+  (let [(m : F32) (f32 (cz-minutes))] (fmax2 (* 0.5 (town-smooth (clamp-f (/ (- 420.0 m) 60.0) 0.0 1.0))) (town-smooth (clamp-f (/ (- m 1090.0) 130.0) 0.0 1.0)))))
+(defn cz-evening? [] : Bool (> (cz-minutes) 1110))      ; half past six
+(defn cz-sun-pm [] : I32 (- 1000 (i32 (* 1000.0 (cz-night)))))
+(defn cz-hash [(a : I32) (b : I32)] : I32 (hash4 (+ 77 (cz (cz-day))) a b 51017))
+
+;; ---- home -------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-town-seed [] : I32 4)           ; whose first island is the one with the huts
+(defn cz-home [] : I32 (isle-of 0 0))
+(defn cz-hu [(u : F32) (v : F32)] : F32 (iq-atx (cz-home) u v))
+(defn cz-hv [(u : F32) (v : F32)] : F32 (iq-atz (cz-home) u v))
+(defn cz-home-r [(x : F32) (z : F32)] : F32 (let [q (cz-home)] (len2 (- x (qf q (ik-px))) (- z (qf q (ik-pz))))))
+(defn cz-to [(x : F32) (z : F32)] : F32 (len2 (- x (p-x 0)) (- z (p-z 0))))
+(defn cz-bed-u [(i : I32)] : F32 (+ -7.5 (* 6.0 (f32 (bit-and i 3)))))
+(defn cz-bed-v [(i : I32)] : F32 (if (< i 4) -30.0 -37.5))

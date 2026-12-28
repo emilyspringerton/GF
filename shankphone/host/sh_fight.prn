@@ -413,6 +413,13 @@
       49 (do (hiss! 0.4 (* g 0.8) pan 2600.0 "bandpass") (tone! 240.0 620.0 0.34 (* g 0.3) pan "triangle" 0.0) (hiss! 0.24 (* g 0.5) pan 900.0 "bandpass"))
       50 (do (tone! 118.0 74.0 0.8 (* g 0.9) pan "sawtooth" 0.0) (tone! 177.0 104.0 0.7 (* g 0.5) pan "sawtooth" 0.03) (hiss! 0.7 (* g 0.5) pan 700.0 "bandpass"))
       51 (do (hiss! 0.05 (* g 0.9) pan 3400.0 "highpass") (tone! (* 240.0 pitch) 70.0 0.09 (* g 1.1) pan "triangle" 0.0) (hiss! 0.08 (* g 0.6) pan 1200.0 "lowpass"))
+      ;; the cozy game's: 60 arms round a tree  61 a dandelion  62 water  63 out of it  64 good night  65 something bites
+      60 (do (tone! 262.0 264.0 0.5 (* g 0.5) pan "sine" 0.0) (tone! 330.0 332.0 0.6 (* g 0.45) pan "sine" 0.14) (tone! 392.0 394.0 0.9 (* g 0.45) pan "sine" 0.28) (hiss! 0.5 (* g 0.2) pan 700.0 "lowpass"))
+      61 (do (hiss! 0.34 (* g 0.5) pan 5200.0 "highpass") (tone! 1040.0 1560.0 0.2 (* g 0.18) pan "sine" 0.03) (tone! 1310.0 1900.0 0.26 (* g 0.13) pan "sine" 0.12))
+      62 (do (hiss! 0.22 (* g 0.7) pan 1500.0 "bandpass") (tone! 420.0 190.0 0.16 (* g 0.5) pan "sine" 0.02) (tone! 760.0 380.0 0.1 (* g 0.25) pan "sine" 0.09))
+      63 (do (hiss! 0.4 (* g 0.9) pan 1200.0 "bandpass") (tone! 240.0 720.0 0.3 (* g 0.5) pan "sine" 0.0))
+      64 (do (tone! 392.0 390.0 0.9 (* g 0.5) pan "sine" 0.0) (tone! 330.0 328.0 1.1 (* g 0.5) pan "sine" 0.5) (tone! 262.0 260.0 1.8 (* g 0.55) pan "sine" 1.0))
+      65 (do (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.0) (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.2) (hiss! 0.2 (* g 0.5) pan 1800.0 "bandpass"))
       (beach-sound! id g pan pitch))))
 (defn sounds! [] : Unit
   (let [head (js/call x "sp_snd_head") base (js/call x "sp_snd_addr") v (js/new "DataView" (js/get mem "buffer"))]

@@ -1,0 +1,214 @@
+;; gf/cozy/cz_do.prn -- the cozy game: what there is to do, and one button that does it.
+
+;; ---- what lies about, dealt every morning ----------------------------------------------------------------------------------------------------------------
+(defn cz-thing! [(i : I32) (kind : I32) (x : F32) (z : F32)] : Unit
+  (do (cz! (cz-th i 0) kind) (cf0! (cz-th i 1) x) (cf0! (cz-th i 2) (iq-land (cz-home) x z)) (cf0! (cz-th i 3) z)))
+(defn cz-clear-of-huts? [(x : F32) (z : F32)] : Bool
+  (let [ok true]
+    (dotimes [k 6]
+      (let [(u : F32) (case k 0 -43.0 1 43.0 2 -24.0 3 27.0 4 0.0 1.5) (v : F32) (case k 0 18.0 1 17.0 2 -41.0 3 -40.0 4 36.0 -34.0)]
+        (when (< (len2 (- x (cz-hu u v)) (- z (cz-hv u v))) (if (= k 4) 25.0 (if (= k 5) 18.0 14.0))) (set! ok false))))
+    ok))
+(defn cz-scatter! [] : Unit
+  (let [q (cz-home) (r : F32) (qf q (ik-r))]
+    (cz! (cz-day-built) (cz (cz-day)))
+    (dotimes [i (cz-things)]
+      (cz! (cz-th i 0) 0)
+      (let [w (cz-th-word i) most (case w 0 32 1 (+ 12 (umod (cz-hash 1 1) 9)) 2 (+ 6 (umod (cz-hash 1 2) 6)) (+ 3 (umod (cz-hash 1 3) 4)))]
+        (when (< (- i (cz-th-first i)) most)
+          (dotimes [t 24]
+            (when (= (cz (cz-th i 0)) 0)
+              (let [h (cz-hash (+ 100 i) t) (e : F32) (* (tau) (* 0.0001 (f32 (umod h 10000)))) (s : F32) (* 0.001 (f32 (umod (ushr h 14) 1000)))]
+                (if (= w 0)
+                    ;; dandelions grow on grass, nearer home the thicker
+                    (let [(d : F32) (+ 40.0 (* s (* 0.62 r))) (x : F32) (+ (qf q (ik-px)) (* d (cosf e))) (z : F32) (+ (qf q (ik-pz)) (* d (sinf e))) (y : F32) (iq-land q x z)]
+                      (when (and (and (> y 5.8) (> (iq-inland q x z) 26.0)) (and (> (iq-path q x z) 5.0) (cz-clear-of-huts? x z))) (cz-thing! i 1 x z)))
+                    ;; the rest comes in with the tide
+                    (let [(rim : F32) (+ r (iq-inland q (+ (qf q (ik-x)) (* r (cosf e))) (+ (qf q (ik-z)) (* r (sinf e))))) (d : F32) (- rim (+ (if (= w 2) 9.0 3.0) (* s 9.0))) (x : F32) (+ (qf q (ik-x)) (* d (cosf e))) (z : F32) (+ (qf q (ik-z)) (* d (sinf e))) (y : F32) (iq-land q x z)]
+                      (when (and (> y 0.5) (and (< y 5.0) (> (fabs (- z (qf q (ik-jz)))) 9.0))) (cz-thing! i (+ w 1) x z))))))))))))
+
+;; ---- in the air ---------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-puff! [(kind : I32) (x : F32) (y : F32) (z : F32) (vx : F32) (vy : F32) (vz : F32) (ms : I32)] : Unit
+  (let [i (mod (cz (cz-fx-n)) 48)]
+    (cz+! (cz-fx-n) 1)
+    (cz! (cz-fx i 0) kind) (cf0! (cz-fx i 1) x) (cf0! (cz-fx i 2) y) (cf0! (cz-fx i 3) z) (cf0! (cz-fx i 4) vx) (cf0! (cz-fx i 5) vy) (cf0! (cz-fx i 6) vz) (cz! (cz-fx i 7) (now)) (cz! (cz-fx i 8) ms)))
+(defn cz-hearts! [(n : I32) (x : F32) (y : F32) (z : F32)] : Unit
+  (dotimes [k n] (cz-puff! 2 (+ x (- (* 3.0 (rrf)) 1.5)) (+ y (* 1.5 (rrf))) (+ z (- (* 3.0 (rrf)) 1.5)) (- (* 0.6 (rrf)) 0.3) (+ 1.3 (rrf)) (- (* 0.6 (rrf)) 0.3) (+ 1300 (rr 700)))))
+(defn cz-busy! [(what : I32) (ms : I32)] : Unit (do (cz! (cz-busy) what) (cz! (cz-busy-till) (+ (now) ms))))
+(defn cz-busy? [] : Bool (< (now) (cz (cz-busy-till))))
+
+;; ---- what the button would do ----------------------------------------------------------------------------------------------------------------------------------
+;; 1 talk to, 2 give to, 3 plant, 4 water, 5 pick, 6 a dandelion, 7 dig, 8 a tree, 9 sit by the fire, 10 sleep, 11 cast, 12 wait, 13 it bites, 14 aboard, 15 out of the boat, 16 get up
+(defn cz-want [(i : I32)] : I32      ; what neighbour i would like today
+  (let [h (cz-hash (+ 40 i) 7) grown (>= (cz (cz-day)) 4)]
+    (case i
+      0 (case (umod h 3) 0 3 1 2 1)                                 ; Barnaby fishes, and is always short of wood
+      1 (if grown (case (umod h 3) 0 7 1 5 1) 1)                    ; Clover grows things
+      2 (case (umod h 3) 0 4 1 0 0)                                 ; Pebble collects what the sea brings
+      3 (if grown (case (umod h 4) 0 7 1 5 2 3 6) (if (= (umod h 2) 0) 3 0))      ; Mabel cooks
+      (case (umod h 3) 0 2 1 4 1))))                                ; Fidget makes things
+(defn cz-want-n [(i : I32)] : I32 (let [w (cz-want i) h (cz-hash (+ 50 i) 9)] (cond (or (= w 0) (= w 1)) (+ 2 (umod h 3)) (= w 2) (+ 1 (umod h 2)) :else 1)))
+(defn cz-can-give? [(i : I32)] : Bool (and (and (= (cz (+ (cz-gave) i)) 0) (!= (bit-and (ushr (cz (cz-met)) i) 1) 0)) (>= (cz-have (cz-want i)) (cz-want-n i))))
+(defn cz-tree-by [] : I32      ; the trunk he could put his arms round, a row of the town's boxes, -1 none
+  (let [at -1 (best : F32) 5.6]
+    (dotimes [i (ri (tw-n))]
+      (when (= (tbi i 7) -1)
+        (let [(d : F32) (cz-to (tbf i 0) (tbf i 2))] (when (and (< d best) (< (fabs (- (- (tbf i 1) (* 0.5 (tbf i 4))) (p-y 0))) 5.0)) (set! best d) (set! at i)))))
+    at))
+;; water he could fish in: a little way out in front of him, deep enough
+(defn cz-water? [] : Bool
+  (let [(x : F32) (+ (p-x 0) (* 13.0 (fwd-x (p-yaw 0)))) (z : F32) (+ (p-z 0) (* 13.0 (fwd-z (p-yaw 0))))]
+    (and (and (not (swimming?)) (!= (p-on-ground 0) 0)) (and (sea? x) (and (< (gnd-real x z) -1.6) (and (< (p-y 0) 9.0) (> (p-y 0) 0.0)))))))
+(defn cz-boat? [(reach : F32)] : Bool (let [c (car-near)] (if (< c 0) false (< (if (> (vk c) 1) (door-dist c) (car-dist c (p-x 0) (p-z 0))) reach))))
+(defn cz-fire? [] : Bool (< (cz-to (cz-hu 0.0 0.0) (cz-hv 0.0 0.0)) 12.0))
+(defn cz-look! [] : Unit
+  (let [near 0 n 0 (best : F32) 7.5]
+    (cond
+      (or (!= (cz (cz-sleep-at)) 0) (cz-busy?)) unit
+      (!= (cz (cz-sits)) 0) (set! near (if (cz-evening?) 10 16))
+      (= (cz (cz-rod)) 1) (set! near 12)
+      (= (cz (cz-rod)) 2) (set! near 13)
+      (= (cz (cz-rod)) 3) unit
+      (driving?) (set! near 15)
+      (< (cz-to (cz-hu -5.0 -4.6) (cz-hv -5.0 -4.6)) 3.6) (set! near (if (cz-evening?) 10 9))      ; on your own cushion nobody talks you out of it
+      :else
+        (do
+          (dotimes [i 5]
+            (let [(d : F32) (cz-to (cf0 (cz-nb i 1)) (cf0 (cz-nb i 3)))] (when (and (< d best) (< (fabs (- (cf0 (cz-nb i 2)) (p-y 0))) 5.0)) (set! best d) (set! n i) (set! near (if (cz-can-give? i) 2 1)))))
+          ;; a bed you stand at, nearer than whoever is about
+          (when (<= near 2)
+            (set! best (if (= near 0) 4.6 (fmin2 4.6 best)))
+            (dotimes [i 8]
+              (let [(d : F32) (cz-to (cz-hu (cz-bed-u i) (cz-bed-v i)) (cz-hv (cz-bed-u i) (cz-bed-v i)))]
+                (when (< d best)
+                  (let [k (cz (+ (cz-bed-kind) i)) does (cond (= k 0) 3 (>= (cz (+ (cz-bed-age) i)) (cz-ripe k)) 5 (= (cz (+ (cz-bed-wet) i)) 0) 4 :else 0)]
+                    (when (!= does 0) (set! best d) (set! n i) (set! near does)))))))
+          (when (= near 0)
+            (set! best 4.8)
+            (dotimes [i 32] (when (not (cz-th-gone? i)) (let [(d : F32) (cz-to (cf0 (cz-th i 1)) (cf0 (cz-th i 3)))] (when (< d best) (set! best d) (set! n i) (set! near 6))))))
+          (when (= near 0)
+            (cond
+              (!= (ri (is-onx)) 0) (set! near 7)
+              (cz-boat? 5.0) (set! near 14)
+              (cz-fire?) (set! near (if (cz-evening?) 10 9))
+              :else (let [t (cz-tree-by)] (cond (cz-water?) (set! near 11) (cz-boat? 9.5) (set! near 14) (>= t 0) (do (set! near 8) (set! n t)) (if (swimming?) (can-board?) false) (set! near 14) :else unit))))))
+    (cz! (cz-near) near) (cz! (cz-near-n) n)))
+
+;; ---- and does it -------------------------------------------------------------------------------------------------------------------------------------------------
+;; crops: 1 pumpkin (3 nights), 2 sunflower (2), 3 strawberries (1)
+(defn cz-ripe [(k : I32)] : I32 (case k 1 3 2 2 1))
+(defn cz-crop-item [(k : I32)] : I32 (+ 4 k))
+(defn cz-stage [] : I32 (let [n 0] (dotimes [i 5] (set! n (+ n (cz (+ (cz-friend) i))))) (cz-stage-of n)))
+(defn cz-stage-of [(n : I32)] : I32 (cond (>= n 28) 6 (>= n 20) 5 (>= n 14) 4 (>= n 9) 3 (>= n 5) 2 (>= n 2) 1 :else 0))
+(defn cz-talk! [(i : I32) (gives : Bool)] : Unit
+  (do
+    (cz! (cz-talk) (+ i 1)) (cz+! (cz-line) 1)
+    (cf0! (cz-nb i 7) (yaw-to (- (p-x 0) (cf0 (cz-nb i 1))) (- (p-z 0) (cf0 (cz-nb i 3))))) (cz! (cz-nb i 8) (+ (now) 7000))
+    (cond
+      gives
+        (let [w (cz-want i) n (cz-want-n i) was (cz-stage) h (cz-hash (+ 60 i) 3) back (case i 0 4 1 7 2 0 3 6 2) m (if (= back 0) 3 1)]
+          (cz-give! w (- 0 n)) (cz! (+ (cz-gave) i) 1) (cz+! (+ (cz-friend) i) 1) (cz-comfort! 90)
+          (cz-give! (if (= (umod h 5) 0) 8 back) (if (= (umod h 5) 0) 1 m))
+          (cz-hearts! 7 (cf0 (cz-nb i 1)) (+ (cf0 (cz-nb i 2)) 5.0) (cf0 (cz-nb i 3)))
+          (cz-say! 5 i (if (= (umod h 5) 0) 8 back) (if (= (umod h 5) 0) 1 m)) (snd-ui! 21)
+          (when (> (cz-stage) was) (cz! (cz-nb 0 15) (+ (now) 5200)) (cz! (cz-nb 1 15) (cz-stage))))
+      (= (bit-and (ushr (cz (cz-met)) i) 1) 0) (do (cz! (cz-met) (bit-or (cz (cz-met)) (shl 1 i))) (cz-comfort! 40) (cz-say! 3 i 0 0) (snd-ui! 18))
+      (!= (cz (+ (cz-gave) i)) 0) (do (cz-say! 16 i (cz (cz-line)) 0) (snd-ui! 18))
+      (= (mod (cz (cz-line)) 3) 0) (do (cz-say! 3 i (cz (cz-line)) 0) (snd-ui! 18))
+      :else (do (cz-say! 4 i (cz-want i) (cz-want-n i)) (snd-ui! 18)))))
+(defn cz-hug! [(t : I32)] : Unit
+  (if (= (cozy-hug-allowed 1000 (max-i 0 (- (cz (cz-hug-ms)) (now)))) 0) (cz-say! 15 1 0 0)
+      (let [(x : F32) (tbf t 0) (z : F32) (tbf t 2)]
+        (cz! (cz-hug-ms) (+ (now) (cozy-hug-cooldown-ms))) (cz-busy! 1 1900)
+        (cz-comfort! (/ (* (cozy-hug-comfort-milli) (cozy-hug-diminish (cz (cz-hugs-today)))) 1000))
+        (cz+! (cz-hugs-today) 1) (cz+! (cz-hugs) 1)
+        (cf0! (cz-hx) x) (cf0! (cz-hy) (p-y 0)) (cf0! (cz-hz) z)
+        (cz-hearts! 6 x (+ (p-y 0) 5.0) z)
+        (cz-say! 12 (cozy-line-index (cozy-line-count) (+ (tbi t 6) (cz (cz-hugs)))) 0 0) (snd-ui! 60))))
+(defn cz-kick! [(i : I32)] : Unit
+  (if (= (cozy-kick-allowed 1 (max-i 0 (- (cz (cz-kick-ms)) (now))) (cz-sun-pm)) 0) (when (= (cozy-flavor-daylight (cz-sun-pm)) 0) (cz-say! 15 2 0 0))
+      (let [(x : F32) (cf0 (cz-th i 1)) (y : F32) (cf0 (cz-th i 2)) (z : F32) (cf0 (cz-th i 3)) (e : F32) (sea-sec)]
+        (cz! (cz-kick-ms) (+ (now) (cozy-kick-cooldown-ms))) (cz-busy! 2 420) (cz-th-take! i)
+        (dotimes [k (* 3 (cozy-kick-puffs (cz-hash i 5)))] (cz-puff! 1 x (+ y 2.0) z (+ (* 2.2 (fwd-x (p-yaw 0))) (- (* 2.4 (rrf)) 1.2)) (+ 1.0 (* 1.6 (rrf))) (+ (* 2.2 (fwd-z (p-yaw 0))) (- (* 2.4 (rrf)) 1.2)) (+ 2600 (rr 2200))))
+        (cz-give! 1 1) (cz+! (cz-kicks) 1) (cz-comfort! (cozy-kick-lift-milli))
+        (cz-say! 11 (cozy-line-index (cozy-line-count) (cz-hash i 6)) 0 0) (snd-ui! 61))))
+(defn cz-cast! [] : Unit
+  (do (cz! (cz-rod) 1) (cz! (cz-rod-at) (+ (now) (+ 2200 (rr 5200))))
+      (cf0! (cz-rod-x) (+ (p-x 0) (* 15.0 (fwd-x (p-yaw 0))))) (cf0! (cz-rod-z) (+ (p-z 0) (* 15.0 (fwd-z (p-yaw 0)))))
+      (cz-splash! 5) (snd-ui! 62)))
+(defn cz-splash! [(n : I32)] : Unit
+  (let [(x : F32) (cf0 (cz-rod-x)) (z : F32) (cf0 (cz-rod-z))] (dotimes [k n] (cz-puff! 3 x (+ 0.2 (wave-y x z)) z (- (* 3.0 (rrf)) 1.5) (+ 1.6 (* 2.0 (rrf))) (- (* 3.0 (rrf)) 1.5) 700))))
+(defn cz-reel! [] : Unit
+  (let [r (rr 100) f (if (< r (if (> (cz-night) 0.6) 16 4)) 9 3)]
+    (cz! (cz-rod) 3) (cz! (cz-rod-fish) f) (cz! (cz-rod-at) (+ (now) 1500)) (cz-give! f 1) (cz+! (cz-caught) 1) (cz-comfort! 60) (cz-splash! 12) (cz-say! 6 f 0 0) (snd-ui! 63) (snd-ui! 21)))
+(defn cz-garden! [(does : I32) (i : I32)] : Unit
+  (let [(x : F32) (cz-hu (cz-bed-u i) (cz-bed-v i)) (z : F32) (cz-hv (cz-bed-u i) (cz-bed-v i)) k (cz (+ (cz-bed-kind) i))]
+    (cz-busy! 3 700)
+    (case does
+      3 (let [c (+ 1 (mod i 3))] (cz! (+ (cz-bed-kind) i) c) (cz! (+ (cz-bed-age) i) 0) (cz! (+ (cz-bed-wet) i) 0) (cz-say! 8 (cz-crop-item c) 0 0) (snd-ui! 29))
+      4 (do (cz! (+ (cz-bed-wet) i) 1) (cz-comfort! 15) (dotimes [n 8] (cz-puff! 3 x (+ (gnd-y x z) 4.2) z (- (* 2.6 (rrf)) 1.3) 0.4 (- (* 2.6 (rrf)) 1.3) 700)) (cz-say! 9 0 0 0) (snd-ui! 62))
+      (do (cz-give! (cz-crop-item k) 1) (cz! (+ (cz-bed-kind) i) 0) (cz! (+ (cz-bed-age) i) 0) (cz! (+ (cz-bed-wet) i) 0) (cz-comfort! 70) (cz-hearts! 3 x (+ (gnd-y x z) 3.0) z) (cz-say! 10 (cz-crop-item k) 0 0) (snd-ui! 21)))))
+(defn cz-sit! [] : Unit
+  (do (cz! (cz-sits) 1) (cz-comfort! 40) (snd-ui! 18)))
+(defn cz-sleep! [] : Unit (do (cz! (cz-sleep-at) (max-i 1 (now))) (cz! (cz-sits) 1) (snd-ui! 64)))
+(defn cz-do! [] : Unit
+  (let [n (cz (cz-near-n))]
+    (case (cz (cz-near))
+      1 (cz-talk! n false) 2 (cz-talk! n true)
+      3 (cz-garden! 3 n) 4 (cz-garden! 4 n) 5 (cz-garden! 5 n)
+      6 (cz-kick! n) 7 (do (dig!) unit) 8 (cz-hug! n) 9 (cz-sit!) 10 (cz-sleep!)
+      11 (cz-cast!) 12 (do (cz! (cz-rod) 0) (cz-say! 7 1 0 0)) 13 (cz-reel!)
+      14 (do (car-use!) unit) 15 (do (car-use!) unit) 16 (cz! (cz-sits) 0)
+      unit)))
+
+;; ---- as time goes by --------------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-morning! [] : Unit
+  (do
+    (cz+! (cz-day) 1) (cz! (cz-clock) 45000) (cz! (cz-hugs-today) 0)
+    (dotimes [i 5] (cz! (+ (cz-gave) i) 0)) (dotimes [k 4] (cz! (+ (cz-gone) k) 0))
+    ;; the garden grows by night, if it was given water. Nothing in it ever dies: a dry bed only waits
+    (dotimes [i 8] (when (and (!= (cz (+ (cz-bed-kind) i)) 0) (!= (cz (+ (cz-bed-wet) i)) 0)) (cz+! (+ (cz-bed-age) i) 1)) (cz! (+ (cz-bed-wet) i) 0))
+    (cz-comfort! 150) (cz-scatter!) (cz-folk-home!)
+    (cz-say! 1 (cz (cz-day)) 0 0)))
+(defn cz-tick! [] : Unit
+  (do
+    (when (!= (cz (cz-day-built)) (cz (cz-day))) (cz-scatter!))
+    (when (= (cz (cz-demo)) 0) (cz! (cz-clock) (min-i (- (cz-day-ms) 1000) (+ (cz (cz-clock)) 16))))
+    ;; what is under his feet he picks up
+    (when (= (mod (now) 128) 0)
+      (dotimes [k 56]
+        (let [i (+ k 32)]
+          (when (not (cz-th-gone? i))
+            (when (and (< (cz-to (cf0 (cz-th i 1)) (cf0 (cz-th i 3))) 3.6) (< (fabs (- (cf0 (cz-th i 2)) (p-y 0))) 5.0))
+              (let [it (case (cz-th-word i) 1 0 2 2 4)] (cz-th-take! i) (cz-give! it 1) (cz-comfort! 8) (cz-say! 2 it 1 0) (snd-ui! 23))))))
+      ;; parcels: what the city left lying about for somebody else
+      (dotimes [i (ri (tw-tk-n))]
+        (when (>= (tki i 4) 0)
+          (tki! i 4 0)
+          (when (and (< (cz-to (tkf i 1) (tkf i 3)) 4.0) (< (fabs (- (tkf i 2) (p-y 0))) 8.0))
+            (let [it (case (umod (hash4 (tki i 0) (cz (cz-day)) 1 9) 4) 0 2 1 4 2 0 8)] (tw-take! (tki i 0)) (tki! i 4 -1) (cz-give! it 1) (cz-comfort! 15) (cz-say! 2 it 1 0) (snd-ui! 23))))))
+    ;; something was buried
+    (when (> (ri (is-dug-n)) (cz (cz-dug-n)))
+      (cz! (+ (cz-dug) (mod (cz (cz-dug-n)) 24)) (load32 (dug-at (mod (cz (cz-dug-n)) 96)))) (cz! (cz-dug-n) (ri (is-dug-n)))
+      (cz-give! 8 1) (cz-give! 4 2) (cz-comfort! 120) (cz-say! 13 0 0 0))
+    ;; the float
+    (when (and (or (= (cz (cz-rod)) 1) (= (cz (cz-rod)) 2)) (> (len2 (p-vx 0) (p-vz 0)) 0.12)) (cz! (cz-rod) 0))
+    (when (and (!= (cz (cz-rod)) 0) (>= (now) (cz (cz-rod-at))))
+      (case (cz (cz-rod))
+        1 (do (cz! (cz-rod) 2) (cz! (cz-rod-at) (+ (now) 1700)) (cz-splash! 8) (snd-ui! 65))
+        2 (do (cz! (cz-rod) 1) (cz! (cz-rod-at) (+ (now) (+ 2500 (rr 4500)))) (cz-say! 7 0 0 0))      ; no matter: there is another
+        (cz! (cz-rod) 0)))
+    ;; he sits until he is asked to do something else
+    (when (!= (cz (cz-sits)) 0)
+      (when (= (mod (now) 1024) 0) (cz-comfort! 6))
+      (when (and (= (cz (cz-sleep-at)) 0) (> (+ (fabs (gf (g-cmd-fwd))) (fabs (gf (g-cmd-str)))) 0.3)) (cz! (cz-sits) 0)))
+    (when (!= (cz (cz-sleep-at)) 0)
+      (let [t (- (now) (cz (cz-sleep-at)))]
+        (when (and (>= t 2200) (< t 2216)) (cz-morning!))
+        (when (>= t 4200) (cz! (cz-sleep-at) 0) (cz! (cz-sits) 0))))
+    ;; how snug he is goes slowly back to where it was
+    (when (>= (now) (cz (cz-snug-ms))) (cz! (cz-snug-ms) (+ (now) 1000)) (cz! (cz-snug) (cozy-comfort-drift (cz (cz-snug)) (cozy-comfort-target 2) 1)))
+    (when (and (!= (cz (cz-nb 0 15)) 0) (>= (now) (cz (cz-nb 0 15)))) (cz! (cz-nb 0 15) 0) (cz-say! 14 (cz (cz-nb 1 15)) 0 0) (snd-ui! 21))
+    (cz-folk-tick!)
+    (cz-look!)
+    (when (!= (cz (cz-press)) 0) (cz! (cz-press) 0) (when (= (cz (cz-demo)) 0) (cz-do!)))))

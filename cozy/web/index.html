@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>SNUGPIT</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="host.js"></script>
+</head>
+<!-- What is on the screen is body's data-view: home or play; a sheet lies over either. host.js is generated from cozy/host/*.prn: no hand-written JavaScript. -->
+<body data-view="home" data-hands="touch" data-stick="left">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i0" viewBox="0 0 32 32"><path fill="#f6b9a4" d="M16 5c7 0 12 7 12 14l-9 7h-6l-9-7C4 12 9 5 16 5z"/><path stroke="#d98a72" stroke-width="2" fill="none" d="M16 6v19M10 8l3 17M22 8l-3 17"/></symbol>
+  <symbol id="i1" viewBox="0 0 32 32"><path stroke="#7ba24a" stroke-width="2.4" d="M16 17v12"/><circle cx="16" cy="12" r="9" fill="#fffdf4"/><circle cx="16" cy="12" r="3" fill="#d8c39a"/></symbol>
+  <symbol id="i2" viewBox="0 0 32 32"><path stroke="#a98660" stroke-width="6" stroke-linecap="round" d="M5 22 27 12"/><path stroke="#8b6b49" stroke-width="4" stroke-linecap="round" d="m18 16 3-8"/></symbol>
+  <symbol id="i3" viewBox="0 0 32 32"><path fill="#6aa9d2" d="M3 16c5-8 14-8 19-2l7-5v14l-7-5c-5 6-14 6-19-2z"/><circle cx="9" cy="15" r="1.7" fill="#1e3a44"/></symbol>
+  <symbol id="i4" viewBox="0 0 32 32"><path fill="#69cfae" d="m8 8 12-3 7 9-5 12-13 1-5-10z"/><path fill="#b9f0dc" d="m11 11 7-2 3 5-7 3z"/></symbol>
+  <symbol id="i5" viewBox="0 0 32 32"><ellipse cx="16" cy="19" rx="12" ry="9" fill="#ef8a2e"/><ellipse cx="16" cy="19" rx="5" ry="9" fill="#d97320"/><path stroke="#5f8440" stroke-width="3.4" stroke-linecap="round" d="M16 10V5"/></symbol>
+  <symbol id="i6" viewBox="0 0 32 32"><path stroke="#6f9a45" stroke-width="2.6" d="M16 18v12"/><circle cx="16" cy="12" r="10" fill="#f8c63a"/><circle cx="16" cy="12" r="4.6" fill="#704a2c"/></symbol>
+  <symbol id="i7" viewBox="0 0 32 32"><path fill="#e2404a" d="M5 12c0-5 22-5 22 0s-6 16-11 16S5 17 5 12z"/><path fill="#5f9a4c" d="m16 3 3 5h6l-9 5-9-5h6z"/></symbol>
+  <symbol id="i8" viewBox="0 0 32 32"><circle cx="16" cy="20" r="8" fill="none" stroke="#e8b63c" stroke-width="4"/><path fill="#e0586c" d="m16 3 5 5-5 6-5-6z"/></symbol>
+  <symbol id="i9" viewBox="0 0 32 32"><path fill="#fbe9a0" d="M3 16c5-8 14-8 19-2l7-5v14l-7-5c-5 6-14 6-19-2z"/><circle cx="9" cy="15" r="1.7" fill="#3c3350"/></symbol>
+</svg>
+
+<canvas id="screen" width="1280" height="720" tabindex="-1" role="img" aria-label="A small island village with a campfire, and a raptor who lives there"></canvas>
+
+<section id="home">
+  <div class="card">
+    <h1>SNUGPIT</h1>
+    <p>You are a raptor. You live on an island. There is nothing to win here and nobody to beat.</p>
+    <div class="start"><button id="btn-play" class="main" type="button" disabled>Loading</button><button id="btn-settings" class="soft" type="button">Settings</button></div>
+    <p class="keys">W and S walk, A and D turn, Shift runs, Space jumps. <b>E does whatever there is to do.</b> Drag to look round, V changes the view, Esc stops for a bit. A gamepad works too.</p>
+  </div>
+  <p id="trouble" role="alert" hidden></p>
+</section>
+
+<section id="play" aria-label="The game">
+  <div id="zone-look"></div>
+  <div id="zone-stick"><div id="stick" aria-hidden="true"><i id="knob"></i></div></div>
+
+  <div class="now">
+    <b id="day">Day 1</b><span id="clock">Morning</span>
+    <div class="snug-row"><span>Snug</span><div id="snug" role="progressbar" aria-label="How snug you are" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i id="snug-fill"></i></div></div>
+  </div>
+  <div class="corner"><button id="btn-view" class="round" type="button" aria-label="Change the view"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="btn-pause" class="round" type="button" aria-label="Stop for a bit"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+
+  <p id="tip" role="status" hidden></p>
+  <div id="bubble" role="status" hidden><b id="bubble-who"></b><p id="bubble-says"></p></div>
+  <p id="prompt" hidden><kbd>E</kbd><span id="does"></span></p>
+
+  <ul class="pockets" aria-label="What you carry">
+    <li id="it-0" hidden><svg><use href="#i0"/></svg><b id="n-0"></b></li><li id="it-1" hidden><svg><use href="#i1"/></svg><b id="n-1"></b></li><li id="it-2" hidden><svg><use href="#i2"/></svg><b id="n-2"></b></li><li id="it-3" hidden><svg><use href="#i3"/></svg><b id="n-3"></b></li><li id="it-4" hidden><svg><use href="#i4"/></svg><b id="n-4"></b></li><li id="it-5" hidden><svg><use href="#i5"/></svg><b id="n-5"></b></li><li id="it-6" hidden><svg><use href="#i6"/></svg><b id="n-6"></b></li><li id="it-7" hidden><svg><use href="#i7"/></svg><b id="n-7"></b></li><li id="it-8" hidden><svg><use href="#i8"/></svg><b id="n-8"></b></li><li id="it-9" hidden><svg><use href="#i9"/></svg><b id="n-9"></b></li>
+  </ul>
+
+  <div class="thumbs">
+    <button id="btn-run" class="thumb" type="button" data-key="run">Run</button>
+    <button id="btn-jump" class="thumb" type="button" data-key="jump">Jump</button>
+    <button id="btn-do" class="thumb big idle" type="button" data-key="do"><span id="do-word"></span></button>
+  </div>
+  <div id="night" aria-hidden="true"></div>
+</section>
+
+<section id="sheet" role="dialog" aria-labelledby="sheet-title" data-kind="settings" hidden>
+  <div class="card">
+    <h2 id="sheet-title">Settings</h2>
+    <div class="only-pause"><p>Your village is saved in this browser.</p><button id="btn-resume" class="main" type="button">Carry on</button><button id="btn-quit" class="soft" type="button">Back to the front page</button></div>
+    <label class="row"><span>Looking round</span><input id="set-look" type="range" min="1" max="10" step="1"></label>
+    <div class="row"><span>Read aloud</span><span class="pick"><button type="button" data-aloud="1">On</button><button type="button" data-aloud="0">Off</button></span></div>
+    <div class="row"><span>Sounds</span><span class="pick"><button type="button" data-sound="1">On</button><button type="button" data-sound="0">Off</button></span></div>
+    <div class="row"><span>Music</span><span class="pick"><button type="button" data-music="1">On</button><button type="button" data-music="0">Off</button></span></div>
+    <div class="row touch-only"><span>Walking thumb</span><span class="pick"><button type="button" data-stick-side="left">Left</button><button type="button" data-stick-side="right">Right</button></span></div>
+    <div class="foot"><button id="btn-done" class="soft only-settings" type="button">Done</button><button id="btn-over" class="faint" type="button">Start over</button></div>
+  </div>
+</section>
+</body>
+</html>

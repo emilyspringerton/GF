@@ -392,6 +392,7 @@
 (defn foes-tick! [] : Unit
   (do
     (when (and (= (mod (now) 64) 0) (!= (ri (rw-calm)) 1)) (beach-tick!))      ; (calm 2: tests that want the beach and nobody else)
+    (when (cozy?) (when (and (= (mod (now) 64) 0) (< (isle-kind-here) 0)) (citizens-tick!)))
     (when (= (ri (rw-calm)) 0)
       (when (= (mod (now) 64) 0) (horde-tick!) (citizens-tick!) (bugs-tick!) (rivals-tick!) (hounds-tick!) (raptors-tick!))
       (when (= (mod (now) 128) 0) (men-tick!))

@@ -18,6 +18,7 @@
 #   newell   : A3, Newell University: more floor than the Louvre, every room of it to be walked to, thirteen lifts to every storey, and the horde behind you
 #   beach    : R9, there is a crowd on it, everybody does what he is there for, runs when the dead come, and goes back afterwards
 #   fleet    : R8, SHANKPIT's ships are where it has them; each can be walked on, steered, run into something and sunk
+#   cozy     : the cozy game (gf/cozy/, cozy/): everything there is to do can be done, it is kept, and nobody means any harm
 #   phone    : S1, the SHANKPHONE's page is whole and the game starts in it
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -54,4 +55,7 @@ echo "== rules (copied, not edited)"; python3 gf/tools/rules_sync.py --check && 
 echo "== models (what gf/tools/glb_pack.py makes of gf/art, not edited)"
 python3 -I gf/tools/glb_pack.py gf/art/velociraptor_rigged.glb "$W/raptor.prn" >/dev/null && cmp "$W/raptor.prn" gf/arcade/raptor_data.prn && echo "the raptor: ok"
 python3 -I gf/tools/glb_pack.py gf/art/tigershark_skater_rigged.glb "$W/shark.prn" --names sd sc --unit 10000 --prop board --clips "$(python3 -c "import re;print(','.join(m.replace('-','_') for m in re.findall(r'defn sc-([\w-]+) \[\] ', open('gf/arcade/shark_data.prn').read())))")" >/dev/null && cmp "$W/shark.prn" gf/arcade/shark_data.prn && echo "the shark: ok"
+scripts/cozy_web.sh "$W/cozy"
+echo "== cozy (every small thing, a week of days, nobody hostile)"; node gf/tests/cozy_test.mjs "$W/cozy/cozy.wasm" | tail -1
+PR=../PARENA/stdlib/shankpit/cozy_rules.prn; [ ! -f "$PR" ] || cmp "$PR" gf/cozy/cozy_rules.prn
 echo "== phone (the page the app carries)"; node shankphone/tools/verify.mjs "$W/web" | tail -1

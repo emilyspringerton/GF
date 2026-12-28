@@ -262,7 +262,7 @@
       (when (and (= (gi (g-arv-view)) 2) (arv-tp?))
         (do (gi! (g-arv-view) 0) (gf! (g-arv-hyaw) (gf (g-cam-yaw))) (gf! (g-cam-pitch) (arv-top-pitch))))
       (let [(ad : F32) (- (bool-f (key-down? (kc-d))) (bool-f (key-down? (kc-a))))
-            (qe : F32) (- (bool-f (key-down? (kc-e))) (bool-f (key-down? (kc-q))))
+            (qe : F32) (- (bool-f (if (cozy?) false (key-down? (kc-e)))) (bool-f (key-down? (kc-q))))
             aside (or (not (arv-tp?)) (or (covered?) (or (!= (gi (g-arv-steer)) 0) (!= (gi (g-arv-run)) 0))))
             (turn : F32) (if (or aside (driving?)) 0.0 ad)]
         (gf! (g-cmd-str) (clamp-f (+ (any-pad-axis 1) (+ qe (if aside ad 0.0))) -1.0 1.0))

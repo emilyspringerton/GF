@@ -1,0 +1,179 @@
+;; gf/cozy/cz_show.prn -- the cozy game, to look at: the neighbours, the garden, what lies about, what floats in the air, what the village gets for being
+;; friends. Boxes, as everything here is. Drawing only.
+
+(defn cz-lamp [] : F32 (cz-night))      ; how much the lights are on
+(defn cz-glow! [(x : F32) (y : F32) (z : F32) (r : F32) (c : I32)] : Unit       ; soft: rings of it, one in the other
+  (let [(k : F32) (cz-lamp)] (when (> k 0.1) (dotimes [n 5] (glow! x y z (* r (- 1.0 (* 0.19 (f32 n)))) c (i32 (* k (f32 (+ 14 (* n 11))))))))))
+
+;; ---- the neighbours: his feet at (x, y, z), 4 to 5 units tall. t: he breathes ------------------------------------------------------------------------------
+(defn cz-eyes! [(y : F32) (z : F32) (o : F32) (s : F32) (i : I32)] : Unit      ; and he blinks
+  (let [shut (< (bit-and (+ (now) (* i 1777)) 4095) 130)] (dotimes [e 2] (let [(x : F32) (if (= e 0) (- 0.0 o) o)] (fb! x y z s (if shut (* 0.2 s) s) 0.05 (rgb 34 28 34)) (when (not shut) (fb! (+ x (* 0.3 s)) (+ y (* 0.35 s)) (+ z 0.05) (* 0.3 s) (* 0.3 s) 0.03 (rgb 255 255 250)))))))
+(defn cz-feet! [(sw : F32) (o : F32) (w : F32) (h : F32) (d : F32) (c : I32)] : Unit (do (fb! (- 0.0 o) h (* 0.8 sw) w h d c) (fb! o h (* -0.8 sw) w h d c)))
+(defn cz-neighbour! [(i : I32)] : Unit
+  (let [(x : F32) (cf0 (cz-nb i 1)) (y : F32) (cf0 (cz-nb i 2)) (z : F32) (cf0 (cz-nb i 3)) (yaw : F32) (cf0 (cz-nb i 4)) (v : F32) (cf0 (cz-nb i 6)) (st : F32) (cf0 (cz-nb i 5)) (sw : F32) (* (fmin2 1.0 (* 14.0 v)) (sinf (* 1.7 st)))
+        (b : F32) (* 0.06 (sinf (+ (* 2.1 (sea-sec)) (f32 i)))) (hop : F32) (if (= i 1) (fabs (* 1.1 sw)) (fabs (* 0.18 sw)))]
+    (when (seen? x (+ y 3.0) z 4.0)
+      (cz+! (cz-seen-n) 1)
+      (ap-shadow! x y z)
+      (fr! x (+ y hop) z yaw 0.0 1.0) (when (!= i 1) (fr-roll! (* 0.10 sw)))
+      (case i
+        0 (let [sk (rgb 146 168 104) sh (rgb 122 92 58)]      ; Barnaby: a shell like a hill, spectacles, a straw hat
+            (cz-feet! sw 0.95 0.42 0.45 0.5 (shade sk 220)) (fb! 0.0 1.7 -0.2 1.55 0.95 1.75 sh) (fb! 0.0 (+ 2.85 b) -0.25 1.15 0.35 1.3 (shade sh 280)) (fb! 0.0 1.0 -0.1 1.65 0.18 1.85 (rgb 214 190 130)) (dotimes [k 3] (fb! 0.0 (+ 3.22 b) (+ -1.0 (* 0.75 (f32 k))) 0.8 0.08 0.24 (rgb 92 66 42)))
+            (fb! 0.0 2.5 1.75 0.42 0.8 0.42 sk) (fb! 0.0 (+ 3.5 b) 2.0 0.68 0.6 0.72 (shade sk 268)) (cz-eyes! (+ 3.62 b) 2.74 0.34 0.13 i) (dotimes [e 2] (fb! (if (= e 0) -0.34 0.34) (+ 3.62 b) 2.7 0.27 0.27 0.03 (rgb 236 232 214)))
+            (fb! 0.0 (+ 4.16 b) 1.95 1.15 0.08 1.15 (rgb 232 206 130)) (fb! 0.0 (+ 4.42 b) 1.95 0.62 0.24 0.62 (rgb 232 206 130)) (fb! 0.0 (+ 4.28 b) 1.95 0.66 0.08 0.66 (rgb 190 70 58))
+            (when (and (< v 0.02) (not (cz-evening?)))      ; he fishes
+              (let [(e : F32) (fwd-z yaw)] (rod! x (+ y 2.6) (+ z (* 1.6 e)) x (+ y 6.4) (+ z (* 8.6 e)) 0.09 (rgb 128 88 52)) (gi! (g-pa) 170) (rod! x (+ y 6.4) (+ z (* 8.6 e)) x (wave-y x (+ z (* 11.0 e))) (+ z (* 11.0 e)) 0.035 (rgb 240 240 240))) (gi! (g-pa) 255)))
+        1 (let [c (rgb 240 226 208) dress (rgb 104 158 96)]      ; Clover: ears, an apron
+            (cz-feet! (* 0.4 sw) 0.5 0.34 0.22 0.62 c) (fb! 0.0 1.55 0.0 0.86 1.15 0.74 dress) (fb! 0.0 1.4 0.74 0.62 0.8 0.06 (rgb 250 244 232)) (fb! 0.0 1.1 -0.86 0.3 0.3 0.3 (rgb 255 255 252))
+            (fb! -0.98 1.9 0.25 0.2 0.6 0.24 c) (fb! 0.98 1.9 0.25 0.2 0.6 0.24 c) (fb! 0.0 (+ 3.4 b) 0.1 0.86 0.76 0.78 c) (cz-eyes! (+ 3.55 b) 0.92 0.42 0.14 i) (fb! 0.0 (+ 3.2 b) 0.94 0.16 0.12 0.06 (rgb 236 140 150))
+            (dotimes [e 2] (let [(s : F32) (if (= e 0) -1.0 1.0)] (fb! (* s 0.4) (+ 5.0 (* 2.0 b)) (if (= e 0) 0.0 0.12) 0.2 0.95 0.13 c) (fb! (* s 0.4) (+ 5.0 (* 2.0 b)) (if (= e 0) 0.13 0.25) 0.1 0.75 0.03 (rgb 244 176 178)) (fb! (* s 0.62) (+ 3.14 b) 0.84 0.16 0.1 0.06 (rgb 248 184 182))))
+            (fb! 0.0 (+ 4.24 b) 0.0 0.3 0.16 0.3 (rgb 240 196 70)))
+        2 (let [c (rgb 62 78 112) w (rgb 248 246 238)]      ; Pebble: small, a scarf, always wet
+            (cz-feet! sw 0.42 0.36 0.14 0.56 (rgb 244 164 60)) (fb! 0.0 1.4 0.0 0.88 1.2 0.72 c) (fb! 0.0 1.25 0.66 0.66 0.95 0.14 w) (fb! 0.0 (+ 3.05 b) 0.05 0.8 0.66 0.74 c) (fb! 0.0 (+ 2.95 b) 0.7 0.6 0.44 0.14 w) (cz-eyes! (+ 3.12 b) 0.86 0.34 0.13 i) (fb! 0.0 (+ 2.84 b) 1.0 0.24 0.12 0.3 (rgb 244 164 60))
+            (fb! 0.0 2.42 0.05 0.92 0.2 0.82 (rgb 214 74 66)) (fb! 0.42 1.95 0.82 0.2 0.5 0.08 (rgb 214 74 66)) (fb! -1.0 1.5 (* 0.6 sw) 0.14 0.72 0.36 c) (fb! 1.0 1.5 (* -0.6 sw) 0.14 0.72 0.36 c))
+        3 (let [c (rgb 140 96 64) ap (rgb 236 168 150)]      ; Mabel: broad, an apron, a chef's hat
+            (cz-feet! sw 0.78 0.52 0.5 0.56 c) (fb! 0.0 2.3 0.0 1.5 1.5 1.15 c) (fb! 0.0 2.1 1.14 1.1 1.15 0.08 ap) (fb! 0.0 1.9 1.24 0.42 0.3 0.05 (shade ap 220)) (fb! -1.72 2.5 (+ 0.3 (* 0.5 sw)) 0.36 0.95 0.42 c) (fb! 1.72 2.5 (- 0.3 (* 0.5 sw)) 0.36 0.95 0.42 c)
+            (fb! 0.0 (+ 4.65 b) 0.15 1.12 0.92 0.95 c) (fb! 0.0 (+ 4.36 b) 1.14 0.5 0.36 0.2 (rgb 214 176 136)) (fb! 0.0 (+ 4.52 b) 1.36 0.18 0.13 0.05 (rgb 40 28 26)) (cz-eyes! (+ 4.84 b) 1.12 0.5 0.14 i) (fb! -0.95 (+ 5.5 b) 0.1 0.32 0.32 0.2 c) (fb! 0.95 (+ 5.5 b) 0.1 0.32 0.32 0.2 c)
+            (fb! 0.0 (+ 5.72 b) 0.1 0.62 0.24 0.62 (rgb 252 250 244)) (fb! 0.0 (+ 6.2 b) 0.1 0.82 0.36 0.82 (rgb 252 250 244)))
+        (let [c (rgb 226 122 52) w (rgb 252 240 224)]      ; Fidget: a tail, goggles, a tool belt
+          (cz-feet! sw 0.44 0.28 0.52 0.36 (rgb 72 46 40)) (fb! 0.0 1.95 0.0 0.74 0.95 0.58 c) (fb! 0.0 2.05 0.56 0.42 0.72 0.06 w) (fb! 0.0 1.2 0.0 0.8 0.16 0.64 (rgb 96 66 44)) (fb! 0.6 1.0 0.3 0.12 0.4 0.12 (rgb 170 174 180))
+          (fb! (* 0.4 (sinf (* 3.0 (sea-sec)))) 1.6 -1.35 0.34 0.34 0.95 c) (fb! (* 0.6 (sinf (* 3.0 (sea-sec)))) 1.9 -2.35 0.26 0.28 0.4 w) (fb! -0.94 2.1 (+ 0.2 (* 0.5 sw)) 0.18 0.7 0.24 c) (fb! 0.94 2.1 (- 0.2 (* 0.5 sw)) 0.18 0.7 0.24 c)
+          (fb! 0.0 (+ 3.6 b) 0.1 0.84 0.7 0.72 c) (fb! 0.0 (+ 3.32 b) 1.0 0.36 0.26 0.4 w) (fb! 0.0 (+ 3.46 b) 1.44 0.13 0.11 0.05 (rgb 40 28 26)) (cz-eyes! (+ 3.72 b) 0.86 0.42 0.13 i) (fb! -0.56 (+ 4.55 b) 0.0 0.24 0.4 0.14 c) (fb! 0.56 (+ 4.55 b) 0.0 0.24 0.4 0.14 c)
+          (fb! 0.0 (+ 4.12 b) 0.5 0.88 0.18 0.4 (rgb 90 62 42)) (fb! -0.36 (+ 4.16 b) 0.92 0.26 0.22 0.08 (rgb 140 206 220)) (fb! 0.36 (+ 4.16 b) 0.92 0.26 0.22 0.08 (rgb 140 206 220))))
+      ;; what he would like, over his head: a small thing that bobs, when you have got it
+      (when (and (cz-can-give? i) (< (cz-to x z) 60.0)) (cz-item-draw! (cz-want i) x (+ y (+ 7.6 (* 0.3 (sinf (* 3.0 (sea-sec)))))) z 1.1)))))
+
+;; ---- a thing, to hold or to find -------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-item-draw! [(it : I32) (x : F32) (y : F32) (z : F32) (s : F32)] : Unit
+  (do
+    (fr! x y z (* 0.05 (f32 (bit-and (now) 1048575))) 0.0 s)
+    (case it
+      0 (do (fb! 0.0 0.2 0.0 0.62 0.16 0.5 (rgb 250 206 190)) (fb! 0.0 0.36 -0.1 0.42 0.12 0.36 (rgb 252 226 212)) (fb! 0.0 0.2 0.5 0.24 0.12 0.14 (rgb 238 170 156)))
+      1 (do (fb! 0.0 0.8 0.0 0.05 0.8 0.05 (rgb 110 160 70)) (fb! 0.0 1.8 0.0 0.42 0.42 0.42 (rgb 252 252 246)))
+      2 (do (fb! 0.0 0.24 0.0 1.5 0.2 0.24 (rgb 168 140 108)) (fb! 0.7 0.5 0.2 0.14 0.4 0.12 (rgb 150 122 94)))
+      3 (do (fb! 0.0 0.5 0.0 0.3 0.46 0.95 (rgb 120 176 214)) (fb! 0.0 0.5 -1.1 0.1 0.5 0.26 (rgb 88 140 184)) (fb! 0.0 0.62 0.7 0.34 0.1 0.1 (rgb 30 34 44)))
+      4 (do (fb! 0.0 0.22 0.0 0.42 0.2 0.34 (rgb 110 214 186)) (fb! 0.1 0.36 0.0 0.2 0.1 0.2 (rgb 190 246 226)))
+      5 (do (fb! 0.0 0.72 0.0 0.98 0.7 0.86 (rgb 240 138 44)) (fb! 0.0 0.72 0.0 0.86 0.62 0.98 (rgb 226 118 34)) (fb! 0.0 1.56 0.0 0.14 0.24 0.14 (rgb 92 128 58)))
+      6 (do (fb! 0.0 0.8 0.0 0.08 0.9 0.08 (rgb 92 146 62)) (fb! 0.0 2.0 0.1 0.72 0.72 0.1 (rgb 250 200 50)) (fb! 0.0 2.0 0.2 0.36 0.36 0.1 (rgb 104 66 40)))
+      7 (do (fb! 0.0 0.42 0.0 0.34 0.4 0.34 (rgb 226 52 62)) (fb! 0.0 0.86 0.0 0.36 0.08 0.36 (rgb 84 158 70)) (fb! 0.6 0.36 0.2 0.26 0.32 0.26 (rgb 226 52 62)))
+      8 (do (fb! 0.0 0.6 0.0 0.4 0.4 0.4 (rgb 250 206 84)) (fb! 0.0 1.1 0.0 0.2 0.16 0.2 (rgb 230 90 110)))
+      (do (fb! 0.0 0.6 0.0 0.36 0.62 1.1 (rgb 252 232 150)) (fb! 0.0 0.6 -1.3 0.12 0.7 0.3 (rgb 250 206 100)) (fb! 0.0 0.76 0.8 0.4 0.12 0.12 (rgb 44 38 60))))))
+(defn cz-lies! [] : Unit
+  (dotimes [i (cz-things)]
+    (when (not (cz-th-gone? i))
+      (let [(x : F32) (cf0 (cz-th i 1)) (y : F32) (cf0 (cz-th i 2)) (z : F32) (cf0 (cz-th i 3)) (d : F32) (len2 (- x (gf (g-cam-x))) (- z (gf (g-cam-z))))]
+        (when (and (< d 170.0) (seen? x (+ y 1.0) z 2.0))
+          (cz+! (cz-seen-n) 1)
+          (case (cz-th-word i)
+            ;; a dandelion shuts at night; it nods a little. Three of them stand together
+            0 (let [(n : F32) (* 0.16 (sinf (+ (* 1.7 (sea-sec)) (f32 i)))) open (= (cozy-flavor-daylight (cz-sun-pm)) 1)]
+                (fr! x y z (* 37.0 (f32 i)) n 1.0)
+                (fb! 0.0 1.2 0.0 0.09 1.2 0.09 (rgb 104 150 66)) (fb! 0.0 (if open 2.75 2.6) 0.0 (if open 0.52 0.22) (if open 0.52 0.36) (if open 0.52 0.22) (if open (rgb 252 252 248) (rgb 176 190 120)))
+                (when (< d 90.0) (fb! 0.95 0.8 0.4 0.08 0.8 0.08 (rgb 104 150 66)) (fb! 0.95 1.8 0.4 0.4 0.13 0.4 (rgb 252 210 60)) (fb! -0.8 0.6 0.6 0.08 0.6 0.08 (rgb 104 150 66)) (fb! -0.8 1.35 0.6 0.36 0.12 0.36 (rgb 252 210 60)) (fb! 0.0 0.14 0.0 1.0 0.08 0.26 (rgb 88 134 56)) (fb! 0.0 0.16 0.0 0.26 0.08 1.0 (rgb 88 134 56))))
+            1 (do (fr! x y z (* 51.0 (f32 i)) 0.0 1.25) (fb! 0.0 0.14 0.0 0.62 0.14 0.5 (rgb 250 206 190)) (fb! 0.0 0.3 -0.1 0.42 0.12 0.36 (rgb 252 230 218)) (fb! 0.0 0.14 0.5 0.24 0.1 0.14 (rgb 238 160 150)))
+            2 (do (fr! x y z (* 73.0 (f32 i)) 0.0 1.2) (fb! 0.0 0.2 0.0 1.7 0.22 0.26 (rgb 178 152 120)) (fb! 0.8 0.5 0.2 0.16 0.5 0.14 (rgb 156 130 102)))
+            (do (fr! x y z (* 29.0 (f32 i)) 0.0 1.2) (fb! 0.0 0.16 0.0 0.4 0.16 0.32 (rgb 110 214 186)) (when (= (bit-and (+ (/ (now) 160) (* i 5)) 15) 0) (fb! 0.0 0.5 0.0 0.08 0.4 0.08 (rgb 240 255 250))))))))))
+
+;; ---- the garden ----------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-garden-draw! [] : Unit
+  (let [(gx1 : F32) (cz-hu 1.5 -33.7) (gz1 : F32) (cz-hv 1.5 -33.7)]
+    (when (seen? gx1 (gnd-y gx1 gz1) gz1 20.0)
+      ;; a low fence, open towards the fire
+      (dotimes [k 9] (let [(u : F32) (+ -14.5 (* 4.0 (f32 k)))] (cz-post! u -43.0) (when (< k 8) (cz-rail! (+ u 2.0) -43.0 true))))
+      (dotimes [e 2] (let [(u : F32) (if (= e 0) -14.5 17.5)] (dotimes [k 5] (cz-post! u (+ -43.0 (* 4.0 (f32 k)))) (when (< k 4) (cz-rail! u (+ -41.0 (* 4.0 (f32 k))) false)))))
+      (dotimes [i 8]
+        (let [(u : F32) (cz-bed-u i) (v : F32) (cz-bed-v i) (x : F32) (cz-hu u v) (z : F32) (cz-hv u v) (y : F32) (gnd-y x z) k (cz (+ (cz-bed-kind) i)) wet (!= (cz (+ (cz-bed-wet) i)) 0) age (cz (+ (cz-bed-age) i)) ripe (and (> k 0) (>= age (cz-ripe k))) (g : F32) (if (= k 0) 0.0 (fmin2 1.0 (+ 0.25 (/ (* 0.75 (f32 age)) (f32 (cz-ripe k))))))]
+          (cz+! (cz-seen-n) 1)
+          (fr! x y z 0.0 0.0 1.0)
+          (fb! 0.0 0.18 0.0 2.4 0.3 2.8 (rgb 150 112 78)) (fb! 0.0 0.36 0.0 2.1 0.2 2.5 (if wet (rgb 74 50 38) (rgb 116 82 58)))
+          (case k
+            0 (dotimes [n 3] (fb! 0.0 0.58 (+ -1.5 (* 1.5 (f32 n))) 1.7 0.06 0.2 (rgb 98 68 48)))
+            1 (do (fb! 0.0 0.8 0.0 (* 1.7 g) 0.16 (* 1.9 g) (rgb 82 142 66)) (when ripe (fb! 0.3 1.3 0.2 1.05 0.78 0.92 (rgb 240 138 44)) (fb! 0.3 1.3 0.2 0.92 0.7 1.05 (rgb 226 118 34)) (fb! 0.3 2.2 0.2 0.14 0.26 0.14 (rgb 92 128 58))) (when (and (not ripe) (> age 0)) (fb! 0.3 0.95 0.2 0.4 0.32 0.4 (rgb 176 190 70))))
+            2 (dotimes [n 3] (let [(px : F32) (- (* 1.2 (f32 n)) 1.2) (h : F32) (* g (+ 2.6 (* 0.4 (f32 (bit-and n 1)))))] (fb! px (+ 0.4 h) 0.0 0.09 h 0.09 (rgb 92 146 62)) (fb! px (+ 0.5 h) 0.0 0.5 0.06 0.2 (rgb 92 146 62)) (when (> g 0.6) (fb! px (+ 0.7 (* 2.0 h)) 0.12 0.62 0.62 0.1 (if ripe (rgb 250 200 50) (rgb 180 190 80))) (when ripe (fb! px (+ 0.7 (* 2.0 h)) 0.22 0.32 0.32 0.1 (rgb 104 66 40))))))
+            (dotimes [n 4] (let [(px : F32) (if (= (bit-and n 1) 0) -0.9 0.9) (pz : F32) (if (< n 2) -1.2 1.2)] (fb! px 0.8 pz (* 0.8 g) (* 0.4 g) (* 0.8 g) (rgb 76 150 70)) (when ripe (fb! (+ px 0.5) 0.8 (+ pz 0.6) 0.22 0.26 0.22 (rgb 226 52 62)) (fb! (- px 0.5) 0.9 (+ pz 0.5) 0.22 0.26 0.22 (rgb 226 52 62)) (fb! px 1.0 (- pz 0.6) 0.22 0.26 0.22 (rgb 226 52 62)))))))))))
+(defn cz-post! [(u : F32) (v : F32)] : Unit (let [(x : F32) (cz-hu u v) (z : F32) (cz-hv u v)] (fr! x (gnd-y x z) z 0.0 0.0 1.0) (fb! 0.0 1.0 0.0 0.24 1.1 0.24 (rgb 236 226 206))))
+(defn cz-rail! [(u : F32) (v : F32) (along : Bool)] : Unit (let [(x : F32) (cz-hu u v) (z : F32) (cz-hv u v)] (fr! x (gnd-y x z) z (if along 0.0 90.0) 0.0 1.0) (fb! 0.0 1.5 0.0 2.0 0.16 0.1 (rgb 246 238 220)) (fb! 0.0 0.8 0.0 2.0 0.16 0.1 (rgb 246 238 220))))
+
+;; ---- what the village has got ---------------------------------------------------------------------------------------------------------------------------------------------
+;; 1 lanterns on a string, 2 flowers by the doors, 3 bunting, 4 a windmill, 5 a pond with lilies, 6 a balloon
+(defn cz-string! [(u0 : F32) (v0 : F32) (h0 : F32) (u1 : F32) (v1 : F32) (h1 : F32) (n : I32) (lamps : Bool)] : Unit
+  (let [(x0 : F32) (cz-hu u0 v0) (z0 : F32) (cz-hv u0 v0) (x1 : F32) (cz-hu u1 v1) (z1 : F32) (cz-hv u1 v1) (y : F32) (qf (cz-home) (ik-py)) (px : F32) x0 (py : F32) (+ y h0) (pz : F32) z0]
+    (dotimes [k n]
+      (let [(t : F32) (/ (f32 (+ k 1)) (f32 n)) (x : F32) (+ x0 (* t (- x1 x0))) (z : F32) (+ z0 (* t (- z1 z0))) (w : F32) (+ (+ y (+ h0 (* t (- h1 h0)))) (- (* 7.0 (* t (- t 1.0))) (* 0.12 (sinf (+ (sea-sec) (* 4.0 t))))))]
+        (rod! px py pz x w z 0.05 (rgb 70 58 50))
+        (when (< k (- n 1))
+          (if lamps (do (fr! x (- w 0.7) z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.42 0.55 0.42 (mix (case (bit-and k 3) 0 (rgb 226 92 74) 1 (rgb 238 180 70) 2 (rgb 96 160 150) (rgb 222 130 160)) (rgb 255 232 160) (i32 (* 150.0 (cz-lamp)))))
+                        (cz-glow! x (- w 0.7) z 1.7 (rgb 255 214 130)))
+              (dotimes [f 2] (let [(s : F32) (+ t (/ (* 0.4 (f32 f)) (f32 n))) (fx1 : F32) (+ x0 (* s (- x1 x0))) (fz1 : F32) (+ z0 (* s (- z1 z0)))] (fr! fx1 (- w 0.75) fz1 (yaw-to (- x1 x0) (- z1 z0)) 0.0 1.0) (fb! 0.0 0.2 0.0 0.05 0.5 0.55 (beach-cloth (+ (* 3 k) f))) (fb! 0.0 -0.5 0.0 0.05 0.24 0.26 (beach-cloth (+ (* 3 k) f)))))))
+        (set! px x) (set! py w) (set! pz z)))))
+(defn cz-village! [] : Unit
+  (let [s (if (!= (cz (cz-demo)) 0) 4 (cz-stage)) (y : F32) (qf (cz-home) (ik-py))]
+    (when (seen? (cz-hu 0.0 0.0) y (cz-hv 0.0 0.0) 80.0)
+      ;; a cushion by the fire that is yours, and a pennant on the mast
+      (fr! (cz-hu -5.0 -4.6) y (cz-hv -5.0 -4.6) 45.0 0.0 1.0) (fb! 0.0 0.3 0.0 1.5 0.3 1.5 (rgb 200 96 88)) (fb! 0.0 0.5 0.0 1.2 0.16 1.2 (rgb 232 170 120))
+      (dotimes [k 6] (let [(w : F32) (* 0.8 (sinf (- (* 0.0034 (f32 (bit-and (now) 1048575))) (* 0.8 (f32 k)))))] (fr! (+ (cz-hu 18.0 -18.0) (* w (* 0.3 (f32 (+ k 1))))) (+ y 31.0) (+ (cz-hv 18.0 -18.0) (+ 1.2 (* 1.6 (f32 k)))) 90.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.82 (- 2.6 (* 0.42 (f32 k))) 0.07 (if (= (bit-and k 1) 0) (rgb 248 190 80) (rgb 250 240 214)))))
+      ;; the fire: stones round it, and it is a bigger one after dark
+      (dotimes [k 10] (let [(a : F32) (* 0.6283 (f32 k))] (fr! (cz-hu (* 3.3 (cosf a)) (* 3.3 (sinf a))) y (cz-hv (* 3.3 (cosf a)) (* 3.3 (sinf a))) (* 47.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.3 0.0 0.75 0.55 0.6 (if (= (bit-and k 1) 0) (rgb 150 146 140) (rgb 126 122 118)))))
+      (fire! (cz-hu 0.7 0.5) y (cz-hv 0.7 0.5) (+ 1.3 (* 0.9 (cz-lamp)))) (fire! (cz-hu -0.8 -0.4) y (cz-hv -0.8 -0.4) (+ 1.1 (* 0.7 (cz-lamp))))
+      (cz-glow! (cz-hu 0.0 0.0) (+ y 3.0) (cz-hv 0.0 0.0) (+ 9.0 (* 0.8 (sinf (* 7.0 (sea-sec))))) (rgb 255 176 90))
+      ;; a light in every hut when it gets dark
+      (dotimes [k 4] (let [(u : F32) (case k 0 -43.0 1 43.0 2 -24.0 27.0) (v : F32) (case k 0 18.0 1 17.0 2 -41.0 -40.0)] (cz-glow! (cz-hu u v) (+ y 6.0) (cz-hv u v) 5.0 (rgb 255 204 120))))
+      (cz-glow! (cz-hu 0.0 36.0) (+ y 8.0) (cz-hv 0.0 36.0) 7.0 (rgb 255 204 120))
+      (when (>= s 1) (cz-string! -6.4 25.7 11.6 -36.0 20.0 10.4 9 true) (cz-string! 6.4 25.7 11.6 18.0 -18.0 15.0 11 true))
+      (when (>= s 2) (dotimes [k 8] (let [(u : F32) (case k 0 -34.5 1 -34.5 2 34.5 3 34.5 4 -30.0 5 -18.0 6 21.0 33.0) (v : F32) (case k 0 13.0 1 24.0 2 11.5 3 23.0 4 -33.0 5 -33.0 -32.0)] (cz-pot! u v k))))
+      (when (>= s 3) (cz-string! 18.4 25.7 11.6 36.0 10.0 10.4 8 false) (cz-string! -18.4 25.7 11.6 -18.0 -35.0 10.4 14 false))
+      (when (>= s 4) (cz-mill!))
+      (when (>= s 5) (cz-pond!))
+      (when (>= s 6) (cz-balloon!)))))
+(defn cz-pot! [(u : F32) (v : F32) (k : I32)] : Unit
+  (let [(x : F32) (cz-hu u v) (z : F32) (cz-hv u v)] (fr! x (gnd-y x z) z (* 40.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.6 0.0 0.7 0.6 0.7 (rgb 196 112 78)) (fb! 0.0 1.2 0.0 0.8 0.12 0.8 (rgb 214 132 92))
+    (dotimes [n 5] (let [(a : F32) (* 1.2566 (f32 n)) (o : F32) (if (= n 0) 0.0 0.5) (h : F32) (+ 2.0 (* 0.3 (f32 (bit-and (+ n k) 3))))] (fb! (* o (cosf a)) (* 0.5 (+ 1.2 h)) (* o (sinf a)) 0.05 (* 0.5 (- h 1.2)) 0.05 (rgb 92 146 62)) (fb! (* o (cosf a)) h (* o (sinf a)) 0.26 0.2 0.26 (beach-cloth (+ k n)))))))
+(defn cz-mill! [] : Unit
+  (let [(x : F32) (cz-hu 38.0 40.0) (z : F32) (cz-hv 38.0 40.0) (y : F32) (gnd-y x z) (a : F32) (* 0.7 (sea-sec))]
+    (fr! x y z 0.0 0.0 1.0) (dotimes [k 5] (let [(w : F32) (- 4.4 (* 0.5 (f32 k)))] (fb! 0.0 (+ 2.2 (* 4.4 (f32 k))) 0.0 w 2.25 w (if (= (bit-and k 1) 0) (rgb 244 236 220) (rgb 236 226 206))))) (fb! 0.0 22.9 0.0 3.0 1.1 3.0 (rgb 178 78 64)) (fb! 0.0 24.6 0.0 1.9 0.8 1.9 (rgb 178 78 64)) (fb! 0.0 1.9 -4.45 1.0 1.9 0.1 (rgb 128 88 60)) (fb! 0.0 12.5 -3.5 0.7 0.7 0.1 (mix (rgb 96 118 130) (rgb 255 220 130) (i32 (* 240.0 (cz-lamp)))))
+    (dotimes [k 4] (let [(b : F32) (+ a (* 1.5708 (f32 k))) (cx : F32) (cosf b) (cy : F32) (sinf b)] (rod! x (+ y 19.5) (- z 4.4) (+ x (* 11.0 cx)) (+ y (+ 19.5 (* 11.0 cy))) (- z 4.4) 0.16 (rgb 118 84 58))
+      (dotimes [n 3] (let [(d : F32) (+ 4.2 (* 2.9 (f32 n)))] (rod! (+ x (+ (* d cx) (* 0.9 cy))) (+ y (+ 19.5 (- (* d cy) (* 0.9 cx)))) (- z 4.5) (+ x (+ (* (+ d 2.4) cx) (* 0.9 cy))) (+ y (+ 19.5 (- (* (+ d 2.4) cy) (* 0.9 cx)))) (- z 4.5) 0.78 (rgb 250 244 230))))))))
+(defn cz-pond! [] : Unit
+  (let [(x : F32) (cz-hu -41.0 -14.0) (z : F32) (cz-hv -41.0 -14.0) (y : F32) (+ 0.15 (gnd-y x z))]
+    (dotimes [k 12] (let [(a : F32) (* 0.5236 (f32 k))] (fr! (+ x (* 7.0 (cosf a))) y (+ z (* 7.0 (sinf a))) (* 63.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.3 0.0 1.3 (+ 0.4 (* 0.1 (f32 (bit-and k 3)))) 1.0 (rgb 164 160 150))))
+    (dotimes [k 3] (fr! x (+ y 0.12) z (* 30.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.0 0.0 6.2 0.1 3.4 (mix (rgb 86 166 186) (rgb 40 60 110) (i32 (* 170.0 (cz-lamp))))))
+    (dotimes [k 5] (let [(a : F32) (+ (* 1.3 (f32 k)) (* 0.05 (sea-sec))) (r : F32) (+ 1.6 (* 0.7 (f32 k)))] (fr! (+ x (* r (cosf a))) (+ y 0.28) (+ z (* r (sinf a))) (* 50.0 (f32 k)) 0.0 1.0) (fb! 0.0 0.0 0.0 0.8 0.05 0.7 (rgb 96 164 86)) (when (= (bit-and k 1) 0) (fb! 0.0 0.3 0.0 0.3 0.26 0.3 (rgb 250 190 210)))))))
+(defn cz-balloon! [] : Unit
+  (let [(x : F32) (cz-hu -46.0 44.0) (z : F32) (cz-hv -46.0 44.0) (y : F32) (gnd-y x z) (sw : F32) (* 1.4 (sinf (* 0.5 (sea-sec)))) (h : F32) (+ 27.0 (* 0.8 (sinf (* 0.7 (sea-sec)))))]
+    (rod! x y z (+ x sw) (+ y (- h 12.0)) z 0.08 (rgb 90 70 54)) (fr! (+ x sw) (+ y h) z 0.0 0.0 1.0)
+    (dotimes [k 5] (let [(w : F32) (case k 0 3.4 1 5.6 2 6.4 3 5.6 3.4)] (fb! 0.0 (- (* 2.5 (f32 k)) 4.0) 0.0 w 1.26 w (if (= (bit-and k 1) 0) (rgb 236 104 92) (rgb 252 226 170)))))
+    (fb! 0.0 -11.4 0.0 1.5 1.0 1.5 (rgb 168 122 78)) (dotimes [k 4] (fb! (if (= (bit-and k 1) 0) -1.4 1.4) -7.8 (if (< k 2) -1.4 1.4) 0.05 2.7 0.05 (rgb 90 70 54)))))
+
+;; ---- in the air -------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn cz-air! [] : Unit
+  (do
+    (dotimes [i 48]
+      (let [k (cz (cz-fx i 0)) ms (- (now) (cz (cz-fx i 7))) all (cz (cz-fx i 8))]
+        (when (!= k 0)
+          (if (>= ms all) (cz! (cz-fx i 0) 0)
+              (let [(t : F32) (* 0.001 (f32 ms)) (fade : F32) (fmin2 1.0 (/ (f32 (- all ms)) 500.0)) (g : F32) (if (= k 3) -4.0 0.0) (sway : F32) (if (= k 1) (* 0.7 (sinf (+ (* 2.0 t) (f32 i)))) 0.0) (d : F32) (if (= k 1) (- 1.0 (* 0.12 t)) 1.0)
+                    (x : F32) (+ (cf0 (cz-fx i 1)) (+ sway (* (* d t) (cf0 (cz-fx i 4))))) (y : F32) (+ (cf0 (cz-fx i 2)) (+ (* t (* d (cf0 (cz-fx i 5)))) (* g (* t t)))) (z : F32) (+ (cf0 (cz-fx i 3)) (* (* d t) (cf0 (cz-fx i 6))))]
+                (gi! (g-pa) (max-i 8 (i32 (* 250.0 fade))))
+                (case k
+                  1 (do (fr! x y z (* 60.0 t) 0.3 1.0) (fb! 0.0 0.0 0.0 0.15 0.03 0.15 (rgb 255 255 252)) (fb! 0.0 -0.12 0.0 0.02 0.12 0.02 (rgb 196 176 140)))
+                  2 (do (fr! x y z (+ 180.0 (gf (g-cam-yaw))) 0.0 0.42) (fb! -0.42 0.36 0.0 0.44 0.4 0.2 (rgb 240 92 110)) (fb! 0.42 0.36 0.0 0.44 0.4 0.2 (rgb 240 92 110)) (fb! 0.0 -0.1 0.0 0.6 0.36 0.2 (rgb 240 92 110)) (fb! 0.0 -0.6 0.0 0.26 0.3 0.2 (rgb 240 92 110)))
+                  (do (fr! x y z 0.0 0.0 1.0) (fb! 0.0 0.0 0.0 0.14 0.14 0.14 (rgb 214 242 250)))))))))
+    (gi! (g-pa) 255)
+    ;; the float, and the line to it
+    (let [r (cz (cz-rod))]
+      (when (!= r 0)
+        (let [(x : F32) (cf0 (cz-rod-x)) (z : F32) (cf0 (cz-rod-z)) (dip : F32) (if (= r 2) (+ -0.7 (* 0.3 (sinf (* 22.0 (sea-sec))))) 0.0) (hx : F32) (+ (p-x 0) (* 7.5 (fwd-x (p-yaw 0)))) (hy : F32) (+ (p-y 0) 8.4) (hz : F32) (+ (p-z 0) (* 7.5 (fwd-z (p-yaw 0))))]
+          (rod! (+ (p-x 0) (* 2.6 (fwd-x (p-yaw 0)))) (+ (p-y 0) 4.6) (+ (p-z 0) (* 2.6 (fwd-z (p-yaw 0)))) hx hy hz 0.09 (rgb 138 96 58))
+          (if (= r 3)
+              (let [(t : F32) (- 1.0 (clamp-f (/ (f32 (- (cz (cz-rod-at)) (now))) 1500.0) 0.0 1.0)) (e : F32) (fmin2 1.0 (* 1.6 t))] (cz-item-draw! (cz (cz-rod-fish)) (+ x (* e (- (p-x 0) x))) (+ (+ 0.5 (* 8.0 e)) (* 3.0 (sinf (* 3.14 e)))) (+ z (* e (- (p-z 0) z))) 1.6))
+              (do (gi! (g-pa) 170) (rod! hx hy hz x (+ 0.5 (wave-y x z)) z 0.035 (rgb 250 250 250)) (gi! (g-pa) 255)
+                  (fr! x (+ dip (wave-y x z)) z 0.0 0.2 1.0) (fb! 0.0 0.1 0.0 0.36 0.3 0.36 (rgb 250 248 240)) (fb! 0.0 0.6 0.0 0.36 0.24 0.36 (rgb 226 60 52)) (fb! 0.0 1.1 0.0 0.07 0.34 0.07 (rgb 250 248 240)))))))
+    ;; fireflies
+    (when (> (cz-night) 0.5)
+      (dotimes [i 26]
+        (let [h (hash4 9 i 2 41) (a : F32) (* 0.0062832 (f32 (bit-and h 1023))) (r : F32) (+ 16.0 (* 0.05 (f32 (bit-and (ushr h 10) 1023)))) (t : F32) (+ (sea-sec) (f32 i)) (x : F32) (+ (cz-hu 0.0 0.0) (+ (* r (cosf a)) (* 3.0 (sinf (* 0.41 t))))) (z : F32) (+ (cz-hv 0.0 0.0) (+ (* r (sinf a)) (* 3.0 (cosf (* 0.33 t))))) (on : F32) (sinf (+ (* 1.3 t) (* 2.0 (f32 i))))]
+          (when (> on 0.0) (glow! x (+ (gnd-y x z) (+ 3.4 (sinf (* 0.7 t)))) z 0.55 (rgb 236 255 140) (i32 (* 230.0 on)))))))))
+(defn cz-draw! [] : Unit
+  (do (cz! (cz-seen-n) 0)
+      (when (< (cz-home-r (gf (g-cam-x)) (gf (g-cam-z))) 520.0) (cz-village!) (cz-garden-draw!) (cz-lies!) (dotimes [i 5] (cz-neighbour! i)))
+      (cz-air!)))

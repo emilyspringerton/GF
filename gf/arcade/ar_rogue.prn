@@ -114,7 +114,7 @@
 ;; ---- somebody is hurt, somebody dies ----------------------------------------------------------------------------------------------------------------------------------------
 ;; by: 0 you, 1 yours, 2 the city itself (nobody is paid)
 (defn be-hurt! [(i : I32) (n1 : I32) (by : I32)] : Unit
-  (when (live? i)
+  (when (and (live? i) (not (cozy?)))
     (let [n0 (if (= by 0) (if (raging?) (pct n1 (kr-rage-deals)) n1) n1) k (be i (b-kind)) n (cond (= k 6) (rig-takes i n0) (= k 7) (min-i n0 (duck-hit-cap)) :else n0)]
       (be! i (b-flash) (now)) (be! i (b-by) by) (be! i (b-last) (now))
       (when (and (= by 0) (= k 1)) (be! i (b-tgt) -1))

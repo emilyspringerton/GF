@@ -31,6 +31,8 @@
 (defn ffloor-i [(x : F32)] : I32 (i32 (floor x)))
 ;; the run's own dice, apart from the engine's: nothing the picture does can change them
 (defn rw-rng [] : I32 0)
+;; the cozy game (gf/cozy/): this world with nobody in it who means you harm
+(defn cozy? [] : Bool (= (ri 177) 3))      ; (177: rw-calm)
 (defn rr [(n : I32)] : I32
   (do (ri! (rw-rng) (+ (* (ri (rw-rng)) 1103515245) 12345))
       (umod (ushr (ri (rw-rng)) 8) (max-i n 1))))

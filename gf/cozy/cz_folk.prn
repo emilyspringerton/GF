@@ -1,0 +1,48 @@
+;; gf/cozy/cz_folk.prn -- the neighbours: five of them, who live in the huts and are always glad to see you.
+;;   0 BARNABY, an old tortoise, fishes off the jetty   1 CLOVER, a rabbit, has the garden   2 PEBBLE, a little penguin, walks the beach
+;;   3 MABEL, a bear, cooks in the hall                 4 FIDGET, a fox, mends things by the mast
+;; By day each is about his own business, a few steps this way and that; in the evening they come to the fire, all of them.
+;; words (cz-nb i k): 1 x 2 y 3 z, 4 his way, 5 how far he has walked (for his feet), 6 how fast just now, 7 the way he means to look, 8 until when he looks at you, 9 gx 10 gz where to, 11 when he sets off again, 12 stuck
+
+(defn cz-spot! [(i : I32) (n : I32)] : Unit      ; the n-th place he likes to be, into 170 171
+  (let [q (cz-home) late (cz-evening?) (e : F32) (+ 0.9 (* 1.02 (f32 i))) (a : F32) (f32 (- (umod (hash4 (cz (cz-day)) (+ (* n 7) i) 3 77) 9) 4))]
+    (if late (do (cf0! 170 (cz-hu (* 13.5 (cosf e)) (* 13.5 (sinf e)))) (cf0! 171 (cz-hv (* 13.5 (cosf e)) (* 13.5 (sinf e)))))
+        (case i
+          0 (do (cf0! 170 (+ (qf q (ik-jx0)) (+ 30.0 (* 3.0 (f32 (bit-and n 1)))))) (cf0! 171 (- (qf q (ik-jz)) (* 2.4 (f32 (qi q (ik-jway)))))))
+          1 (do (cf0! 170 (cz-hu (+ 1.5 (* 1.9 a)) -25.0)) (cf0! 171 (cz-hv (+ 1.5 (* 1.9 a)) -25.0)))
+          2 (let [(x : F32) (+ (qf q (ik-jx1)) (+ 7.0 (* 0.5 a)))] (cf0! 170 x) (cf0! 171 (+ (qf q (ik-jz)) (+ 21.0 (* 3.5 a)))))
+          3 (do (cf0! 170 (cz-hu (+ 2.0 (* 1.6 a)) 31.0)) (cf0! 171 (cz-hv (+ 2.0 (* 1.6 a)) 31.0)))
+          (do (cf0! 170 (cz-hu (+ 19.0 (* 1.1 a)) (+ -11.0 (* 0.8 a)))) (cf0! 171 (cz-hv (+ 19.0 (* 1.1 a)) (+ -11.0 (* 0.8 a)))))))))
+(defn cz-off-jetty [] : F32 (yaw-to 0.0 (- 0.0 (f32 (qi (cz-home) (ik-jway))))))      ; the side with no boats on it
+(defn cz-floor [(i : I32) (x : F32) (z : F32)] : F32
+  (let [q (cz-home) (g : F32) (gnd-y x z)] (if (and (and (> x (qf q (ik-jx0))) (< x (+ (qf q (ik-jx1)) 14.0))) (< (fabs (- z (qf q (ik-jz)))) (* 0.5 (jetty-wide)))) (fmax2 g (jetty-y)) g)))
+(defn cz-folk-home! [] : Unit
+  (dotimes [i 5]
+    (cz-spot! i 0)
+    (cf0! (cz-nb i 1) (cf0 170)) (cf0! (cz-nb i 3) (cf0 171)) (cf0! (cz-nb i 2) (cz-floor i (cf0 170) (cf0 171))) (cf0! (cz-nb i 9) (cf0 170)) (cf0! (cz-nb i 10) (cf0 171))
+    (cf0! (cz-nb i 4) (if (= i 0) (cz-off-jetty) (* 72.0 (f32 i)))) (cf0! (cz-nb i 6) 0.0) (cz! (cz-nb i 11) (+ (now) (* 900 (+ i 2)))) (cz! (cz-nb i 8) 0)))
+(defn cz-folk-tick! [] : Unit
+  (dotimes [i 5]
+    (let [(x : F32) (cf0 (cz-nb i 1)) (z : F32) (cf0 (cz-nb i 3)) (dx : F32) (- (cf0 (cz-nb i 9)) x) (dz : F32) (- (cf0 (cz-nb i 10)) z) (l : F32) (len2 dx dz) (you : F32) (cz-to x z) looks (< (now) (cz (cz-nb i 8))) (want : F32) (cf0 (cz-nb i 4)) (v : F32) 0.0
+          (pace : F32) (* 0.016 (case i 0 5.0 1 10.0 2 7.0 3 7.0 10.0))]
+      (when (>= (now) (cz (cz-nb i 11)))
+        (cz-spot! i (rr 40)) (cf0! (cz-nb i 9) (cf0 170)) (cf0! (cz-nb i 10) (cf0 171)) (cz! (cz-nb i 11) (+ (now) (if (cz-evening?) 6000 (+ 5000 (rr 9000))))))
+      ;; whoever is on his way and has you in front of him waits a moment
+      (if (and (> l 0.6) (not (or looks (< you 4.5))))
+          (let [(nx : F32) (/ dx l) (nz : F32) (/ dz l) (sx : F32) 0.0 (sz : F32) 0.0 (go : F32) (if (> l 60.0) (* 1.8 pace) pace)]
+            ;; round what is in the way: whichever side has room
+            (if (= (be-box (+ x (* 2.2 nx)) (cf0 (cz-nb i 2)) (+ z (* 2.2 nz)) 1.0 4.0) 0) (do (set! sx nx) (set! sz nz))
+                (let [(s : F32) (if (= (bit-and (cz (cz-nb i 12)) 1) 0) 1.0 -1.0) (ax : F32) (* s nz) (az : F32) (* s (- 0.0 nx))]
+                  (if (= (be-box (+ x (* 1.6 ax)) (cf0 (cz-nb i 2)) (+ z (* 1.6 az)) 1.0 4.0) 0) (do (set! sx ax) (set! sz az)) (cz+! (cz-nb i 12) 1))))
+            (cf0! (cz-nb i 1) (+ x (* go sx))) (cf0! (cz-nb i 3) (+ z (* go sz))) (set! v (* go (len2 sx sz)))
+            (when (> v 0.0) (set! want (yaw-to sx sz))))
+          (cond looks (set! want (cf0 (cz-nb i 7)))
+                (< you 16.0) (set! want (yaw-to (- (p-x 0) x) (- (p-z 0) z)))
+                (cz-evening?) (set! want (yaw-to (- (cz-hu 0.0 0.0) x) (- (cz-hv 0.0 0.0) z)))
+                (= i 0) (set! want (cz-off-jetty))
+                :else unit))
+      (cf0! (cz-nb i 4) (norm-yaw (+ (cf0 (cz-nb i 4)) (clamp-f (arv-dyaw (cf0 (cz-nb i 4)) want) -6.0 6.0))))
+      (cf0! (cz-nb i 6) (+ (cf0 (cz-nb i 6)) (* 0.2 (- v (cf0 (cz-nb i 6)))))) (cf0! (cz-nb i 5) (+ (cf0 (cz-nb i 5)) v))
+      (let [(y : F32) (cz-floor i (cf0 (cz-nb i 1)) (cf0 (cz-nb i 3)))] (cf0! (cz-nb i 2) (+ (cf0 (cz-nb i 2)) (clamp-f (- y (cf0 (cz-nb i 2))) -0.4 0.4))))
+      ;; not through you
+      (when (and (< you 2.6) (> you 0.05)) (cf0! (cz-nb i 1) (- (cf0 (cz-nb i 1)) (* 0.06 (/ (- (p-x 0) x) you)))) (cf0! (cz-nb i 3) (- (cf0 (cz-nb i 3)) (* 0.06 (/ (- (p-z 0) z) you))))))))
