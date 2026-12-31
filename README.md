@@ -1,4 +1,4 @@
-> **This branch, `cozy`, is SNUGPIT** (working title): a cozy game forked from GF. A raptor, an island village, neighbours, a garden, restaurants, and a flamethrower for marshmallows.
+> **This branch, `cozy`, is SNUGPIT** (working title): a cozy game forked from GF. A raptor, an island village, five neighbours who run on needs, gossip, crazes and friendships and no scripts, a garden, restaurants, and a flamethrower for marshmallows.
 > [`docs/COZY_NORTHSTAR.md`](docs/COZY_NORTHSTAR.md) says what it is; `scripts/cozy_web.sh <dir>` builds the page. What follows is GF, which is all still here.
 
 > **This repository is GF** (`github.com/emilyspringerton/GF`): SHANKPIT rewritten in PARENA, starting from release `460`, with a

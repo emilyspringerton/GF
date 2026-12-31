@@ -1,0 +1,186 @@
+;; cozy/host/cz_talk.prn -- what the neighbours say when it is not in cz_words.prn: about their day, each other, the news, what they are mad about, and to
+;; one another when you happen to be near. What is said is decided in the wasm (gf/cozy/cz_mind.prn); this only finds the words, each in his own voice:
+;;   Barnaby is slow and dry. Clover is warm, brisk and does not let the race go. Pebble is small and thrilled. Mabel looks after people. Fidget is halfway through the next sentence.
+
+(def folk null)                 ; sp_folk
+(def heard-seen -1) (def heard-until 0.0)
+(defn fo [(k : I32)] : I32 (js/aget folk k))
+
+(defn tune-name [(u : I32)] : String (case u 0 "the Kettle Song" 1 "Nobody's Boat" 2 "Slow Potatoes" 3 "The One That Goes Up at the End" 4 "Rain on the Hall Roof" "Eleven Geese"))
+(defn many [(i : I32)] : String (case i 1 "dandelion fluff" 2 "driftwood" 3 "fish" 4 "sea glass" 7 "strawberries" 9 "moonfish" (it-many i)))
+(defn number [(n : I32)] : String (case n 2 "two" 3 "three" 4 "four" 5 "five" 6 "six" 7 "seven" 8 "eight" 9 "nine" 10 "ten" 11 "eleven" 12 "twelve" (str n)))
+(defn n-of [(i : I32) (n : I32)] : String (if (<= n 1) (it-one i) (str (number n) " " (it-many i))))
+
+;; ---- the news. p: mi-pack; me: who tells it; you: who hears it (5 the raptor) --------------------------------------------------------------------------------
+(defn np [(p : I32) (by : I32) (m : I32)] : I32 (bit-and (math/floor (/ p by)) m))
+(defn who-says [(k : I32) (me : I32) (you : I32)] : String (cond (= k me) "I" (= k you) "you" (= k 5) "the raptor" :else (nb-name k)))
+(defn whom-says [(k : I32) (me : I32) (you : I32)] : String (if (= k me) "me" (who-says k me you)))
+(defn news-says [(p : I32) (me : I32) (you : I32)] : String
+  (let [who (np p 1 7) to (np p 8 7) v (np p 64 31) w (np p 2048 31) n (np p 65536 255) t (whom-says to me you)]
+    (str (who-says who me you) " "
+      (case v
+        1 (str "caught " (n-of w n)) 2 (str "gave " t " " (n-of w n)) 3 (str "ate at " (place w)) 4 (if (<= n 1) "hugged a tree" (str "hugged " (number n) " trees")) 5 (if (<= n 1) "kicked a dandelion" (str "kicked " (number n) " dandelions"))
+        6 "had the flamethrower out" 7 "dug up something somebody buried" 8 (str "made soup out of " (many w)) 9 (if (<= n 1) "built a trinket" (str "built " (number n) " trinkets")) 10 (str "found " (n-of w n)) 11 (str "picked " (n-of w n))
+        12 (str "danced with " t) 13 (str "took " t " to " (place w)) 14 (str "disagreed with " t " about " (many w)) 15 (str "made it up with " t) 16 (str "came up with a tune and called it " (tune-name w))
+        17 "fell asleep standing up" 18 "watered the garden" "got everybody singing"))))
+(defn truth [(p : I32) (n : I32)] : String      ; what it really was
+  (let [v (np p 64 31) w (np p 2048 31)] (case v 1 (str " (It was " (n-of w n) ".)") 10 (str " (It was " (n-of w n) ".)") (str " (It was " (if (= n 1) "one" (number n)) ".)"))))
+(defn news-to-you [(i : I32) (p : I32) (c : I32)] : String
+  (let [from (bit-and c 15) real (math/floor (/ c 256)) says (news-says p i 5) first (np p 1 7)]
+    (str
+      (if (= first i) (case i 0 "Since you ask: " 1 "Guess what I did. " 2 "I've got news and it's about me! " 3 "Oh, nothing much. " "Okay, so. ")
+          (case i 0 "Word reaches me, eventually. " 1 "You'll like this. " 2 "I know something! " 3 "I'm not one to gossip. " "Did you hear? You didn't hear. "))
+      (if (and (!= from 7) (and (!= from i) (!= first i))) (str (if (= from 5) "You told" (str (nb-name from) " told")) " me " says ".") (str (cap says) "."))
+      (if (> real 0) (truth p real) ""))))
+
+;; ---- what he thinks of the others: said to you, and to whoever is standing there ---------------------------------------------------------------------------------
+(defn nb-on [(i : I32) (j : I32)] : String
+  (case (+ (* i 5) j)
+    1 "Clover's all right. Very fast. I don't see what the hurry is, but it looks well on her." 2 "Pebble told me the names of forty shells on Tuesday. I was asleep for some of them. The good ones, she says." 3 "Mabel puts a bowl down in front of you before you know you're hungry. That's a kind of wisdom." 4 "Fidget has mended my chair three times. It wasn't broken the first time."
+    5 "Barnaby? Lovely old thing. Did not win that race." 7 "Pebble waters my lettuces with sea water, to be kind. I've stopped mentioning it." 8 "Mabel takes everything I grow and never once asks if I can spare it. That's how I know we're friends." 9 "Fidget built me a scarecrow. It scares me. It doesn't bother the crows."
+    10 "Barnaby is my best listener. He shuts his eyes so he can listen harder." 11 "Clover lets me hold the seeds! Not all of them. One. I hold one." 13 "Mabel gives me the spoon. The big spoon. Nobody else gets the big spoon." 14 "Fidget makes things out of my things! It's like they get to go on holiday."
+    15 "Barnaby has had the same bowl since before I came. I don't wash it. He asked me not to." 16 "Clover works too hard. If you see her sitting down, go away very quietly." 17 "That little one is always wet. I've knitted her two scarves. She's named them." 19 "Fidget doesn't eat unless you put it in his hand. So I put it in his hand."
+    20 "Barnaby sat on my best hinge for a week. It's better now. It's flatter, but it's better." 21 "Clover says a thing should stay where you planted it. I don't see how you get anything done like that." 22 "Pebble brings me the exact bit I need. Every time! She doesn't know what it is either!" "Mabel's ladle is my best work. She thinks it's a ladle."))
+
+;; ---- how it is with him ------------------------------------------------------------------------------------------------------------------------------------------------
+(defn nb-did [(i : I32) (act : I32) (pal : I32)] : String      ; what he has just been at
+  (case act
+    1 (case i 0 "I've been fishing. Or sitting next to some fish. It comes to the same." 1 "I've had my paws in the earth all morning. Best place for them." 2 "I did the whole beach! Both ways! It's different going back!" 3 "I've been over that pot since breakfast. Come here, let me look at you." "I was making a thing. It was nearly a thing. Now it's two things.")
+    2 (case i 0 "Just had some soup. I'll be thinking about it until about Thursday." 1 "I've eaten! Sitting down! Tell Mabel you saw it." 2 "I had soup and then I had the spoon to myself for a bit." 3 "I had a bowl of my own for once. Needs salt. Don't tell anyone." "I ate. I think. There was a bowl, and then there wasn't.")
+    3 (str (case i 0 "I walked all the way over to see " 1 "I've been catching up with " 2 "I went to see " 3 "I looked in on " "I was talking to ") (nb-name pal) (case i 0 ". Took a while. Worth it." 1 ". Somebody has to keep an eye on people." 2 "! I ran some of it!" 3 ". You have to look in on people." ". We talked about, well, I talked."))
+    4 (case i 0 "I was resting my eyes. Then I rested the remainder." 1 "I lay down for one minute. It was a good minute." 2 "I had a nap and I dreamed about a shell and then there was one!" 3 "I put my feet up. The pot didn't burn. I was a bit hurt, actually." "I slept. By accident. I was looking for a screw on the floor.")
+    5 (case i 0 "I went to look at the view. Still there." 1 "I had a wander. It does the garden good if I stop staring at it." 2 "I went exploring! I got as far as over there!" 3 "I went for a turn round the island. My knees sent a complaint." "I went to see if it was finished. It wasn't mine, so I don't know.")
+    7 (case i 0 "I kicked a dandelion. First one in years. I'd forgotten the noise." 1 "I kicked a dandelion. That counts as sowing." 2 "I kicked a dandelion and it went EVERYWHERE." 3 "I kicked a dandelion, at my age. Felt marvellous." "I kicked a dandelion. I want to know how it holds on before that.")
+    8 "I gave your beds some water while I was over there. You looked busy."
+    13 (case i 0 "I had toast by the fire. Slowly." 1 "I had toast, standing up. That's still lunch." 2 "I made toast on the fire! I dropped it! I ate it!" 3 "Toast. A cook can have toast." "I made toast. I've had an idea about toast. Stand back.")
+    14 (case i 0 "I hugged that tree after you did. Seemed only fair." 1 "I hugged a tree. You started it." 2 "I hugged a tree! I couldn't reach round! It didn't mind!" 3 "That tree looked as if it could do with another one." "I hugged a tree to see what the fuss was. I get it now. I'm going to need a minute.")
+    (case i 0 "I haven't been doing anything. It's going very well." 1 "I was only standing about. It feels like stealing." 2 "I was looking at a cloud. It was looking at me first." 3 "I stopped for a breather. Don't look so surprised." "I was thinking. Four things. I've lost one.")))
+(defn nb-mad [(i : I32) (it : I32)] : String
+  (let [m (many it)]
+    (case i 0 (str "I've come round to " m ", you know. Took me long enough. Now I think about very little else.") 1 (str "Is it me, or is everybody walking past perfectly good " m "?") 2 (str (cap m) "! Have you SEEN " m "? I mean really looked?") 3 (str "I've got a craving for " m " and I'm not going to apologise for it.")
+          (str "Everything I've built today has turned out to be about " m ". I didn't mean it to. It's just all " m " now."))))
+(defn nb-tune [(i : I32) (u : I32)] : String
+  (let [t (tune-name u)] (case i 0 (str "I've had " t " in my head since this morning. I'm about halfway through it.") 1 (str "I weed in time to " t ". It's very bad for the carrots.") 2 (str "Do you know " t "? I know nearly all of it! I do the bits in between as well!") 3 (str "I hum " t " over the pot. If I get to the end twice, it's done.") (str "I can't stop humming " t ". I tried humming it backwards to get it out. Now I've got two."))))
+(defn nb-away [(i : I32)] : String (case i 0 "Hm? No, no, I was awake. I was just awake a long way off." 1 "Oh! Sorry. I was counting rows. I'll have to start again. Hello!" 2 "I wasn't here! I mean I was here. I was thinking about the sea." 3 "Goodness. Where was I? Somewhere with a bigger oven." "What? Sorry. I was in the middle of a gear."))
+(defn nb-mood [(i : I32) (k : I32)] : String
+  (cond
+    (>= k 7) (str (nb-name (- k 7)) " and I don't see eye to eye about something very small. It'll be gone by the time the fire's lit. It always is.")
+    :else (case k
+      0 (case i 0 "I could eat. No rush. But I could." 1 "Is it lunch? It feels like lunch." 2 "I'm so hungry I licked a shell." 3 "Peckish. A cook who's peckish, whatever next." "There's a noise. Is that my stomach? That's my stomach.")
+      1 (case i 0 "Quiet today. I like quiet. I've had about enough of it, though." 1 "I've only talked to vegetables all day. They let you do all the work." 2 "Can you stay? You don't have to say anything. You could just be here." 3 "I'd like somebody to fuss over. Stand still." "I've got nobody to explain this to. Do you want it explained?")
+      2 (case i 0 "I ought to be getting back to the jetty. The fish will wonder." 1 "My paws are itching. There's a bed over there that needs me." 2 "I've got a whole beach to do and it keeps getting more beach!" 3 "I'm all right, but the pot isn't going to stir itself." "I need to go and make something. Anything. I might make a noise.")
+      3 (case i 0 "Tired. In a nice way. Like a cushion." 1 "A bit worn out. Good worn out, dirt-under-the-nails worn out." 2 "I'm not tired. My eyes are tired. I'm fine." 3 "My feet have resigned." "I'm not tired, I've just started blinking one eye at a time.")
+      4 (case i 0 "I've been wondering what's round the other side of the island. I may go and look. This year." 1 "I feel like seeing something that isn't a row." 2 "I want to go somewhere! Let's go somewhere! Where is there?" 3 "I'd like to see a bit of the world. As far as the beach, say." "What's over there? Has anybody checked?")
+      (case i 0 "Can't complain. I tried, once. Nothing came out." 1 "Good! Properly good. Don't tell the slugs." 2 "I'm the best I've ever been! So far!" 3 "All the better for seeing you, and I mean that." "Good. Great. Suspiciously great."))))
+
+;; ---- his own story, a chapter at a time as he gets fond of you --------------------------------------------------------------------------------------------------------
+(defn nb-story [(i : I32) (n : I32)] : String
+  (case (+ (* i 4) n)
+    0 "About that race. I didn't win it. I was asleep by the finish. I woke up and they were cheering, and it seemed rude to explain." 1 "People say Clover stopped for a nap. She didn't. There was a duckling who couldn't get over a wall. Nobody saw it but me." 2 "So I've had the ribbon forty years and it isn't mine. It's in my shell. It itches." 3 "I gave Clover the ribbon last night. She'd known the whole time. She says it suits me better. We're having it alternate weeks."
+    4 "I count the seeds twice. One year my gran's whole garden failed. She laughed, and planted it again. I've never managed the laughing part." 5 "That's why nothing wilts here, you know. I asked the soil nicely for six years, and one spring it just agreed." 6 "There's a bed I've never planted. I say it's resting. It's not resting. I don't know what's good enough to go in it." 7 "I planted it! Dandelions. Only dandelions. Gran said they were the one flower that never once needed her."
+    8 "I'm not from here. I came on a bit of ice. It was a big bit, and then it was a small bit." 9 "When the ice was nearly gone I saw your fire. That's why I name things. If it's got a name it can't just melt." 10 "I've got nine hundred and four things with names. I say good night to all of them. I skip the Geralds. They understand." 11 "I gave you a name as well. Ages ago, the first day. It's a good one. I'm not telling you. You'll go all funny."
+    12 "I had a proper restaurant once, in town. White cloths. Nobody ever asked for seconds. They thought you weren't allowed." 13 "Then one night the boat broke down and I fed eleven strangers on this beach out of one pot. They all had seconds. I never went back for my coat." 14 "The soup's never been finished, you know. There's always a ladle left from the day before. There's a bit of that first night in every bowl." 15 "I've written the recipe down for you. It says: whatever they bring. Don't lose it. It took me thirty years."
+    16 "I've never finished anything. Well, the windmill. No, you lot finished the windmill. I stood there with the hammer." 17 "I've got a box of last pieces. You know, the one bit left to put on? I always stop there. If it's finished and it's bad, it's bad for good." 18 "Pebble found the box. She named them all. So now I can't even throw them away." "I finished one! It's a door handle. It doesn't go on anything. I've been opening it all morning. It's perfect. Look!"))
+
+;; ---- what you say or do, and what he says to that --------------------------------------------------------------------------------------------------------------------------
+(defn choice-says [(k : I32) (a : I32)] : String
+  (case k 1 "Any news?" 2 (if (= a 1) "You stay here" "Come along") 3 "Hug" 4 (str "Give " (it-one a)) 5 "Tell what you did" 6 (str "Speak well of " (nb-name a)) 7 "Hum together" 8 "Lend a hand" 9 "Dance" 10 "High five" "How are you?"))
+(defn answer-says [(i : I32) (k : I32) (a : I32)] : String
+  (case k
+    1 (case i 0 "No news. I find that's the best sort." 1 "Nothing I haven't told you. The beans are up. That's all beans ever are." 2 "I haven't got any news! I'll go and find some!" 3 "Quiet as a cold oven today." "No news. Wait. No. That was yesterday.")
+    2 (if (= a 0) (case i 0 "With you? Well. I'll want a run-up." 1 "Oh, go on then! The weeds can have the day off." 2 "YES. I mean yes. I'll be good. Where are we going?" 3 "Let me take the pot off. Right. Lead on." "Coming! I'm coming. I've already forgotten where.") (case i 0 "Right you are. I'll be here. I'm good at here." 1 "That was lovely. Off you go, I've got rows." 2 "That was the best walk! I'm going to tell everybody!" 3 "Mind how you go. Eat something." "Okay! Bye! What was I doing? Doesn't matter. Bye!"))
+    3 (case i 0 "Oof. Mind the shell. No, stay there. That's nice." 1 "Oh! You've got soil on you now. That's how you know it was a good one." 2 "You're so warm! You're like a rock that's been in the sun!" 3 "There now. That's what I'm for." "Oh. Oh, okay. Hang on, let me put this down. Okay.")
+    4 (let [it (bit-and a 31) pleased (>= a 32)] (if pleased (case i 0 (str (cap (it-one it)) ". Just what I was thinking of. I'd been thinking of it since Monday.") 1 (str "For me? Oh, I can use " (many it) "! Come here, you.") 2 (str (cap (it-one it)) "!! I'm going to call it after you!") 3 (str "Now where did you find " (it-one it) "? You clever thing.") (str "Is that " (it-one it) "? Is that MINE? I know exactly what this is for. I don't. But I will!"))
+                                             (case i 0 (str (cap (it-one it)) ". Hm. I'd never have thought of that. I'll think of it now.") 1 (str "Well, I've never had " (it-one it) " of my own before. I'm rather taken with it.") 2 (str "What is it? It's " (it-one it) "? I love it!") 3 (str (cap (it-one it)) "! I'll put it where I can see it.") (str "Huh. " (cap (it-one it)) ". You know, I hadn't looked at one properly before. Huh!"))))
+    5 (let [n (np a 65536 255)] (str (case i 0 "Did you. Well, well." 1 "You never!" 2 "WHAT! Really?" 3 "Did you, now? Sit down and tell me properly." "No! Wait, how?") " " (case i 0 "I'll pass that on, when I next get up." 1 "Wait till the others hear." 2 (if (> n 1) (str (cap (number n)) "! I'm going to say " (number (+ n 1)) "!") "I'm telling everyone!") 3 "I shan't breathe a word. I'll mention it once or twice." (if (> n 1) (str (cap (number n)) "? That's basically " (number (* n 2)) "!") "I'm going to tell it better than that."))))
+    6 (let [o (nb-name a)] (case i 0 (str o ", eh? You may have a point. I'll go and sit nearer.") 1 (str "You're right about " o ". I ought to go over more.") 2 (str o " said that? You said that about " o "? I'm going over there right now!") 3 (str "Bless " o ". I'll keep a bowl by.") (str "Huh. " o ". Yeah. Yeah! You're right. I should build " o " something.")))
+    7 (if (>= a 32) (str "You hum " (tune-name (- a 32)) ". " (case i 0 "He nods, about one beat late." 1 "She has it by the second line." 2 "She joins in at once, on a different note." 3 "She puts the harmony in as if it were salt." "He's already changing the ending.")) (str "The two of you hum " (tune-name a) ". Now you've got it too."))
+    8 (case i 0 "The two of you sit and hold rods. He gives you the fish. You did the hard part, he says: you were here." 1 "You do a row each. She gives you strawberries, and doesn't mention your row." 2 "You comb the sand together. She gives you the best bit and it nearly kills her." 3 "You stir. She tastes it, and looks at you, and gives you the big spoon for a minute. That's another bowl in the pot." "You hold this while he hits that. Then you hold that. He gives you a spare bit of wood, for luck.")
+    9 (case i 0 "Barnaby dances the way a hill would. It's better than you'd think." 1 "Clover is very quick, and leads." 2 "Pebble dances in a small circle, extremely fast." 3 "Mabel dances like somebody who's cleared the tables for it." "Fidget dances to three songs at once.")
+    10 (case i 0 "He gets there. It's the slowest high five in the world, and the most sincere." 1 "Smack! \"Ha!\" says Clover." 2 "She has to jump for it. She gets it. \"AGAIN.\"" 3 "A big warm paw. Your arm hums a bit afterwards." "He misses. You both pretend he didn't. \"Best of three.\"")
+    (nb-mood i a)))
+(defn folk-says! [(i : I32) (cat : I32) (a : I32)] : Unit
+  (cond
+    (= cat 1) (bubble! i (nb-did i (bit-and a 31) (math/floor (/ a 32)))) (= cat 2) (bubble! i (nb-on i a)) (= cat 3) (bubble! i (nb-mad i a)) (= cat 4) (bubble! i (nb-tune i a)) (= cat 5) (bubble! i (nb-away i))
+    :else (bubble! i (answer-says i (- cat 20) a))))
+
+;; ---- all of them at once -----------------------------------------------------------------------------------------------------------------------------------------------
+(defn fad-says [(it : I32)] : String (str "The whole village has gone mad for " (many it) ". Nobody knows who started it." (if (= it 0) " Pebble says she did." "")))
+(defn meal-says [(i : I32) (k : I32) (how : I32)] : String
+  (str (nb-name i) " tries " (wtext (js/call x "sp_rest_dish" k)) ". "
+    (case how 3 (case i 0 "\"I'd walk here,\" says Barnaby, who wouldn't walk to the door." 1 "\"Who grows this?\" says Clover, already looking for the back garden." 2 "Pebble asks if she can keep the plate." 3 "Mabel goes into the kitchen, and comes out with the cook's grandmother's recipe." "Fidget has eaten it, and the napkin, and is asking how the oven works.")
+              2 (case i 0 "\"Perfectly good,\" says Barnaby, and has a nap." 1 "\"Nice! Could do with parsley.\"" 2 "Pebble likes it, and likes the spoon more." 3 "\"Very nice, dear,\" says Mabel. She'd have used less salt." "Fidget likes it. He's mostly fixed the table.")
+              (case i 0 "\"Hm,\" says Barnaby, for some time." 1 "Clover moves it politely round the plate." 2 "Pebble says it's lovely and puts it in her scarf." 3 "\"They tried,\" says Mabel." "Fidget thinks this might be a building material."))))
+(defn gift-says [(i : I32) (it : I32)] : String
+  (let [g (it-one it)] (case i 0 (str "I brought you " g ". I set out this morning.") 1 (str "Here, " g ". It was that or see it wasted.") 2 (str "This is for you! It's " g "! I carried it the WHOLE way!") 3 (str "Take " g " with you, you've got no colour in you at all.") (str "Hi. Here. It's " g ". I don't know why. It looked like you."))))
+
+;; ---- overheard -----------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn hello-says [(i : I32) (n : I32)] : String
+  (case (+ (* i 4) n)
+    0 "Morning. Or whatever it's got to." 1 "Don't get up. I shan't either." 2 "Nice bit of weather. There it goes." 3 "I was just about to come and see you. Next week." 4 "How are your feet? Mine are green." 5 "Have you been sitting there since I last came by?" 6 "It wants rain. Everything wants rain. I want rain." 7 "Come and see the beans! They've done nothing at all!"
+    8 "Hello hello hello!" 9 "Look what I'm not holding! I put it down somewhere!" 10 "Did you know your ears are the same on both sides?" 11 "I was going to tell you something and it was so good I forgot it." 12 "Have you eaten? You haven't eaten." 13 "Stand in the light. There. Much better." 14 "I saved you the corner bit." 15 "You'll catch cold. I don't know how, but you will."
+    16 "Quick question. No, it's gone." 17 "Hold this. No, the other way. Thanks." 18 "Does this look straight to you? Don't answer." "I've improved your gate. You'll want to go in sideways."))
+(defn bye-says [(i : I32)] : String (case i 0 "Well. That's me talked out until Thursday." 1 "Right! Rows!" 2 "Bye! Bye! I'm still waving!" 3 "Off you go. Come by later, there's plenty." "Got to go, something's on fire. On purpose!"))
+(defn hail-says [(i : I32) (lv : I32)] : String
+  (cond
+    (>= lv 4) (case i 0 "There you are. I was starting to consider getting up." 1 "It's you! I've been saving things up to tell you!" 2 "IT'S YOU IT'S YOU IT'S YOU" 3 "There's my favourite. Come here where I can see you." "You're here! Good. It's all been much worse without you.")
+    (>= lv 2) (case i 0 "Ah. You. Good." 1 "Over here! Mind the lettuces!" 2 "Hello! I saw you first!" 3 "Hello, dear! Have you eaten?" "Hey! Hey. Come and look at this!")
+    :else (case i 0 "Mm. Morning." 1 "Hello there!" 2 "Hello! Hello, tall one!" 3 "Good morning, dear!" "Oh, hi!")))
+(defn heard-says [(what : I32) (i : I32) (j : I32) (b : I32) (cc : I32)] : String
+  (let [me (nb-name i) to (if (< j 5) (nb-name j) "") says (str me (if (or (= i j) (> j 4)) ": " (str " to " to ": ")))]
+    (case what
+      1 (str says "\"" (hello-says i b) "\"")
+      2 (str says "\"" (if (or (= cc 7) (= cc i)) "" (str (if (= cc 5) "The raptor" (nb-name cc)) " says ")) (if (or (= cc 7) (= cc i)) (cap (news-says b i j)) (news-says b i j)) (case i 0 "." 2 "!" 4 "! Probably!" ".") "\"")
+      3 (str me " gives " to " " (it-one b) ". " (case j 0 "\"Well now,\" says Barnaby." 1 "\"Ooh, ta!\" says Clover." 2 "Pebble holds it up to the light." 3 "Straight into Mabel's apron." "Fidget is already taking it apart."))
+      4 (str says "\"" (case i 0 (str "Hm. " (cap (many b)) ". I see what you mean.") 1 (str "You know, I DO like " (many b) ".") 2 (str (cap (many b)) "! Why did nobody TELL me!") 3 (str "Go on, then. I could get used to " (many b) ".") (str "Wait. Wait. " (cap (many b)) "! Of course!")) "\"")
+      5 (if (= cc 1) (str me " and " to " find they're humming the same tune.") (str me " has caught " (tune-name b) " off " to "."))
+      6 (str me ": \"" (cap (many b)) ".\" " to ": \"" (cap (many cc)) ".\" " me ": \"" (cap (many b)) ".\" They leave it there.")
+      7 (str says "\"" (case i 0 "I've thought it over. You may have been right about one of the words." 1 "Oh, come here. It was a silly thing to be right about." 2 "I'm not cross! I was never cross! Were you cross?" 3 "Have some soup and we'll say no more about it." "I made you a sorry. It's a sort of bracket.") "\"")
+      8 (str says "\"" (bye-says i) "\"")
+      9 (str says "\"" (hail-says i b) "\"")
+      10 (str me ": \"" (case i 0 "No. No, I think I'll go the other way. In a minute." 1 "Hang on. I've left the watering can." 2 "Ooh! Actually! Over THERE!" 3 "Now, what did I come out for?" "No, wait. Other thing first. The other other thing.") "\"")
+      11 (str me ": \"" (case i 0 "Mm? Yes. Quite right." 1 "Where did the last five minutes go?" 2 "I'm back! I was in my head!" 3 "Goodness, I was miles away." "What? I was here. Mostly.") "\"")
+      12 "Mabel: \"There's far too much soup! Everybody! Come and be useful!\""
+      13 (str me ": \"" (case i 0 (str (cap (it-one b)) ". That'll do me.") 2 (str "I found " (it-one b) "! Hello, " (it-one b) "!") 4 (str "Ha! " (cap (it-one b)) "! It does nothing! It does it beautifully!") (str "There. " (cap (it-one b)) ".")) "\"")
+      15 (str me ": \"" (if (= i 3) (str "Not a thing to put in the pot. What I'd give for " (it-one b) ".") (str "I'm out of bits. Has anybody got " (it-one b) "? Anybody? " (cap (it-one b)) "?")) "\"")
+      16 (str me ": \"" (case i 0 "You were gone a while. I noticed. I'm not saying I came down here." 1 "There you are! We'd started talking about you!" 2 "You came BACK! I watched the sea the whole time!" 3 "Look at you, all salt. Come and get warm." "You're back! Did you bring anything? Doesn't matter! Did you?") "\"")
+      17 (str me ": \"" (if (= cc 1) (case i 0 "That's a fair bit of fire." 1 "Lettuces! Mind the lettuces!" 2 "Do it again! Do it AGAIN!" 3 "Golden, dear, not black." "Is it pulling to the left? I can fix that.") (case i 0 "Don't mind me. I'm only stood here." 1 "What are you up to, then?" 2 "What are you doing? Can I do it too?" 3 "I just thought I'd see how you were getting on." "What's that? What are you doing? Is it a thing?")) "\"")
+      18 (str says "\"" (nb-on i b) "\"")
+      "")))
+
+;; ---- every picture ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn at-what [(i : I32)] : String      ; for the list you see when you stop for a bit
+  (let [b (+ 16 (* 8 i)) act (fo (+ b 1)) on (fo (+ b 2))]
+    (cond (= on 3) "Miles away" (= on 2) "Talking" (= act 1) (case i 0 "Fishing" 1 "Gardening" 2 "Combing the beach" 3 "Cooking" "Mending something") (= act 2) "Having soup" (= act 3) "Looking somebody up" (= act 4) "Resting" (= act 5) "Out for a look round" (= act 6) "Coming to see you"
+          (= act 7) "After a dandelion" (= act 8) "Watering your garden" (= act 9) "Bringing you something" (= act 10) "Out with you" (= act 11) "By the fire" (= act 13) "Making toast" (= act 14) "Hugging a tree" :else "Standing about")))
+(defn level-says [(n : I32)] : String (case n 0 "Just met" 1 "Getting to know you" 2 "Friend" 3 "Good friend" "Dear friend"))
+(defn paint-folk! [] : Unit
+  (when (and (= view "play") (not (js/null? x)))
+    (do
+      (set! folk (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_folk") 64))
+      (dotimes [i 5]
+        (let [b (+ 16 (* 8 i)) met (!= (bit-and (c 50) (shl 1 i)) 0) it (fo (+ b 3)) u (fo (+ b 4)) out (fo (+ b 6)) fav (fo (+ b 7))]
+          (do (set-text! (str "fl-" i) (if met (level-says (fo b)) "Not met yet"))
+              (set-text! (str "fs-" i)
+                (if (not met) "Somewhere about the village." 
+                  (str (at-what i) "." (if (>= it 0) (str " Mad about " (many it) ".") "") (if (> u 0) (str " Humming " (tune-name (- u 1)) ".") "") " Fondest of " (nb-name (fo (+ b 5))) "." (if (> out 0) (str " Not quite agreeing with " (nb-name (- out 1)) ".") "") (if (> fav 0) (str " Would eat at " (place (- fav 1)) " every day.") "")))))))
+      (set-text! "folk-more" (str (if (> (fo 13) 0) (str "There " (if (= (fo 13) 1) "is one bowl" (str "are " (number (fo 13)) " bowls")) " of soup in Mabel's pot.") "Mabel's pot is empty.") (if (> (fo 14) 0) (str " Everybody is mad about " (many (- (fo 14) 1)) ".") ""))))))
+(defn folk-frame! [(t : F64)] : Unit
+  (do
+    (set! folk (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_folk") 64))
+    ;; what they say to each other: smaller, to one side, and gone in a moment
+    (when (!= (fo 0) heard-seen)
+      (do (when (and (>= heard-seen 0) (> (fo 0) 0))
+            (let [line (heard-says (fo 2) (bit-and (fo 1) 15) (math/floor (/ (fo 1) 16)) (fo 3) (fo 4))]
+              (when (!= line "") (do (set-text! "heard" line) (set-hidden! "heard" false) (set! heard-until (+ (now) (+ 2600.0 (* 52.0 (js/get line "length"))))) (when (and aloud (= bubble-until 0.0)) (speak! line))))))
+          (set! heard-seen (fo 0))))
+    (when (and (> heard-until 0.0) (> t heard-until)) (do (set! heard-until 0.0) (set-hidden! "heard" true)))
+    ;; what you could say
+    (let [open (and (> (fo 12) 0) (> bubble-until 0.0))]
+      (do (put-hidden! "picks" (not open))
+          (when open (dotimes [s 3] (let [k (fo (+ 6 s))] (do (put-hidden! (str "pick-" s) (= k 0)) (when (!= k 0) (put! (str "pick-w-" s) (choice-says k (fo (+ 9 s))))))))))))) 
+(defn put-hidden! [(id : String) (h : Bool)] : Unit (when (!= (js/aget shown (str "h-" id)) h) (do (js/aset! shown (str "h-" id) h) (set-hidden! id h))))
+(defn on-choose [(e : Any)] : Unit
+  (let [b (js/call (js/get e "target") "closest" "button")]
+    (when (and (playing?) (not (js/null? b))) (do (js/call e "preventDefault") (js/call e "stopPropagation") (js/call x "sp_cozy_choose" (math/floor (num (js/get (js/get b "dataset") "choose"))))))))
+(defn folk-hush! [] : Unit (do (set! heard-seen -1) (set! heard-until 0.0) (set-hidden! "heard" true) (set-hidden! "picks" true)))

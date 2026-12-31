@@ -15,7 +15,7 @@
     (gi! (g-phase) 1) (gi! (g-ui-t) 0) (gi! (g-paused) 0) (gi! (g-q-state) 0) (gi! (g-want-queue) 0)))
 
 (defn cz-fresh! [] : Unit
-  (do (zero-words! (cz-at 0) (cz-kept)) (cz! (cz-magic) (cz-magic-is)) (cz! (cz-day) 1) (cz! (cz-clock) 60000) (cz! (cz-snug) 500)))
+  (do (zero-words! (cz-at 0) (cz-kept)) (cz! (cz-magic) (cz-magic-is)) (cz! (cz-day) 1) (cz! (cz-clock) 60000) (cz! (cz-snug) 500) (cz! (mi-base) 0)))
 ;; you come home by the way up from the jetty
 (defn cz-begin! [(demo : I32)] : Unit
   (do
@@ -30,7 +30,7 @@
       (respawn-at! 0 x y z) (set-p-y! 0 y) (set-p-py! 0 y) (set-p-spawn-prot! 0 0) (set-p-health! 0 100) (set-p-yaw! 0 270.0) (gf! (g-cam-yaw) 270.0) (gf! (g-arv-hyaw) 270.0)
       (arv-third!) (set-p-weapon! 0 (w-knife)) (gi! (want-weapon) (w-knife))
       (foes-begin!) (cars-begin!) (town-follow! x z))
-    (cz! (cz-demo) demo) (cz-scatter!) (cz-folk-home!)
+    (cz! (cz-demo) demo) (cz-scatter!) (cz-folk-home!) (mi-begin!)
     (gi! (g-paused) 0)))
 
 (defn cz-before! [] : Unit (do (cars-drive!) (nu-lifts!) (nu-lands!)))

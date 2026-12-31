@@ -41,12 +41,13 @@
 ;; 1 talk to, 2 give to, 3 plant, 4 water, 5 pick, 6 a dandelion, 7 dig, 8 a tree, 9 sit by the fire, 10 sleep, 11 cast, 12 wait, 13 it bites, 14 aboard, 15 out of the boat, 16 get up, 17 eat at restaurant n
 (defn cz-want [(i : I32)] : I32      ; what neighbour i would like today
   (let [h (cz-hash (+ 40 i) 7) grown (>= (cz (cz-day)) 4)]
+    (if (> (mw i 27) 0) (- (mw i 27) 1)      ; whatever he is mad about; and otherwise what he always wants
     (case i
       0 (case (umod h 3) 0 3 1 2 1)                                 ; Barnaby fishes, and is always short of wood
       1 (if grown (case (umod h 3) 0 7 1 5 1) 1)                    ; Clover grows things
       2 (case (umod h 3) 0 4 1 0 0)                                 ; Pebble collects what the sea brings
       3 (if grown (case (umod h 4) 0 7 1 5 2 3 6) (if (= (umod h 2) 0) 3 0))      ; Mabel cooks
-      (case (umod h 3) 0 2 1 4 1))))                                ; Fidget makes things
+      (case (umod h 3) 0 2 1 4 1)))))                                ; Fidget makes things
 (defn cz-want-n [(i : I32)] : I32 (let [w (cz-want i) h (cz-hash (+ 50 i) 9)] (cond (or (= w 0) (= w 1)) (+ 2 (umod h 3)) (= w 2) (+ 1 (umod h 2)) :else 1)))
 (defn cz-can-give? [(i : I32)] : Bool (and (and (= (cz (+ (cz-gave) i)) 0) (!= (bit-and (ushr (cz (cz-met)) i) 1) 0)) (>= (cz-have (cz-want i)) (cz-want-n i))))
 (defn cz-tree-by [] : I32      ; the trunk he could put his arms round, a row of the town's boxes, -1 none
@@ -108,15 +109,18 @@
     (cond
       gives
         (let [w (cz-want i) n (cz-want-n i) was (cz-stage) h (cz-hash (+ 60 i) 3) back (case i 0 4 1 7 2 0 3 6 2) m (if (= back 0) 3 1)]
-          (cz-give! w (- 0 n)) (cz! (+ (cz-gave) i) 1) (cz+! (+ (cz-friend) i) 1) (cz-comfort! 90)
+          (cz-give! w (- 0 n)) (mi-put! i w n) (mi-mad! i w 24) (mi-fonder! i 50) (mi-did! 5 i 2 w n) (mi-gest! i 2 520) (ms! i 25 0) (cz! (+ (cz-gave) i) 1) (cz+! (+ (cz-friend) i) 1) (cz-comfort! 90)
           (cz-give! (if (= (umod h 5) 0) 8 back) (if (= (umod h 5) 0) 1 m))
           (cz-hearts! 7 (cf0 (cz-nb i 1)) (+ (cf0 (cz-nb i 2)) 5.0) (cf0 (cz-nb i 3)))
           (cz-say! 5 i (if (= (umod h 5) 0) 8 back) (if (= (umod h 5) 0) 1 m)) (snd-ui! 21)
           (when (> (cz-stage) was) (cz! (cz-nb 0 15) (+ (now) 5200)) (cz! (cz-nb 1 15) (cz-stage))))
-      (= (bit-and (ushr (cz (cz-met)) i) 1) 0) (do (cz! (cz-met) (bit-or (cz (cz-met)) (shl 1 i))) (cz-comfort! 40) (cz-say! 3 i 0 0) (snd-ui! 18))
-      (!= (cz (+ (cz-gave) i)) 0) (do (cz-say! 16 i (cz (cz-line)) 0) (snd-ui! 18))
-      (= (mod (cz (cz-line)) 3) 0) (do (cz-say! 3 i (cz (cz-line)) 0) (snd-ui! 18))
-      :else (do (cz-say! 4 i (cz-want i) (cz-want-n i)) (snd-ui! 18)))))
+      (= (bit-and (ushr (cz (cz-met)) i) 1) 0) (do (cz! (cz-met) (bit-or (cz (cz-met)) (shl 1 i))) (mi-fonder! i 20) (ms! i 23 1) (mi-gest! i 1 900) (cz-comfort! 40) (cz-say! 3 i 0 0) (snd-ui! 18))
+      ;; he was miles away; he has had his today; he would like something; and then whatever is on his mind
+      (mi-away? i) (do (ms! i 8 0) (mi-gest! i 2 520) (mi-over! i 4 1500) (cz-say! 30 i 5 0) (snd-ui! 18))
+      (and (!= (cz (+ (cz-gave) i)) 0) (= (ms i 25) 0)) (do (ms! i 25 1) (cz-say! 16 i (cz (cz-line)) 0) (snd-ui! 18))
+      (and (= (cz (+ (cz-gave) i)) 0) (= (ms i 24) 0)) (do (ms! i 24 1) (cz-say! 4 i (cz-want i) (cz-want-n i)) (snd-ui! 18))
+      :else (mi-chat! i))
+    (mi-offer! i)))
 (defn cz-hug! [(t : I32)] : Unit
   (if (= (cozy-hug-allowed 1000 (max-i 0 (- (cz (cz-hug-ms)) (now)))) 0) (cz-say! 15 1 0 0)
       (let [(x : F32) (tbf t 0) (z : F32) (tbf t 2)]
@@ -124,14 +128,14 @@
         (cz-comfort! (/ (* (cozy-hug-comfort-milli) (cozy-hug-diminish (cz (cz-hugs-today)))) 1000))
         (cz+! (cz-hugs-today) 1) (cz+! (cz-hugs) 1)
         (cf0! (cz-hx) x) (cf0! (cz-hy) (p-y 0)) (cf0! (cz-hz) z)
-        (cz-hearts! 6 x (+ (p-y 0) 5.0) z)
+        (cz-hearts! 6 x (+ (p-y 0) 5.0) z) (mi-did! 5 -1 4 0 1) (mi-copy! 14 t)
         (cz-say! 12 (cozy-line-index (cozy-line-count) (+ (tbi t 6) (cz (cz-hugs)))) 0 0) (snd-ui! 60))))
 (defn cz-kick! [(i : I32)] : Unit
   (if (= (cozy-kick-allowed 1 (max-i 0 (- (cz (cz-kick-ms)) (now))) (cz-sun-pm)) 0) (when (= (cozy-flavor-daylight (cz-sun-pm)) 0) (cz-say! 15 2 0 0))
       (let [(x : F32) (cf0 (cz-th i 1)) (y : F32) (cf0 (cz-th i 2)) (z : F32) (cf0 (cz-th i 3)) (e : F32) (sea-sec)]
         (cz! (cz-kick-ms) (+ (now) (cozy-kick-cooldown-ms))) (cz-busy! 2 420) (cz-th-take! i)
         (dotimes [k (* 3 (cozy-kick-puffs (cz-hash i 5)))] (cz-puff! 1 x (+ y 2.0) z (+ (* 2.2 (fwd-x (p-yaw 0))) (- (* 2.4 (rrf)) 1.2)) (+ 1.0 (* 1.6 (rrf))) (+ (* 2.2 (fwd-z (p-yaw 0))) (- (* 2.4 (rrf)) 1.2)) (+ 2600 (rr 2200))))
-        (cz-give! 1 1) (cz+! (cz-kicks) 1) (cz-comfort! (cozy-kick-lift-milli))
+        (cz-give! 1 1) (mi-did! 5 -1 5 0 1) (mi-copy! 7 0) (cz+! (cz-kicks) 1) (cz-comfort! (cozy-kick-lift-milli))
         (cz-say! 11 (cozy-line-index (cozy-line-count) (cz-hash i 6)) 0 0) (snd-ui! 61))))
 (defn cz-cast! [] : Unit
   (do (cz! (cz-rod) 1) (cz! (cz-rod-at) (+ (now) (+ 2200 (rr 5200))))
@@ -141,14 +145,14 @@
   (let [(x : F32) (cf0 (cz-rod-x)) (z : F32) (cf0 (cz-rod-z))] (dotimes [k n] (cz-puff! 3 x (+ 0.2 (wave-y x z)) z (- (* 3.0 (rrf)) 1.5) (+ 1.6 (* 2.0 (rrf))) (- (* 3.0 (rrf)) 1.5) 700))))
 (defn cz-reel! [] : Unit
   (let [r (rr 100) f (if (< r (if (> (cz-night) 0.6) 16 4)) 9 3)]
-    (cz! (cz-rod) 3) (cz! (cz-rod-fish) f) (cz! (cz-rod-at) (+ (now) 1500)) (cz-give! f 1) (cz+! (cz-caught) 1) (cz-comfort! 60) (cz-splash! 12) (cz-say! 6 f 0 0) (snd-ui! 63) (snd-ui! 21)))
+    (cz! (cz-rod) 3) (cz! (cz-rod-fish) f) (cz! (cz-rod-at) (+ (now) 1500)) (cz-give! f 1) (mi-did! 5 -1 1 f 1) (cz+! (cz-caught) 1) (cz-comfort! 60) (cz-splash! 12) (cz-say! 6 f 0 0) (snd-ui! 63) (snd-ui! 21)))
 (defn cz-garden! [(does : I32) (i : I32)] : Unit
   (let [(x : F32) (cz-hu (cz-bed-u i) (cz-bed-v i)) (z : F32) (cz-hv (cz-bed-u i) (cz-bed-v i)) k (cz (+ (cz-bed-kind) i))]
     (cz-busy! 3 700)
     (case does
       3 (let [c (+ 1 (mod i 3))] (cz! (+ (cz-bed-kind) i) c) (cz! (+ (cz-bed-age) i) 0) (cz! (+ (cz-bed-wet) i) 0) (cz-say! 8 (cz-crop-item c) 0 0) (snd-ui! 29))
       4 (do (cz! (+ (cz-bed-wet) i) 1) (cz-comfort! 15) (dotimes [n 8] (cz-puff! 3 x (+ (gnd-y x z) 4.2) z (- (* 2.6 (rrf)) 1.3) 0.4 (- (* 2.6 (rrf)) 1.3) 700)) (cz-say! 9 0 0 0) (snd-ui! 62))
-      (do (cz-give! (cz-crop-item k) 1) (cz! (+ (cz-bed-kind) i) 0) (cz! (+ (cz-bed-age) i) 0) (cz! (+ (cz-bed-wet) i) 0) (cz-comfort! 70) (cz-hearts! 3 x (+ (gnd-y x z) 3.0) z) (cz-say! 10 (cz-crop-item k) 0 0) (snd-ui! 21)))))
+      (do (cz-give! (cz-crop-item k) 1) (mi-did! 5 -1 11 (cz-crop-item k) 1) (cz! (+ (cz-bed-kind) i) 0) (cz! (+ (cz-bed-age) i) 0) (cz! (+ (cz-bed-wet) i) 0) (cz-comfort! 70) (cz-hearts! 3 x (+ (gnd-y x z) 3.0) z) (cz-say! 10 (cz-crop-item k) 0 0) (snd-ui! 21)))))
 (defn cz-sit! [] : Unit
   (do (cz! (cz-sits) 1) (cz-comfort! 40) (snd-ui! 18)))
 (defn cz-sleep! [] : Unit (do (cz! (cz-sleep-at) (max-i 1 (now))) (cz! (cz-sits) 1) (snd-ui! 64)))
@@ -169,7 +173,7 @@
     (dotimes [i 5] (cz! (+ (cz-gave) i) 0)) (dotimes [k 4] (cz! (+ (cz-gone) k) 0))
     ;; the garden grows by night, if it was given water. Nothing in it ever dies: a dry bed only waits
     (dotimes [i 8] (when (and (!= (cz (+ (cz-bed-kind) i)) 0) (!= (cz (+ (cz-bed-wet) i)) 0)) (cz+! (+ (cz-bed-age) i) 1)) (cz! (+ (cz-bed-wet) i) 0))
-    (cz-comfort! 150) (cz-scatter!) (cz-folk-home!)
+    (cz-comfort! 150) (cz-scatter!) (mi-dawn!) (cz-folk-home!)
     (cz-say! 1 (cz (cz-day)) 0 0)))
 (defn cz-tick! [] : Unit
   (do
@@ -191,7 +195,7 @@
     ;; something was buried
     (when (> (ri (is-dug-n)) (cz (cz-dug-n)))
       (cz! (+ (cz-dug) (mod (cz (cz-dug-n)) 24)) (load32 (dug-at (mod (cz (cz-dug-n)) 96)))) (cz! (cz-dug-n) (ri (is-dug-n)))
-      (cz-give! 8 1) (cz-give! 4 2) (cz-comfort! 120) (cz-say! 13 0 0 0))
+      (cz-give! 8 1) (cz-give! 4 2) (mi-did! 5 -1 7 8 1) (cz-comfort! 120) (cz-say! 13 0 0 0))
     ;; the float
     (when (and (or (= (cz (cz-rod)) 1) (= (cz (cz-rod)) 2)) (> (len2 (p-vx 0) (p-vz 0)) 0.12)) (cz! (cz-rod) 0))
     (when (and (!= (cz (cz-rod)) 0) (>= (now) (cz (cz-rod-at))))

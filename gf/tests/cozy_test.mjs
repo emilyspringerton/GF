@@ -12,7 +12,8 @@ const load = () => { const x = new WebAssembly.Instance(mod, {}).exports; x.sp_i
   // stand by neighbour i, on the side away from the others
   by(i) { const [X, Z, Y] = g.nb(i), gy = x.sp_t_gnd(X + 4, Z); g.put(X + 4, Z, 90, Math.max(0.1, Y - gy + 0.1)); g.run(4); } };
   return g; };
-const fresh = () => { const g = load(); g.x.sp_cozy_new(); g.x.sp_play(); g.run(30); return g; };
+// (awake: the neighbours go about their own business; otherwise they stand where they are, so that a test can find them)
+const fresh = (awake = 0) => { const g = load(); g.x.sp_cozy_new(); g.x.sp_play(); g.x.sp_t_minds(awake); g.run(30); return g; };
 
 { // a first day: everybody is there, something lies about, and saying hello works
   const g = fresh(); ok(g.h(2) === 1 && g.h(3) >= 440 && g.h(3) < 520, `day ${g.h(2)}, ${g.h(3)} minutes`);

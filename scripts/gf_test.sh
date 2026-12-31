@@ -57,5 +57,6 @@ python3 -I gf/tools/glb_pack.py gf/art/velociraptor_rigged.glb "$W/raptor.prn" >
 python3 -I gf/tools/glb_pack.py gf/art/tigershark_skater_rigged.glb "$W/shark.prn" --names sd sc --unit 10000 --prop board --clips "$(python3 -c "import re;print(','.join(m.replace('-','_') for m in re.findall(r'defn sc-([\w-]+) \[\] ', open('gf/arcade/shark_data.prn').read())))")" >/dev/null && cmp "$W/shark.prn" gf/arcade/shark_data.prn && echo "the shark: ok"
 scripts/cozy_web.sh "$W/cozy"
 echo "== cozy (every small thing, a week of days, nobody hostile)"; node gf/tests/cozy_test.mjs "$W/cozy/cozy.wasm" | tail -1
+echo "== cozy folk (the neighbours: ten days left alone, everything you can say to them, and words for all of it)"; node gf/tests/cozy_folk_test.mjs "$W/cozy/cozy.wasm" "$W/cozy/host.js" | tail -1
 PR=../PARENA/stdlib/shankpit/cozy_rules.prn; [ ! -f "$PR" ] || cmp "$PR" gf/cozy/cozy_rules.prn
 echo "== phone (the page the app carries)"; node shankphone/tools/verify.mjs "$W/web" | tail -1

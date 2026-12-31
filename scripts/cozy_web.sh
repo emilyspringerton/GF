@@ -11,7 +11,7 @@ PARENA="${PARENA_BIN:-../PARENA/.parena-bootstrap}"
 scripts/gf_build.sh gf/cozy.modules "$OUT/cozy.wasm"
 scripts/gf_build.sh gf/music.modules "$OUT/music.wasm"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
-cat cozy/host/cz_words.prn cozy/host/cz_host.prn shankphone/host/sh_beach.prn shankphone/host/sh_beat.prn <(sed -n '/^;; ---- sound:/,$p' shankphone/host/sh_fight.prn) > "$W/host.prn"
+cat cozy/host/cz_words.prn cozy/host/cz_talk.prn cozy/host/cz_host.prn shankphone/host/sh_beach.prn shankphone/host/sh_beat.prn <(sed -n '/^;; ---- sound:/,$p' shankphone/host/sh_fight.prn) > "$W/host.prn"
 "$PARENA" build "$W/host.prn" -o "$W/host.ts" >/dev/null
 node --no-warnings scripts/ts_strip.mjs "$W/host.ts" "$OUT/host.js"
 cp -r cozy/web/. "$OUT/"

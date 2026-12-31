@@ -1,0 +1,491 @@
+;; gf/cozy/cz_mind.prn -- what the neighbours want, and what comes of it.
+;;
+;; Founder, 2026-12-31: "Let's make it really robust ... program a lot of different interactions" / "We need to have emergent behavior. So how can we have
+;; little things that can lead to emergent behavior?" / "give them each their own personalities" / "acting more like, you kind of wonder if they're like a
+;; real player or not" / "Give them some life."
+;;
+;; Nobody here follows a script. There are seven small rules, and the days come out of how they run into each other:
+;;   1 needs      each gets hungry, lonely, restless for his own work, tired, curious; at his own rate (mi-tr). Whatever scores highest is what he does next
+;;   2 things     what they do makes and uses up real things: wood off the beach, fish, soup in the pot, trinkets. What one has over, another is short of
+;;   3 news       he knows what he saw or was told, and nothing else. Whoever meets tells; some tell it bigger than it was
+;;   4 crazes     what somebody is mad about rubs off on whoever he talks to, and by morning it is what they ask you for
+;;   5 tunes      somebody makes one up, others catch it. If enough of them have the same one by the fire, they all sing
+;;   (4 and 5 wear off, and nobody catches the same one twice running: so they come and go in waves, and the village is never all one thing for long)
+;;   6 fondness   whom he likes he looks up more often, and so likes him more. Two may disagree about something small; by the fire they have made it up
+;;   7 you        you are one of them. What you give, tell, hum and do goes round like everything else
+;; How they do it (hesitating, turning a little too far, stopping for a moment, changing their minds, looking twice, standing there miles away, jumping back
+;; when you jump) is after MISHRI, the founder's Minecraft bot: src/humanness/HumannessLayer.ts and src/behavior/BehaviorOrchestrator.ts.
+;; Nobody is ever cross with you, and nobody is hungry for long: there is always toast at the fire.
+
+;; ---- kept: words 2000..2383 (sp-cozy-mind; the page keeps them beside the first 128) --------------------------------------------------------------------------
+(defn mi-kept [] : I32 384) (defn mi-base [] : I32 2000) (defn mi-magic-is [] : I32 1296649807)
+(defn mi-seq [] : I32 2001)              ; the next piece of news' number
+(defn mi-soup [] : I32 2002) (defn mi-soup-of [] : I32 2003)      ; bowls in Mabel's pot, and what the last thing in it was
+(defn mi-your-tune [] : I32 2004)        ; + 1
+(defn mi-fad [] : I32 2005)              ; what the whole village is mad about, + 1
+(defn mi-sang [] : I32 2006) (defn mi-feast [] : I32 2007)      ; the day they last did
+(defn mi-taken [] : I32 2008)            ; today: what they have picked up themselves (they leave you plenty)
+(defn mi-n [(i : I32) (k : I32)] : I32 (+ 2010 (+ (* i 40) k)))
+;; k: 0 hungry 1 company 2 work 3 tired 4 curious (0..1000)   6 how fond of you (0..1000)   7 8 mad about, how much   9 10 a tune + 1, how much
+;;    11..15 how fond of each of the others (0..100)   16..25 what he has on him   26 chapters told   27 would like today + 1   28 when you last gave him something, 29 helped, 30 hugged, 31 heard a chapter (days)
+;;    32 how much fonder today   33 what he thinks of restaurants: the best so far + 1, 34 how good it was   35 the day he last brought you something   36 the day you last put in a word
+;;    37 what he was mad about before this + 1 (he is over it), 38 for how many days he has been, 39 the tune he is tired of
+;; news: who (0..4, 5 you) knows what: 6 each, 4 words: number, what (mi-pack), from whom | through how many << 4 | you have been told << 8, day
+(defn mi-f [(m : I32) (f : I32) (w : I32)] : I32 (+ 2210 (+ (* (+ (* m 6) f) 4) w)))
+
+;; ---- this sitting's: 2400..2720 --------------------------------------------------------------------------------------------------------------------------------
+(defn mi-s [(i : I32) (k : I32)] : I32 (+ 2400 (+ (* i 32) k)))
+;; k: 0 what he is doing (mi-act)  1 how far on: 0 on his way, 1 at it, 2 talking  2 until when  3 which one  4 5 what he did before  6 trips over  7 not before (he hesitates)  8 miles away until  9 10 a gesture, until
+;;    11 since when  12 F32 how fast he is turning  13 stands still until  14 15 over his head, until  16 looks your way until  17 talks with + 1  18 not again before  19 of those: turns had  20 jumped back so often
+;;    21 F32 how far it was  22 looks again at  23 greeted you today  24 said today what he wants  25 has said that is enough  26 fell out with + 1  27 F32 look at yaw  28 thing in his hand + 1  29 goes round something until  30 how often you have talked today
+(defn mi-with [] : I32 2600)             ; who comes along with you, + 1
+(defn mi-ch [] : I32 2601) (defn mi-ch-a [] : I32 2604)      ; three things you could say or do, 0 none; and to what
+(defn mi-ch-of [] : I32 2607) (defn mi-ch-till [] : I32 2608)
+(defn mi-pick [] : I32 2609)             ; which of them was pressed, + 1
+(defn mi-air [] : I32 2610)              ; you were off the ground
+(defn mi-gone [] : I32 2611)             ; since when you have been off the island, 0 you have not
+(defn mi-oh-n [] : I32 2612)             ; overheard: how many, who (says | to << 4), what, b, c, not before
+(defn mi-oh-at [] : I32 2617)
+(defn mi-off [] : I32 2618)              ; tests: they stand where they are and want nothing
+(defn mi-sing [] : I32 2619)             ; they sing until
+(defn mi-ride [] : I32 2620)
+(defn mi-eyes [] : I32 2621)            ; drawing: his are shut
+(defn mi-sc [(k : I32)] : I32 (+ 2624 k))      ; scratch, 32
+(defn mi-view [] : I32 2660)
+
+(defn mw [(i : I32) (k : I32)] : I32 (cz (mi-n i k)))
+(defn mw! [(i : I32) (k : I32) (v : I32)] : Unit (cz! (mi-n i k) v))
+(defn mw+! [(i : I32) (k : I32) (d : I32) (lo : I32) (hi : I32)] : Unit (mw! i k (clamp-i (+ (mw i k) d) lo hi)))
+(defn ms [(i : I32) (k : I32)] : I32 (cz (mi-s i k)))
+(defn ms! [(i : I32) (k : I32) (v : I32)] : Unit (cz! (mi-s i k) v))
+(defn mi-x [(i : I32)] : F32 (cf0 (cz-nb i 1))) (defn mi-z [(i : I32)] : F32 (cf0 (cz-nb i 3)))
+(defn mi-you [(i : I32)] : F32 (cz-to (mi-x i) (mi-z i)))
+(defn mi-apart [(i : I32) (j : I32)] : F32 (len2 (- (mi-x i) (mi-x j)) (- (mi-z i) (mi-z j))))
+
+;; ---- who they are ------------------------------------------------------------------------------------------------------------------------------------------------
+;; how fast he gets 0 hungry 1 lonely 2 restless 3 tired 4 curious (per cent), 5 how long he hesitates (ms), 6 how often he thinks better of it, 7 how often he is miles away (per cent),
+;; 8 his pace (tenths of a unit a second), 9 how often he looks at you, 10 how jumpy he is, 11 how he tells a story: 0 as it was, 1 one more, 2 twice as many
+(defn mi-tr [(i : I32) (k : I32)] : I32
+  (case i
+    0 (case k 0 70 1 60 2 80 3 170 4 50 5 1500 6 1 7 17 8 50 9 22 10 0 0)
+    1 (case k 0 100 1 90 2 150 3 60 4 70 5 450 6 5 7 4 8 100 9 45 10 30 0)
+    2 (case k 0 90 1 130 2 80 3 60 4 180 5 260 6 15 7 6 8 78 9 80 10 45 1)
+    3 (case k 0 60 1 120 2 130 3 80 4 60 5 700 6 4 7 3 8 70 9 60 10 6 0)
+    (case k 0 120 1 80 2 170 3 30 4 140 5 170 6 22 7 11 8 110 9 30 10 24 2)))
+;; what he makes, and what he can always use: Barnaby fish, for wood; Clover vegetables, for fluff to sow; Pebble what the sea brings, for trinkets; Mabel soup, for anything to put in it; Fidget trinkets, for wood and glass
+(defn mi-uses? [(i : I32) (it : I32)] : Bool
+  (case i 0 (= it 2) 1 (= it 1) 2 (= it 8) 3 (or (or (= it 3) (= it 5)) (or (= it 7) (= it 9))) (or (= it 2) (= it 4))))
+(defn mi-likes0 [(i : I32) (j : I32)] : I32      ; at first
+  (case (+ (* i 5) j) 1 46 2 34 3 40 4 26 5 40 7 30 8 34 9 22 10 40 11 34 13 44 14 48 15 44 16 40 17 46 19 36 20 24 21 24 22 50 23 40 0))
+(defn mi-level [(i : I32)] : I32 (let [b (mw i 6)] (cond (>= b 700) 4 (>= b 450) 3 (>= b 250) 2 (>= b 90) 1 :else 0)))
+(defn mi-fonder! [(i : I32) (n : I32)] : Unit      ; no more than so much in a day: it takes days
+  (let [g (min-i n (max-i 0 (- 95 (mw i 32))))] (mw+! i 6 g 0 1000) (mw+! i 32 g 0 1000)))
+(defn mi-like! [(i : I32) (j : I32) (n : I32)] : Unit (when (!= i j) (do (mi-like1! i j n) (mi-like1! j i n))))
+(defn mi-like1! [(i : I32) (j : I32) (n : I32)] : Unit (mw+! i (+ 11 j) (if (> n 0) (/ (+ (* n (- 104 (mw i (+ 11 j)))) (rr 70)) 70) n) 5 100))      ; the fonder, the slower
+(defn mi-dear [(i : I32)] : I32 (let [at (if (= i 0) 1 0)] (dotimes [j 5] (when (and (!= j i) (> (mw i (+ 11 j)) (mw i (+ 11 at)))) (set! at j))) at))
+(defn mi-least [(i : I32)] : I32 (let [at (if (= i 0) 1 0)] (dotimes [j 5] (when (and (!= j i) (< (mw i (+ 11 j)) (mw i (+ 11 at)))) (set! at j))) at))
+(defn mi-put! [(i : I32) (it : I32) (n : I32)] : Unit (mw+! i (+ 16 it) n 0 9))
+(defn mi-got [(i : I32) (it : I32)] : I32 (mw i (+ 16 it)))
+(defn mi-over-it? [(i : I32)] : Bool (> (mw i 38) (case i 0 4 1 3 2 2 3 3 1)))      ; Barnaby stays with a thing; Fidget is through with it by Thursday
+(defn mi-mad! [(i : I32) (it : I32) (n : I32)] : Unit      ; mad about it, or madder
+  (if (= (mw i 7) it) (when (not (mi-over-it? i)) (mw+! i 8 n 0 100))
+      (if (>= n (mw i 8)) (do (mw! i 37 (+ 1 (mw i 7))) (mw! i 7 it) (mw! i 8 (min-i 100 n)) (mw! i 38 0)) (mw+! i 8 (- 0 (/ n 2)) 0 100))))
+
+(defn mi-fresh! [] : Unit      ; the first time, or out of a village kept before there was any of this: whom you were friends with you still are
+  (do
+    (zero-words! (cz-at (mi-base)) (mi-kept)) (cz! (mi-base) (mi-magic-is)) (cz! (mi-seq) 1) (cz! (mi-soup) 2) (cz! (mi-soup-of) 7)
+    (dotimes [i 5]
+      (dotimes [k 5] (mw! i k (+ 120 (umod (hash4 (cz (cz-day)) i k 311) 420))))
+      (mw! i 6 (min-i 640 (* 45 (cz (+ (cz-friend) i)))))
+      (mw! i 7 (case i 0 3 1 7 2 0 3 5 8)) (mw! i 8 (+ 38 (umod (hash4 (cz (cz-day)) i 9 314) 24)))
+      (dotimes [j 5] (mw! i (+ 11 j) (mi-likes0 i j)))
+      (mi-put! i (case i 0 3 1 7 2 4 3 7 2) 1))
+    ;; one of them has had a tune in his head all week
+    (let [i (umod (hash4 (cz (cz-day)) 3 1 312) 5)] (mw! i 9 (+ 1 (umod (hash4 (cz (cz-day)) 4 1 313) 6))) (mw! i 10 60))))
+
+;; ---- 3: news --------------------------------------------------------------------------------------------------------------------------------------------------------
+;; what: 1 caught n of w  2 gave w to t  3 ate at w  4 hugged n trees  5 kicked n dandelions  6 had the flamethrower out  7 dug something up  8 made soup of w  9 made a trinket  10 found n of w
+;;       11 picked w in the garden  12 danced with t  13 went for a meal with t, at w  14 fell out with t over w  15 made it up with t  16 made up tune w  17 fell asleep standing up  18 watered your garden  19 sang, all of them
+(defn mi-pack [(who : I32) (t : I32) (v : I32) (w : I32) (n : I32)] : I32 (bit-or (bit-or who (shl (if (< t 0) 7 t) 3)) (bit-or (shl v 6) (bit-or (shl w 11) (shl n 16)))))
+(defn mp-who [(p : I32)] : I32 (bit-and p 7)) (defn mp-to [(p : I32)] : I32 (bit-and (ushr p 3) 7)) (defn mp-verb [(p : I32)] : I32 (bit-and (ushr p 6) 31)) (defn mp-what [(p : I32)] : I32 (bit-and (ushr p 11) 31)) (defn mp-n [(p : I32)] : I32 (bit-and (ushr p 16) 255))
+(defn mi-knows [(m : I32) (id : I32)] : I32 (let [at -1] (dotimes [f 6] (when (and (!= id 0) (= (cz (mi-f m f 0)) id)) (set! at f))) at))
+;; how much a piece of news is worth keeping: the newer the better, and better still if you are in it, or if it is out of the ordinary
+(defn mi-worth [(id : I32) (p : I32)] : I32 (if (= id 0) 0 (let [v (mp-verb p)] (+ id (+ (if (or (= (mp-who p) 5) (= (mp-to p) 5)) 60 0) (+ (if (>= v 12) 16 0) (min-i 20 (* 2 (mp-n p)))))))))
+(defn mi-learn! [(m : I32) (id : I32) (p : I32) (from : I32) (hops : I32) (day : I32)] : Unit
+  (let [at (mi-knows m id)]
+    (if (>= at 0) (when (> (mp-n p) (mp-n (cz (mi-f m at 1)))) (do (cz! (mi-f m at 1) p) (when (!= (mp-who p) m) (cz! (mi-f m at 2) (bit-or from (shl hops 4))))))
+        (do (set! at 0) (dotimes [f 6] (when (< (mi-worth (cz (mi-f m f 0)) (cz (mi-f m f 1))) (mi-worth (cz (mi-f m at 0)) (cz (mi-f m at 1)))) (set! at f)))      ; he forgets the oldest
+            (cz! (mi-f m at 0) id) (cz! (mi-f m at 1) p) (cz! (mi-f m at 2) (bit-or from (shl hops 4))) (cz! (mi-f m at 3) day)))))
+;; somebody did something: he knows it, and so does whoever was near enough to see. Three fish in a day are one story, not three
+(defn mi-did! [(who : I32) (t : I32) (v : I32) (w : I32) (n : I32)] : Unit
+  (let [id 0 p (mi-pack who t v w n) (x : F32) (if (= who 5) (p-x 0) (mi-x (min-i 4 who))) (z : F32) (if (= who 5) (p-z 0) (mi-z (min-i 4 who)))]
+    (dotimes [f 6] (let [q (cz (mi-f who f 1))] (when (and (and (!= (cz (mi-f who f 0)) 0) (= (cz (mi-f who f 3)) (cz (cz-day)))) (= (bit-and q 65535) (bit-and p 65535))) (set! id (cz (mi-f who f 0))) (set! p (mi-pack who t v w (min-i 99 (+ n (mp-n q))))))))
+    (when (= id 0) (set! id (cz (mi-seq))) (cz+! (mi-seq) 1))
+    (mi-learn! who id p who 0 (cz (cz-day)))
+    (dotimes [j 5] (when (!= j who) (when (or (= j t) (< (len2 (- (mi-x j) x) (- (mi-z j) z)) 46.0)) (mi-learn! j id p who 0 (cz (cz-day))))))
+    (when (and (!= who 5) (= t 5)) (mi-learn! 5 id p who 0 (cz (cz-day))))))
+;; what a could tell b that b has not heard, the newest; -1 nothing. Your own doings come back to you only when they have grown on the way
+(defn mi-news [(a : I32) (b : I32)] : I32
+  (let [at -1 best 0]
+    (dotimes [f 6]
+      (let [id (cz (mi-f a f 0)) p (cz (mi-f a f 1)) k (mi-knows b id)]
+        (when (and (> (mi-worth id p) best) (!= (mp-who p) a))
+          (when (if (= (mp-who p) b) (and (= b 5) (and (and (>= k 0) (= (bit-and (ushr (cz (mi-f a f 2)) 8) 1) 0)) (> (mp-n p) (mp-n (cz (mi-f b (max-i 0 k) 1)))))) (and (< k 0) (!= (mp-to p) b)))
+            (set! at f) (set! best (mi-worth id p))))))
+    ;; or something he did himself
+    (when (< at 0) (dotimes [f 6] (let [id (cz (mi-f a f 0)) p (cz (mi-f a f 1))] (when (and (and (> (mi-worth id p) best) (= (mp-who p) a)) (and (!= (mp-to p) b) (< (mi-knows b id) 0))) (set! at f) (set! best (mi-worth id p))))))
+    at))
+(defn mi-bigger [(i : I32) (p : I32)] : I32      ; as he tells it
+  (let [n (mp-n p) v (mp-verb p) k (if (= i 5) 0 (mi-tr i 11))] (if (and (> n 0) (or (or (= v 1) (= v 4)) (or (= v 5) (= v 10)))) (bit-or (bit-and p 65535) (shl (min-i 60 (case k 1 (+ n 1) 2 (* n 2) n)) 16)) p)))
+(defn mi-tell! [(a : I32) (f : I32) (b : I32)] : I32
+  (let [p (mi-bigger a (cz (mi-f a f 1)))]
+    (when (!= (mp-who p) b) (mi-learn! b (cz (mi-f a f 0)) p a (+ 1 (bit-and (ushr (cz (mi-f a f 2)) 4) 15)) (cz (mi-f a f 3))))
+    (when (= b 5) (cz! (mi-f a f 2) (bit-or (cz (mi-f a f 2)) 256)))
+    p))
+
+;; ---- what you overhear, and what is over their heads -------------------------------------------------------------------------------------------------------------
+;; what: 1 hello  2 news (b: mi-pack, c: from whom he has it)  3 gives him b  4 has caught being mad about b  5 has caught tune b  6 they differ about b and c  7 they make it up  8 good bye  9 (to you) hello from over there
+;;       10 has thought better of it  11 was miles away  12 to everybody: soup  13 has found b  14 has made up tune b  15 asks if anybody has b  16 so that is where you have been  17 has come after you to look  18 speaks of b (c: 1 he does not know him well yet)
+(defn mi-over! [(i : I32) (kind : I32) (ms1 : I32)] : Unit (do (ms! i 14 kind) (ms! i 15 (+ (now) ms1))))      ; 1 three dots, 2 a note, 3 a heart, 4 !, 5 ?, 6 z, 20 + a thing
+(defn mi-hear! [(what : I32) (i : I32) (j : I32) (b : I32) (c : I32)] : Unit
+  (do
+    (mi-over! i (case what 3 (+ 20 b) 4 (+ 20 b) 13 (+ 20 b) 15 (+ 20 b) 5 2 14 2 7 3 9 4 10 5 11 4 12 4 1) 2300)
+    (when (and (and (< (mi-you i) 34.0) (or (>= (now) (cz (mi-oh-at))) (= j 5))) (and (= (cz (cz-demo)) 0) (= (cz (cz-sleep-at)) 0)))
+      (cz! (mi-oh-at) (+ (now) 2500)) (cz+! (mi-oh-n) 1) (cz! 2613 (bit-or i (shl j 4))) (cz! 2614 what) (cz! 2615 b) (cz! 2616 c))))
+(defn mi-gest! [(i : I32) (k : I32) (ms1 : I32)] : Unit (do (ms! i 9 k) (ms! i 10 (+ (now) ms1))))      ; 1 a wave, 2 a jump, 3 a nod, 4 looks about, 5 spins, 6 shakes his head, 7 nods off, 8 dances, 9 is busy with his hands, 10 leans to look
+(defn mi-gest [(i : I32)] : I32 (if (< (now) (ms i 10)) (ms i 9) 0))
+(defn mi-away? [(i : I32)] : Bool (< (now) (ms i 8)))
+
+;; ---- 1: what next ------------------------------------------------------------------------------------------------------------------------------------------------------
+;; 0 stands about  1 his own work  2 to the pot  3 looks somebody up (which)  4 a rest  5 goes to look at something  6 comes to see you  7 a dandelion (which)  8 waters a bed (which)  9 brings you something  10 comes along with you
+;; 11 the fire, for the evening  12 is being talked to  13 makes toast at the fire  14 puts his arms round a tree, because you did
+(defn mi-act [(i : I32)] : I32 (ms i 0))
+(defn mi-go! [(i : I32) (act : I32) (which : I32) (x : F32) (z : F32)] : Unit
+  (do
+    (when (!= (mi-act i) 12) (ms! i 5 (ms i 4)) (ms! i 4 (mi-act i)))
+    (ms! i 0 act) (ms! i 1 0) (ms! i 3 which) (ms! i 6 0) (ms! i 11 (now)) (ms! i 17 0) (cf0! (mi-s i 21) 99999.0) (ms! i 28 0)
+    (ms! i 7 (+ (now) (/ (* (mi-tr i 5) (+ 40 (rr 120))) 100)))      ; nobody sets off the moment he thinks of it
+    (cf0! (cz-nb i 9) x) (cf0! (cz-nb i 10) z)))
+(defn mi-nearest [(i : I32) (from : I32) (to : I32) (reach : F32)] : I32
+  (let [at -1 (best : F32) reach] (loop [k from] (when (< k to) (do (when (not (cz-th-gone? k)) (let [(d : F32) (len2 (- (cf0 (cz-th k 1)) (mi-x i)) (- (cf0 (cz-th k 3)) (mi-z i)))] (when (< d best) (set! best d) (set! at k)))) (recur (+ k 1))))) at))
+(defn mi-dry-bed [] : I32 (let [at -1] (dotimes [k 8] (when (and (and (!= (cz (+ (cz-bed-kind) k)) 0) (= (cz (+ (cz-bed-wet) k)) 0)) (< (cz (+ (cz-bed-age) k)) (cz-ripe (cz (+ (cz-bed-kind) k))))) (set! at k))) at))
+(defn mi-spare [(i : I32)] : I32 (let [at -1 best 0] (dotimes [it 10] (when (and (not (mi-uses? i it)) (> (mi-got i it) best)) (set! best (mi-got i it)) (set! at it))) at))      ; what he has and has no use for
+(defn mi-for [(i : I32) (j : I32)] : I32      ; what i has over that j would be glad of, -1 nothing
+  (let [at -1] (dotimes [it 10] (when (and (> (mi-got i it) 0) (and (not (mi-uses? i it)) (or (mi-uses? j it) (and (= (mw j 7) it) (>= (mw j 8) 45))))) (set! at it))) at))
+(defn mi-rest-u [(i : I32)] : F32 (case i 1 -17.0 2 -31.0 3 8.0 31.0)) (defn mi-rest-v [(i : I32)] : F32 (case i 1 -27.0 2 13.0 3 22.0 12.0))
+(defn mi-sight! [(i : I32)] : Unit      ; somewhere worth a look, into 170 171: whatever is new
+  (let [s (cz-stage) n (rr 5) (u : F32) 18.0 (v : F32) -14.0 burnt -1]
+    (dotimes [k 16] (when (and (!= (cz (+ 1242 (* k 3))) 0) (< (- (now) (cz (+ 1242 (* k 3)))) 45000)) (set! burnt k)))
+    (case n 0 (do (set! u 36.0) (set! v 29.0)) 1 (do (set! u -32.0) (set! v -9.0)) 2 (do (set! u -36.0) (set! v 36.0)) 3 (do (set! u 7.0) (set! v -11.0)) unit)
+    (when (and (>= s 5) (= (rr 2) 0)) (set! u -32.0) (set! v -9.0))
+    (cf0! 170 (cz-hu u v)) (cf0! 171 (cz-hv u v))
+    (when (>= burnt 0) (when (< (len2 (- (cf0 (+ 1240 (* burnt 3))) (mi-x i)) (- (cf0 (+ 1241 (* burnt 3))) (mi-z i))) 120.0) (do (cf0! 170 (+ 3.0 (cf0 (+ 1240 (* burnt 3))))) (cf0! 171 (cf0 (+ 1241 (* burnt 3)))))))))
+(defn mi-decide! [(i : I32)] : Unit
+  (let [soup (cz (mi-soup)) bed (if (= i 1) (mi-dry-bed) -1) dan (if (and (< (cz (mi-taken)) 14) (> (cz-sun-pm) 300)) (mi-nearest i 0 32 80.0) -1) (you : F32) (mi-you i) here (and (< you 130.0) (and (not (driving?)) (= (cz (cz-sleep-at)) 0))) best 0 pal 0 pal-s -9999 spare (mi-spare i)]
+    ;; whom he would look up: whom he likes, who is near, for whom he has something, whom he has something to tell
+    (dotimes [j 5]
+      (when (!= j i)
+        (let [s (+ (- (* 3 (mw i (+ 11 j))) (i32 (mi-apart i j))) (+ (if (>= (mi-for i j) 0) 260 0) (+ (if (>= (mi-news i j) 0) 90 0) (rr 120))))]
+          (when (and (> s pal-s) (and (!= (mi-act j) 10) (!= (ms i 26) (+ j 1)))) (set! pal-s s) (set! pal j)))))
+    (cz! (mi-sc 0) 130)
+    (cz! (mi-sc 1) (+ (/ (* 9 (mw i 2)) 10) (if (and (= i 3) (= soup 0)) 200 0)))
+    (cz! (mi-sc 2) (if (> soup 0) (+ (+ 40 (mw i 0)) (if (> (mw i 0) 760) 320 0)) -999))
+    (cz! (mi-sc 3) (+ (/ (* 7 (mw i 1)) 10) (/ pal-s 2)))
+    (cz! (mi-sc 4) (- (mw i 3) 60))
+    (cz! (mi-sc 5) (/ (* 7 (mw i 4)) 10))
+    (cz! (mi-sc 6) (if here (- (/ (+ (+ (* 5 (mw i 1)) (* 4 (mw i 4))) (* 3 (mw i 6))) 10) (* 2 (i32 you))) -999))
+    (cz! (mi-sc 7) (if (>= dan 0) (+ 60 (/ (mw i 4) 2)) -999))
+    (cz! (mi-sc 8) (if (>= bed 0) (+ 260 (mw i 2)) -999))
+    (cz! (mi-sc 9) (if (and (and here (>= (mw i 6) 250)) (and (>= spare 0) (!= (mw i 35) (cz (cz-day))))) (+ 120 (/ (mw i 6) 2)) -999))
+    (cz! (mi-sc 13) (- (+ (mw i 0) (if (> (mw i 0) 760) 320 0)) (if (> soup 0) 400 120)))
+    (dotimes [k 14]
+      (when (and (!= k 10) (and (!= k 11) (!= k 12)))
+        (cz+! (mi-sc k) (- (rr 300) 150))      ; and he is not a machine
+        (when (= (ms i 4) k) (cz+! (mi-sc k) -170)) (when (= (ms i 5) k) (cz+! (mi-sc k) -80))
+        (when (> (cz (mi-sc k)) (cz (mi-sc best))) (set! best k))))
+    (case best
+      1 (mi-work! i)
+      2 (mi-go! i 2 0 (cz-hu (+ -8.0 (* 3.2 (f32 i))) 28.0) (cz-hv (+ -8.0 (* 3.2 (f32 i))) 28.0))
+      3 (mi-go! i 3 pal (mi-x pal) (mi-z pal))
+      4 (if (= i 0) (do (cz-spot-day! 0 (rr 40)) (mi-go! i 4 0 (cf0 170) (cf0 171))) (mi-go! i 4 0 (cz-hu (mi-rest-u i) (mi-rest-v i)) (cz-hv (mi-rest-u i) (mi-rest-v i))))
+      5 (do (mi-sight! i) (mi-go! i 5 0 (cf0 170) (cf0 171)))
+      6 (mi-go! i 6 0 (p-x 0) (p-z 0))
+      7 (mi-go! i 7 dan (cf0 (cz-th dan 1)) (cf0 (cz-th dan 3)))
+      8 (mi-go! i 8 bed (cz-hu (cz-bed-u bed) (+ 3.4 (cz-bed-v bed))) (cz-hv (cz-bed-u bed) (+ 3.4 (cz-bed-v bed))))
+      9 (do (mi-go! i 9 spare (p-x 0) (p-z 0)) (ms! i 28 (+ spare 1)))
+      13 (mi-go! i 13 0 (cz-hu (* 6.0 (cosf (* 1.25 (f32 i)))) (* 6.0 (sinf (* 1.25 (f32 i))))) (cz-hv (* 6.0 (cosf (* 1.25 (f32 i)))) (* 6.0 (sinf (* 1.25 (f32 i))))))
+      (mi-go! i 0 0 (+ (mi-x i) (- (* 9.0 (rrf)) 4.5)) (+ (mi-z i) (- (* 9.0 (rrf)) 4.5))))))
+(defn mi-work! [(i : I32)] : Unit
+  (let [t (if (= i 2) (if (< (cz (mi-taken)) 14) (mi-nearest i 32 88 150.0) -1) -1)]
+    (if (>= t 0) (mi-go! i 1 (+ t 1) (cf0 (cz-th t 1)) (cf0 (cz-th t 3))) (do (cz-spot-day! i (rr 40)) (mi-go! i 1 0 (cf0 170) (cf0 171))))))
+
+;; ---- 2: and when he has got there ----------------------------------------------------------------------------------------------------------------------------------------
+(defn mi-cooks-with [] : I32 (let [at -1] (dotimes [it 10] (when (and (mi-uses? 3 it) (> (mi-got 3 it) 0)) (set! at it))) at))
+(defn mi-arrive! [(i : I32)] : Unit
+  (let [a (mi-act i) long (case a 0 (+ 1500 (rr 5000)) 1 (+ 7000 (rr 9000)) 2 (+ 4000 (rr 4000)) 4 (+ 9000 (rr 14000)) 5 (+ 3500 (rr 5000)) 6 (+ 4000 (rr 7000)) 7 500 8 900 9 700 13 (+ 5000 (rr 4000)) 14 2300 2000)]
+    (ms! i 1 1) (ms! i 2 (+ (now) (if (and (= a 1) (= i 2)) 700 long)))
+    (case a
+      1 (mi-gest! i 9 (if (= i 0) 0 long)) 2 (mi-gest! i 3 long) 4 (do (mi-gest! i 7 long) (mi-over! i 6 long)) 5 (mi-gest! i (if (= (rr 2) 0) 4 10) long) 8 (mi-gest! i 9 900) 13 (mi-over! i 21 long) 14 (do (mi-gest! i 10 2300) (mi-over! i 3 2300))
+      0 (when (= (rr 3) 0) (mi-gest! i 4 1800))
+      6 (do (mi-gest! i 1 900) (if (!= (cz (mi-gone)) 0) unit (mi-hear! 17 i 5 (mi-level i) (cz 163)))) unit)))
+(defn mi-done! [(i : I32)] : Unit
+  (let [a (mi-act i) t (ms i 3)]
+    (case a
+      1 (do (mw! i 2 0) (mi-made! i t))
+      2 (if (> (cz (mi-soup)) 0) (do (cz+! (mi-soup) -1) (mw! i 0 0) (when (!= i 3) (mi-like! i 3 1)) (mi-over! i 3 1500)) (mw+! i 0 -300 0 1000))
+      4 (mw! i 3 0)
+      5 (do (mw+! i 4 -700 0 1000) (when (= (rr 3) 0) (mi-gest! i 2 520)))
+      6 (do (mw+! i 1 -350 0 1000) (mw+! i 4 -350 0 1000))
+      7 (when (not (cz-th-gone? t))
+          (cz-th-take! t) (cz+! (mi-taken) 1) (mi-put! i 1 1) (mw+! i 4 -450 0 1000) (mi-did! i -1 5 0 1) (mi-gest! i 2 520)
+          (dotimes [k 9] (cz-puff! 1 (cf0 (cz-th t 1)) (+ 2.0 (cf0 (cz-th t 2))) (cf0 (cz-th t 3)) (- (* 3.0 (rrf)) 1.5) (+ 1.0 (* 1.6 (rrf))) (- (* 3.0 (rrf)) 1.5) (+ 2600 (rr 2200)))))
+      8 (when (and (!= (cz (+ (cz-bed-kind) t)) 0) (= (cz (+ (cz-bed-wet) t)) 0))
+          (cz! (+ (cz-bed-wet) t) 1) (mw+! i 2 -350 0 1000) (mi-did! i -1 18 0 1)
+          (let [(x : F32) (cz-hu (cz-bed-u t) (cz-bed-v t)) (z : F32) (cz-hv (cz-bed-u t) (cz-bed-v t))] (dotimes [n 8] (cz-puff! 3 x (+ (gnd-y x z) 4.2) z (- (* 2.6 (rrf)) 1.3) 0.4 (- (* 2.6 (rrf)) 1.3) 700))))
+      9 (when (and (< (mi-you i) 12.0) (> (mi-got i t) 0))      ; for you, and not because you asked
+          (mi-put! i t -1) (cz-give! t 1) (mw! i 35 (cz (cz-day))) (mw+! i 1 -400 0 1000) (cz-comfort! 60) (mi-did! i 5 2 t 1) (cz! (cz-talk) (+ i 1)) (cz-say! 37 i t 1) (snd-ui! 21)
+          (cz-hearts! 4 (mi-x i) (+ (cf0 (cz-nb i 2)) 5.0) (mi-z i)))
+      13 (mw+! i 0 -650 0 1000)
+      14 (do (mi-did! i -1 4 0 1) (cz-hearts! 3 (mi-x i) (+ (cf0 (cz-nb i 2)) 4.0) (mi-z i)))
+      unit)
+    (when (= (ms i 0) a) (mi-next! i))))
+;; what comes of his work. t: what lay there, + 1 (Pebble's)
+(defn mi-made! [(i : I32) (t : I32)] : Unit
+  (case i
+    0 (if (< (rr 100) 72) (let [f (if (and (> (cz-night) 0.6) (< (rr 100) 20)) 9 3)] (mi-put! 0 f 1) (mi-did! 0 -1 1 f 1) (mi-hear! 13 0 0 f 0)) (mi-gest! 0 6 700))
+    1 (let [sow (mi-got 1 1) it (case (rr 5) 0 6 1 5 7)] (when (or (> sow 0) (< (rr 100) 60)) (when (> sow 0) (mi-put! 1 1 -1)) (mi-put! 1 it 1) (mi-did! 1 -1 11 it 1) (mi-over! 1 (+ 20 it) 1800)))
+    2 (when (> t 0)
+        (let [k (- t 1)] (when (not (cz-th-gone? k)) (let [it (case (cz-th-word k) 1 0 2 2 4)] (cz-th-take! k) (cz+! (mi-taken) 1) (mi-put! 2 it 1) (mi-did! 2 -1 10 it 1) (mi-hear! 13 2 2 it 0) (mi-gest! 2 2 520) (when (< (rr 100) 25) (mi-mad! 2 it 22))))))
+    3 (let [it (mi-cooks-with)]
+        (if (< it 0) (do (mi-hear! 15 3 3 (case (rr 3) 0 3 1 5 7) 0) (mi-gest! 3 6 800) (mw! 3 1 (max-i 700 (mw 3 1))))      ; nothing in the house: she goes and asks
+            (do (mi-put! 3 it -1) (cz+! (mi-soup) (if (= it 5) 4 3)) (cz! (mi-soup) (min-i 9 (cz (mi-soup)))) (cz! (mi-soup-of) it) (mi-did! 3 -1 8 it 1) (mi-over! 3 (+ 20 it) 2500))))
+    (let [wood (mi-got 4 2) glass (mi-got 4 4)]
+      (if (= (+ wood glass) 0) (do (mi-hear! 15 4 4 2 0) (mi-gest! 4 4 1500) (mw! 4 1 (max-i 650 (mw 4 1))))
+          (do (if (> wood 0) (mi-put! 4 2 -1) (mi-put! 4 4 -1)) (if (< (rr 100) 70) (do (mi-put! 4 8 1) (mi-did! 4 -1 9 8 1) (mi-hear! 13 4 4 8 0) (mi-gest! 4 5 900)) (do (mi-hear! 10 4 4 1 0) (mi-gest! 4 6 700)))))))
+  )
+(defn mi-next! [(i : I32)] : Unit
+  (cond
+    (= (cz (mi-with)) (+ i 1)) (mi-go! i 10 0 (p-x 0) (p-z 0))
+    (cz-evening?) (let [(e : F32) (+ 0.9 (* 1.02 (f32 i)))] (mi-go! i 11 0 (cz-hu (* 13.5 (cosf e)) (* 13.5 (sinf e))) (cz-hv (* 13.5 (cosf e)) (* 13.5 (sinf e)))))
+    ;; standing there, miles away. Everybody has done it
+    (and (< (rr 100) (mi-tr i 7)) (> (now) 20000)) (do (mi-go! i 0 1 (mi-x i) (mi-z i)) (ms! i 8 (+ (now) (+ 6000 (rr 14000)))) (when (and (= i 0) (= (rr 3) 0)) (mi-over! 0 6 9000) (mi-did! 0 -1 17 0 1)))
+    :else (mi-decide! i)))
+
+;; ---- 3 to 6: two of them meet ----------------------------------------------------------------------------------------------------------------------------------------------
+(defn mi-can-talk? [(i : I32)] : Bool (and (and (and (!= (ms i 1) 2) (!= (mi-act i) 12)) (and (not (mi-away? i)) (!= (mi-gest i) 7))) (and (>= (now) (cz (cz-nb i 8))) (!= (cz (mi-ch-of)) (+ i 1)))))
+(defn mi-meet! [(i : I32) (j : I32)] : Unit
+  (do
+    (ms! i 1 2) (ms! i 17 (+ j 1)) (ms! i 19 0) (ms! i 2 (+ (now) 700)) (ms! i 9 0)
+    (when (!= (mi-act j) 10) (when (!= (mi-act j) 11) (mi-go! j 12 i (mi-x j) (mi-z j)))) (ms! j 1 2) (ms! j 17 (+ i 1)) (ms! j 19 -1) (ms! j 2 (+ (now) 20000)) (ms! j 9 0)))
+(defn mi-part! [(i : I32) (j : I32)] : Unit
+  (do
+    (dotimes [e 2] (let [k (if (= e 0) i j)] (ms! k 1 (if (= (mi-act k) 11) 1 0)) (ms! k 17 0) (ms! k 18 (+ (now) (+ 9000 (rr 9000)))) (mw+! k 1 (- 0 (if (= k 0) 800 600)) 0 1000)
+      (when (and (!= (mi-act k) 11) (!= (mi-act k) 10)) (mi-next! k))))
+    (mi-like! i j 2)))
+(defn mi-says! [(what : I32) (a : I32) (b : I32) (p : I32) (c : I32)] : Unit (do (mi-hear! what a b p c) (mi-gest! a (case what 3 3 5 8 6 6 7 1 3) 900)))
+;; a says something to b: whatever there is
+(defn mi-turn! [(a : I32) (b : I32) (n : I32)] : Bool
+  (let [f (mi-news a b) g (mi-for a b) fell (= (ms a 26) (+ b 1)) ca (mw a 7) cb (mw b 7) sa (mw a 8) sb (mw b 8) ta (mw a 9)]
+    (cond
+      fell (do (ms! a 26 0) (ms! b 26 0) (mi-like! a b 16) (mi-says! 7 a b 0 0) (mi-did! a b 15 0 1) true)
+      (and (>= g 0) (< (rr 100) 70))
+        (do (mi-put! a g -1) (mi-put! b g 1) (mi-like! a b 5) (when (= (mw b 7) g) (mi-mad! b g 8)) (mi-says! 3 a b g 0) (mi-did! a b 2 g 1) true)
+      (and (>= f 0) (< (rr 100) 80)) (let [from (bit-and (cz (mi-f a f 2)) 15) own (mp-who (cz (mi-f a f 1))) p (mi-tell! a f b)] (mi-says! 2 a b p (if (= from own) 7 from)) true)
+      ;; two who are both mad about something, and not the same thing
+      (and (and (!= ca cb) (and (> sa 58) (> sb 58))) (< (rr 100) 30)) (do (ms! a 26 (+ b 1)) (ms! b 26 (+ a 1)) (mi-like! a b -9) (mi-says! 6 a b ca cb) (mi-did! a b 14 ca 1) false)
+      (and (and (and (!= ca cb) (!= (mw b 37) (+ ca 1))) (> sa (+ sb 8))) (< (rr 100) 7)) (do (mi-mad! b ca (max-i (+ sb 1) (- sa 10))) (mi-says! 4 b a ca 0) true)
+      (and (and (> ta 0) (!= (mw b 39) ta)) (and (> (mw a 10) (mw b 10)) (< (rr 100) 7))) (if (= ta (mw b 9)) (do (mw! b 10 (mw a 10)) (mi-says! 5 b a (- ta 1) 1) true) (do (mw! b 9 ta) (mw! b 10 (max-i 30 (- (mw a 10) 8))) (mi-says! 5 b a (- ta 1) 0) true))
+      :else (do (when (= ca cb) (mi-mad! a ca 3) (mi-mad! b ca 3)) (if (and (> n 0) (< (rr 100) 60)) (let [k (umod (+ b (+ 1 (rr 4))) 5)] (if (= k a) (mi-says! 1 a b (rr 4) 0) (do (mi-says! 18 a b k (b2i (< (mw a (+ 11 k)) 45))) (mi-like1! b k (if (< (mw a (+ 11 k)) 45) 1 3)))))      ; what he thinks of somebody else: it does that somebody good
+                (mi-says! (if (> n 2) 8 1) a b (rr 4) 0)) true))))
+(defn mi-talk-on! [(i : I32)] : Unit      ; i came over; a turn every couple of seconds
+  (let [j (- (ms i 17) 1) n (ms i 19)]
+    (cond
+      (or (or (< j 0) (!= (ms (max-i 0 j) 17) (+ i 1))) (> (mi-apart i (max-i 0 j)) 22.0)) (do (ms! i 17 0) (ms! i 1 0) (when (!= (mi-act i) 10) (mi-next! i)))
+      (>= n 4) (mi-part! i j)
+      (>= (now) (ms i 2))
+        (let [going (if (= (bit-and n 1) 0) (mi-turn! i j n) (mi-turn! j i n))]
+          (ms! i 19 (if going (+ n 1) 4)) (ms! i 2 (+ (now) (+ 2100 (rr 1100)))) (ms! j 2 (+ (now) 20000)))
+      :else unit)))
+
+;; ---- 7: with you ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+;; 1 any news?  2 come along / you stay here  3 a hug  4 give him one of a  5 tell him what you did (a: which of your news)  6 a good word for a  7 hum it together  8 lend a hand  9 dance  10 high five  11 how are you?
+(defn mi-offer! [(i : I32)] : Unit
+  (let [n 0 deed (mi-news 5 i) day (cz (cz-day)) it -1 r (ms i 30)]
+    (dotimes [k 10] (when (> (cz-have k) 0) (when (or (or (= it -1) (and (= (mw i 7) k) (>= (mw i 8) 40))) (and (mi-uses? i k) (not (mi-uses? i (max-i 0 it))))) (set! it k))))
+    (dotimes [k 24] (cz! (mi-sc k) 0))
+    (dotimes [k 11]
+      (let [what (case k 0 5 1 4 2 8 3 9 4 2 5 1 6 7 7 3 8 6 9 11 10)
+            may (case what
+                  5 (>= deed 0) 4 (and (>= it 0) (!= (mw i 28) day)) 8 (and (and (= (ms i 4) 1) (!= (mw i 29) day)) (not (cz-evening?))) 9 (and (cz-fire?) (cz-evening?))
+                  2 (or (>= (mw i 6) 90) (= (cz (mi-with)) (+ i 1))) 7 (or (!= (mw i 9) 0) (!= (cz (mi-your-tune)) 0)) 3 (and (>= (mw i 6) 200) (!= (mw i 30) day)) 6 (and (and (>= (mw i 6) 90) (!= (mw i 36) day)) (< (mw i (+ 11 (mi-least i))) 80)) true)]
+        (when may (cz! (mi-sc n) what) (cz! (mi-sc (+ 12 n)) (case what 5 deed 4 it 6 (mi-least i) 2 (b2i (= (cz (mi-with)) (+ i 1))) 0)) (set! n (+ n 1)))))
+    ;; the first is what there is most reason for; the other two take turns
+    (dotimes [s 3] (let [k (if (= s 0) 0 (+ 1 (mod (+ (* r 2) (- s 1)) (max-i 1 (- n 1)))))] (cz! (+ (mi-ch) s) (cz (mi-sc k))) (cz! (+ (mi-ch-a) s) (cz (mi-sc (+ 12 k))))))
+    (cz! (mi-ch-of) (+ i 1)) (cz! (mi-ch-till) (+ (now) 11000)) (cz! (cz-nb i 8) (+ (now) 9000)) (ms! i 30 (+ r 1))))
+(defn mi-shut! [] : Unit (do (dotimes [s 3] (cz! (+ (mi-ch) s) 0)) (cz! (mi-ch-of) 0)))
+;; what he says when you just talk to him: whatever is on his mind
+(defn mi-chat! [(i : I32)] : Unit
+  (let [f (mi-news i 5) day (cz (cz-day)) lv (mi-level i) told (mw i 26) n (cz (cz-line)) done false r (ms i 30)]
+    (mi-fonder! i 14) (mw+! i 1 -300 0 1000)
+    (when (and (< told 4) (and (> r 0) (and (!= (mw i 31) day) (>= (mw i 6) (case told 0 120 1 300 2 480 720))))) (mw! i 26 (+ told 1)) (mw! i 31 day) (mi-fonder! i 20) (cz-say! 32 i told 0) (set! done true))
+    (when (and (not done) (and (>= f 0) (!= (bit-and r 1) 0))) (mi-news-to-you! i f) (set! done true))
+    (when (not done)
+      (case (umod (+ r (* 3 i)) 5)
+        0 (cz-say! 30 i 1 (bit-or (ms i 4) (shl (mi-dear i) 5)))
+        1 (cz-say! 30 i 2 (if (= (bit-and n 1) 0) (mi-dear i) (mi-least i)))
+        2 (if (>= (mw i 8) 40) (cz-say! 30 i 3 (mw i 7)) (cz-say! 3 i (max-i 1 n) 0))
+        3 (if (> (mw i 9) 0) (cz-say! 30 i 4 (- (mw i 9) 1)) (cz-say! 3 i (max-i 1 n) 0))
+        (cz-say! 3 i (max-i 1 n) 0)))
+    (snd-ui! 18)))
+(defn mi-news-to-you! [(i : I32) (f : I32)] : Unit
+  (let [from (bit-and (cz (mi-f i f 2)) 15) k (mi-knows 5 (cz (mi-f i f 0))) true-n (if (>= k 0) (mp-n (cz (mi-f 5 (max-i 0 k) 1))) 0) own (mp-who (cz (mi-f i f 1))) p (mi-tell! i f 5)]
+    (cz-say! 31 i p (bit-or (if (= from own) 7 from) (shl (if (= (mp-who p) 5) true-n 0) 8)))))
+(defn mi-do! [(s : I32)] : Unit
+  (let [i (- (cz (mi-ch-of)) 1) what (cz (+ (mi-ch) s)) a (cz (+ (mi-ch-a) s)) day (cz (cz-day))]
+    (when (and (>= i 0) (!= what 0))
+      (cz! (cz-talk) (+ i 1)) (cf0! (cz-nb i 7) (yaw-to (- (p-x 0) (mi-x i)) (- (p-z 0) (mi-z i)))) (cz+! (cz-line) 1)
+      (case what
+        1 (let [f (mi-news i 5)] (if (>= f 0) (mi-news-to-you! i f) (cz-say! 30 i 21 (cz (cz-line)))) (mi-gest! i 3 800))
+        2 (if (= a 1) (do (cz! (mi-with) 0) (cz-say! 30 i 22 1) (mi-fonder! i 12) (mi-gest! i 1 900) (mi-next! i)) (do (cz! (mi-with) (+ i 1)) (mi-go! i 10 0 (p-x 0) (p-z 0)) (cz-say! 30 i 22 0) (mi-gest! i 2 520)))
+        3 (do (mw! i 30 day) (mi-fonder! i 22) (cz-comfort! 110) (cz-busy! 1 1700) (cf0! (cz-hx) (mi-x i)) (cf0! (cz-hy) (p-y 0)) (cf0! (cz-hz) (mi-z i)) (cz-hearts! 8 (mi-x i) (+ 5.0 (cf0 (cz-nb i 2))) (mi-z i)) (cz-say! 30 i 23 0) (snd-ui! 60))
+        4 (when (> (cz-have a) 0)
+            (let [pleased (or (mi-uses? i a) (= (mw i 7) a))]
+              (cz-give! a -1) (mi-put! i a 1) (mw! i 28 day) (mi-fonder! i (if pleased 34 20)) (mi-mad! i a (if (= (mw i 7) a) 30 58)) (mi-did! 5 i 2 a 1) (cz-comfort! 40) (cz-hearts! 5 (mi-x i) (+ 5.0 (cf0 (cz-nb i 2))) (mi-z i)) (mi-over! i (+ 20 a) 2600) (cz-say! 30 i 24 (bit-or a (shl (b2i pleased) 5))) (snd-ui! 21) (mi-gest! i 2 520)))
+        5 (let [p (cz (mi-f 5 (max-i 0 a) 1))] (mi-tell! 5 (max-i 0 a) i) (mi-fonder! i 10) (cz-say! 30 i 25 p) (mi-gest! i (if (> (mi-tr i 10) 20) 2 3) 700))
+        6 (do (mw! i 36 day) (mi-like! i a 14) (when (= (ms i 26) (+ a 1)) (ms! i 26 0) (ms! a 26 0)) (mi-fonder! i 6) (mi-fonder! a 6) (cz-say! 30 i 26 a) (mi-gest! i 3 900) (mw! i 1 (max-i 700 (mw i 1))))
+        7 (do (if (= (mw i 9) 0) (do (mw! i 9 (cz (mi-your-tune))) (mw! i 39 0) (mw! i 10 66) (cz-say! 30 i 27 (+ 32 (- (cz (mi-your-tune)) 1)))) (do (cz! (mi-your-tune) (mw i 9)) (mw+! i 10 25 0 100) (cz-say! 30 i 27 (- (mw i 9) 1)))) (mi-fonder! i 9) (cz-comfort! 30) (mi-gest! i 8 3200) (mi-over! i 2 3200) (snd-ui! (+ 68 (mw i 9))))
+        8 (do (mw! i 29 day) (mi-fonder! i 26) (cz-comfort! 40) (cz-busy! 3 900) (mi-made! i 0) (mw! i 2 0)
+              (let [g (case i 0 3 1 7 2 4 3 -1 2)] (when (>= g 0) (cz-give! g 1)) (when (= i 3) (cz! (mi-soup) (min-i 9 (+ 1 (cz (mi-soup)))))) (cz-say! 30 i 28 (+ g 1))) (mi-gest! i 9 1500))
+        9 (do (mi-fonder! i 14) (cz-comfort! 70) (mi-gest! i 8 7000) (mi-over! i 2 7000) (mi-did! 5 i 12 0 1) (dotimes [j 5] (when (and (!= j i) (and (= (mi-act j) 11) (< (rr 100) 45))) (mi-gest! j 8 6000))) (cz-say! 30 i 29 0) (when (> (mw i 9) 0) (snd-ui! (+ 68 (mw i 9)))))
+        10 (do (mi-fonder! i 5) (cz-comfort! 12) (mi-gest! i 2 520) (cz-say! 30 i 30 (cz (cz-line))) (snd-ui! 18))
+        (do (mi-fonder! i 6) (let [w 0] (dotimes [k 5] (when (> (mw i k) (mw i w)) (set! w k))) (cz-say! 30 i 31 (if (!= (ms i 26) 0) (+ 7 (- (ms i 26) 1)) (if (< (mw i w) 420) 5 w))))))
+      (if (or (= what 3) (= what 8)) (mi-shut!) (mi-offer! i)))))
+
+;; you did something: whoever sees it may want to as well
+(defn mi-copy! [(act : I32) (which : I32)] : Unit
+  (dotimes [i 5]
+    (when (and (and (< (mi-you i) 26.0) (< (rr 200) (mi-tr i 4))) (and (and (!= (ms i 1) 2) (not (cz-evening?))) (and (!= (mi-act i) 10) (not (mi-away? i)))))
+      (let [d (if (= act 7) (mi-nearest i 0 32 40.0) which)]
+        (when (>= d 0)
+          (if (= act 7) (mi-go! i 7 d (cf0 (cz-th d 1)) (cf0 (cz-th d 3)))
+              (mi-go! i 14 d (+ (tbf d 0) 2.6) (tbf d 2))))))))
+
+;; ---- all the time ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn mi-dawn! [] : Unit      ; what the night does: they are rested, hungry, a little less mad about things; and each knows what he would like today
+  (let [day (cz (cz-day)) all 0]
+    (cz! (mi-taken) 0) (cz! (mi-with) 0) (mi-shut!)
+    (dotimes [i 5]
+      (mw! i 0 (+ 420 (rr 260))) (mw! i 3 (rr 120)) (mw! i 2 (+ 260 (rr 400))) (mw! i 32 0)
+      (mw+! i 38 (if (= (cz (mi-fad)) (+ 1 (mw i 7))) 2 1) 0 99) (mw+! i 8 (if (mi-over-it? i) (- -34 (rr 24)) -6) 0 100)
+      (when (> (mw i 9) 0) (mw+! i 10 (if (= (cz (mi-sang)) (- day 1)) (- -30 (rr 40)) -9) 0 100) (when (< (mw i 10) 22) (mw! i 39 (mw i 9)) (mw! i 9 0) (mw! i 10 0)))
+      (dotimes [j 5] (when (!= i j) (mw+! i (+ 11 j) (/ (- (mi-likes0 i j) (mw i (+ 11 j))) 6) 5 100)))
+      ;; whoever is mad about nothing much finds something; and whoever is happy enough may wake up with a new tune
+      (when (< (mw i 8) 14) (let [it (umod (cz-hash (+ 80 i) 3) 9)] (mw! i 37 (+ 1 (mw i 7))) (mw! i 7 (if (= it (mw i 7)) (mod (+ it 1) 9) it)) (mw! i 8 (+ 28 (rr 40))) (mw! i 38 0)))
+      (when (and (= (mw i 9) 0) (< (rr 100) 9)) (mw! i 9 (let [u (+ 1 (rr 6))] (if (= u (mw i 39)) (+ 1 (mod u 6)) u))) (mw! i 10 (+ 45 (rr 40))) (mi-did! i -1 16 (- (mw i 9) 1) 1))
+      (let [it (mw i 7)] (mw! i 27 (if (and (>= (mw i 8) 48) (or (<= it 4) (and (<= it 7) (>= day 4)))) (+ it 1) 0)))
+      (dotimes [k 14] (ms! i (+ 14 k) (if (= k 12) (ms i 26) 0))) (ms! i 30 0))
+    ;; news three days old is not news
+    (dotimes [m 6] (dotimes [f 6] (when (< (cz (mi-f m f 3)) (- day 2)) (cz! (mi-f m f 0) 0) (cz! (mi-f m f 1) 0))))
+    ;; everybody mad about the same thing
+    (dotimes [it 10] (let [n 0] (dotimes [i 5] (when (and (= (mw i 7) it) (>= (mw i 8) 34)) (set! n (+ n 1)))) (when (>= n 4) (set! all (+ it 1)))))
+    (when (and (!= all 0) (!= all (cz (mi-fad)))) (cz! (cz-nb 2 15) (+ (now) 4200)) (cz! (cz-nb 3 15) all))
+    (cz! (mi-fad) all)))
+(defn mi-need! [(i : I32)] : Unit      ; once a second
+  (dotimes [k 5] (when (or (!= k 1) (!= (ms i 1) 2)) (mw+! i k (/ (+ (* (case k 0 4 1 6 2 7 3 3 6) (mi-tr i k)) (rr 100)) 100) 0 1000))))
+(defn mi-tick! [(i : I32)] : Unit
+  (let [t (+ (now) (* i 208)) a (mi-act i) p (ms i 1) (d : F32) (len2 (- (cf0 (cz-nb i 9)) (mi-x i)) (- (cf0 (cz-nb i 10)) (mi-z i))) (you : F32) (mi-you i)]
+    (when (= (mod t 1024) 0) (mi-need! i))
+    (cond
+      (= p 2) (when (>= (ms i 19) 0) (mi-talk-on! i))
+      ;; somebody who was talking to him has gone
+      (= a 12) (mi-next! i)
+      (mi-away? i) (when (< (- (ms i 8) (now)) 20) (mi-gest! i 4 1200) (mi-hear! 11 i i 0 0))
+      (= p 0)
+        (do
+          (when (= a 3) (let [j (ms i 3)] (cf0! (cz-nb i 9) (mi-x j)) (cf0! (cz-nb i 10) (mi-z j)) (when (< d 5.6) (if (and (mi-can-talk? j) (>= (now) (ms j 18))) (mi-meet! i j) (when (> (- (now) (ms i 11)) 60000) (mi-next! i))))))
+          (when (or (= a 6) (= a 9)) (do (cf0! (cz-nb i 9) (p-x 0)) (cf0! (cz-nb i 10) (p-z 0)) (when (or (driving?) (> you 170.0)) (mi-next! i))))
+          (when (= a 10) (do (cf0! (cz-nb i 9) (- (p-x 0) (* 6.0 (fwd-x (p-yaw 0))))) (cf0! (cz-nb i 10) (- (p-z 0) (* 6.0 (fwd-z (p-yaw 0))))) (when (!= (cz (mi-with)) (+ i 1)) (mi-next! i))))
+          (when (and (!= a 3) (and (!= a 10) (< d (case a 6 7.5 9 6.5 1.6)))) (mi-arrive! i))
+          (when (and (and (cz-evening?) (!= a 11)) (and (!= a 10) (> (cz-minutes) (+ 1112 (* 6 (umod (cz-hash (+ 90 i) 1) 6)))))) (mi-next! i))
+          (when (= (mod t 2048) 0)
+            ;; on the way: he stops for a moment; he thinks better of it; and if he gets no nearer he gives it up
+            (when (and (< (rr 100) 5) (!= a 10)) (ms! i 13 (+ (now) (+ 250 (rr 900)))))
+            (when (and (and (< (rr 400) (mi-tr i 6)) (> (- (now) (ms i 11)) 2500)) (and (and (!= a 11) (!= a 10)) (> d 12.0))) (mi-hear! 10 i i 0 0) (mi-gest! i 4 900) (mi-decide! i) (ms! i 7 (+ (now) 1100)))
+            (when (and (!= a 10) (> (now) (+ 1500 (ms i 7))))
+              (if (> d (- (cf0 (mi-s i 21)) 1.2)) (do (ms! i 6 (+ 1 (ms i 6))) (when (= (mod (ms i 6) 3) 0) (cz+! (cz-nb i 12) 1))) (ms! i 6 0)) (cf0! (mi-s i 21) d)
+              (when (>= (ms i 6) 8) (if (= a 11) (mi-arrive! i) (do (mw! i (case a 1 2 2 0 3 1 4 3 4) 200) (mi-next! i)))))))
+      (= a 11) (do      ; round the fire: they talk to whoever sits nearest, and dance if there is a tune about
+          (when (not (cz-evening?)) (mi-next! i))
+          (when (and (> (mw i 0) 700) (!= p 2)) (mw! i 0 150) (mi-gest! i 10 2600) (mi-over! i 21 2600))      ; a marshmallow, on a stick
+          (when (and (and (= (mod t 2048) 0) (>= (now) (ms i 18))) (and (< (rr 100) 34) (>= (now) (cz (mi-sing)))))
+            (let [j (umod (+ i (if (= (rr 2) 0) 1 4)) 5)] (when (and (and (= (mi-act j) 11) (< (mi-apart i j) 21.0)) (and (mi-can-talk? j) (mi-can-talk? i))) (mi-meet! i j))))
+          (when (and (= (mod t 8192) 0) (and (> (mw i 9) 0) (= (mi-gest i) 0))) (mi-gest! i 8 4000) (mi-over! i 2 4000) (mi-hum! i)
+            (dotimes [j 5] (when (and (and (!= j i) (= (mi-act j) 11)) (and (< (mw j 10) (mw i 10)) (and (!= (mw j 39) (mw i 9)) (< (rr 200) 3)))) (mw! j 9 (mw i 9)) (mw! j 10 (max-i 34 (- (mw i 10) 6))) (mi-hear! 5 j i (- (mw i 9) 1) 0))))
+          (when (and (and (> (cz-minutes) 1400) (= (mi-gest i) 0)) (< (rr 700) 1)) (mi-gest! i 7 12000) (mi-over! i 6 12000)))
+      :else (when (>= (now) (ms i 2)) (mi-done! i)))
+    ;; he hums while he works, if he has something to hum
+    (when (and (and (= (mod t 12288) 0) (> (mw i 9) 0)) (and (= a 1) (= p 1))) (mi-over! i 2 2600) (mi-hum! i))
+    ;; and he sees you: a look now and then, a wave the first time in a day, all the sooner the fonder he is
+    (when (and (and (= (mod t 1024) 0) (< you 44.0)) (and (not (mi-away? i)) (!= (mi-gest i) 7)))
+      (when (< (rr 400) (+ (mi-tr i 9) (/ (mw i 6) 10))) (ms! i 16 (+ (now) (+ 900 (rr 2200)))) (when (< (rr 100) 22) (ms! i 22 (+ (ms i 16) (+ 350 (rr 500))))))      ; (and looks again)
+      (when (and (and (= (ms i 23) 0) (!= p 2)) (and (> you 9.0) (and (!= (bit-and (ushr (cz (cz-met)) i) 1) 0) (< (rr 100) (+ 14 (* 14 (mi-level i)))))))
+        (ms! i 23 1) (ms! i 16 (+ (now) 2600)) (mi-gest! i (if (> (mi-tr i 10) 20) 2 1) 900) (mi-hear! 9 i 5 (mi-level i) 0)))
+    (when (and (!= (ms i 22) 0) (>= (now) (ms i 22))) (ms! i 22 0) (ms! i 16 (+ (now) (+ 700 (rr 900)))))))
+(defn mi-hum! [(i : I32)] : Unit (let [(d : F32) (mi-you i)] (when (and (< d 60.0) (= (cz (cz-demo)) 0)) (snd! (+ 68 (mw i 9)) (* 0.5 (- 1.0 (/ d 60.0))) 0.0 1.0))))
+(defn mi-all! [] : Unit      ; what is nobody's in particular
+  (let [air (= (p-on-ground 0) 0) hop (and air (and (= (cz (mi-air)) 0) (> (p-vy 0) 0.0))) home (< (cz-home-r (p-x 0) (p-z 0)) 330.0)]
+    ;; you jump: whoever is looking jumps back
+    (when hop (dotimes [i 5] (when (and (and (< (mi-you i) 20.0) (< (ms i 20) 4)) (and (not (mi-away? i)) (< (rr 100) (+ 16 (mi-tr i 10))))) (ms! i 20 (+ 1 (ms i 20))) (ms! i 16 (+ (now) 1800)) (mi-gest! i 2 (+ 520 (rr 300))) (mi-fonder! i 2))))
+    (cz! (mi-air) (b2i air))
+    (when (= (mod (now) 16384) 0) (dotimes [i 5] (ms! i 20 0)))
+    ;; you have been away, and are back: whoever is fondest comes down to the beach
+    (if home
+        (do (when (and (!= (cz (mi-gone)) 0) (> (- (now) (cz (mi-gone))) 45000))
+              (let [at 0] (dotimes [i 5] (when (> (mw i 6) (mw at 6)) (set! at i))) (when (and (>= (mw at 6) 90) (and (!= (cz (mi-with)) (+ at 1)) (not (cz-evening?)))) (mi-go! at 6 0 (p-x 0) (p-z 0)) (mi-hear! 16 at 5 0 0))))
+            (cz! (mi-gone) 0))
+        (when (= (cz (mi-gone)) 0) (cz! (mi-gone) (now))))
+    (when (= (mod (now) 1024) 0)
+      ;; more soup than she knows what to do with
+      (when (and (and (>= (cz (mi-soup)) 7) (!= (cz (mi-feast)) (cz (cz-day)))) (and (not (cz-evening?)) (> (cz-minutes) 480)))
+        (cz! (mi-feast) (cz (cz-day))) (mi-hear! 12 3 7 (cz (mi-soup-of)) 0) (when home (cz-say! 35 (cz (mi-soup-of)) 0 0) (snd-ui! 67))
+        (dotimes [i 5] (when (and (!= (cz (mi-with)) (+ i 1)) (!= (ms i 1) 2)) (mw! i 0 (max-i 500 (mw i 0))) (mi-go! i 2 0 (cz-hu (+ -8.0 (* 3.2 (f32 i))) 28.0) (cz-hv (+ -8.0 (* 3.2 (f32 i))) 28.0)))))
+      ;; four of them by the fire with the same tune
+      (when (and (cz-evening?) (!= (cz (mi-sang)) (cz (cz-day))))
+        (dotimes [u 6] (let [n 0] (dotimes [i 5] (when (and (= (mw i 9) (+ u 1)) (and (= (mi-act i) 11) (>= (ms i 1) 1))) (set! n (+ n 1))))
+          (when (>= n 4)
+            (cz! (mi-sang) (cz (cz-day))) (cz! (mi-sing) (+ (now) 26000)) (mi-did! (rr 5) -1 19 u 1) (when (cz-fire-near?) (cz! (mi-your-tune) (+ u 1)) (cz-comfort! 140))
+            (when home (cz-say! 34 u 0 0)) (dotimes [i 5] (when (= (mi-act i) 11) (ms! i 1 1) (ms! i 17 0) (mi-gest! i 8 26000) (mi-over! i 2 26000) (mw! i 9 (+ u 1)) (mw+! i 10 20 0 100)) (dotimes [j i] (mi-like! i j 3))))))))
+    (when (and (< (now) (cz (mi-sing))) (= (mod (now) 4992) 0)) (mi-hum! (rr 5)) (snd-ui! (+ 68 (max-i 1 (mw 0 9)))))
+    (when (and (!= (cz (cz-nb 2 15)) 0) (>= (now) (cz (cz-nb 2 15)))) (cz! (cz-nb 2 15) 0) (cz-say! 33 (- (cz (cz-nb 3 15)) 1) 0 0) (snd-ui! 21))
+    ))
+(defn mi-picks! [] : Unit      ; what you could say, while you stand there
+  (do
+    (when (!= (cz (mi-ch-of)) 0) (when (or (> (now) (cz (mi-ch-till))) (> (mi-you (- (cz (mi-ch-of)) 1)) 13.0)) (mi-shut!)))
+    (dotimes [s 3] (when (or (key-hit? (+ (kc-1) s)) (any-pad-hit? (case s 0 14 1 12 15))) (cz! (mi-pick) (+ s 1))))
+    (when (!= (cz (mi-pick)) 0) (let [s (- (cz (mi-pick)) 1)] (cz! (mi-pick) 0) (when (and (= (cz (cz-sleep-at)) 0) (not (cz-busy?))) (mi-do! s))))))
+(defn cz-fire-near? [] : Bool (< (cz-to (cz-hu 0.0 0.0) (cz-hv 0.0 0.0)) 40.0))
+(defn mi-begin! [] : Unit
+  (do
+    (when (!= (cz (mi-base)) (mi-magic-is)) (mi-fresh!))
+    (zero-words! (cz-at 2400) 324)
+    (dotimes [i 5] (cf0! (mi-s i 21) 99999.0) (ms! i 7 (+ (now) (+ 600 (rr 5000)))))))
+
+;; you and whoever came along, at restaurant k. What he thinks of it is his own business, and he remembers the best
+(defn mi-ate! [(k : I32)] : Bool
+  (let [i (- (cz (mi-with)) 1)]
+    (if (or (< i 0) (> (mi-you (max-i 0 i)) 40.0)) (do (mi-did! 5 -1 3 k 1) false)
+        (let [good (umod (hash4 i k 7 91) 100) best (or (= (mw i 33) 0) (> good (mw i 34)))]
+          (mw! i 0 0) (mi-fonder! i 45) (mi-did! 5 i 13 k 1) (when best (mw! i 33 (+ k 1)) (mw! i 34 good)) (cz-hearts! 4 (mi-x i) (+ 5.0 (cf0 (cz-nb i 2))) (mi-z i))
+          (cz! (cz-talk) (+ i 1)) (cz! (cz-nb i 8) (+ (now) 6000)) (cz-say! 36 i k (cond (>= good 70) 3 (>= good 35) 2 :else 1)) true))))
+
+;; ---- the page ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn sp-cozy-mind [] : I32 (cz-at (mi-base)))      ; 384 words; put them back before sp-play
+(defn sp-cozy-choose [(s : I32)] : Unit (cz! (mi-pick) (+ s 1)))
+(defn sp-t-minds [(on : I32)] : Unit (cz! (mi-off) (- 1 on)))
+;; 0 how many things overheard, 1 who | to whom << 4, 2 what, 3 b, 4 c; 5 who comes along + 1; 6..8 what you could say, 9..11 to what, 12 to whom + 1; 13 soup; 14 what everybody is mad about + 1; 15 your tune + 1;
+;; 16.. eight each: how fond (0..4), what he is doing, how far on (3 miles away), mad about (-1 nothing much), a tune + 1, whom he likes best, fell out with + 1, his favourite restaurant + 1
+(defn sp-folk [] : I32
+  (let [v (mi-view)]
+    (dotimes [k 5] (cz! (+ v k) (cz (+ (mi-oh-n) k)))) (cz! (+ v 5) (cz (mi-with))) (dotimes [k 6] (cz! (+ (+ v 6) k) (cz (+ (mi-ch) k)))) (cz! (+ v 12) (cz (mi-ch-of))) (cz! (+ v 13) (cz (mi-soup))) (cz! (+ v 14) (cz (mi-fad))) (cz! (+ v 15) (cz (mi-your-tune)))
+    (dotimes [i 5] (let [b (+ (+ v 16) (* i 8))] (cz! b (mi-level i)) (cz! (+ b 1) (mi-act i)) (cz! (+ b 2) (if (mi-away? i) 3 (ms i 1))) (cz! (+ b 3) (if (>= (mw i 8) 40) (mw i 7) -1)) (cz! (+ b 4) (mw i 9)) (cz! (+ b 5) (mi-dear i)) (cz! (+ b 6) (ms i 26)) (cz! (+ b 7) (mw i 33))))
+    (cz-at v)))

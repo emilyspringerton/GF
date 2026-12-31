@@ -91,6 +91,9 @@
     17 (do (note-it! (ate-says a b n)) (save!))
     18 (note-it! (toast-says a)) 19 (note-it! "Popcorn!") 20 (note-it! "Roasted, not ruined. The vegetables were ready for this.") 21 (note-it! "The fire approves.") 22 (note-it! "Up she goes!") 23 (note-it! "The sea has made you a cup of tea.")
     24 (note-it! "The tree is fine. The tree is a bit disappointed in you.") 25 (note-it! "They ask if you do birthday cakes.") 26 (note-it! "Fidget made you a flamethrower. It's for marshmallows. It's completely safe. Mostly completely.")
+    ;; cz_talk.prn: something he says, news, a chapter; and what happens to all of them
+    30 (folk-says! a b n) 31 (bubble! a (news-to-you a b n)) 32 (do (bubble! a (nb-story a b)) (save!)) 33 (note-it! (fad-says a)) 34 (note-it! (str "They've all got the same tune. Before anybody can stop it, the whole village is singing " (tune-name a) "."))
+    35 (note-it! (str "Mabel has made far too much soup, out of " (many a) ". Everybody is going.")) 36 (do (bubble! a (meal-says a b n)) (save!)) 37 (do (bubble! a (str (gift-says a b) " (" (cap (it-one b)) ".)")) (save!))
     unit))
 
 ;; ---- every picture -----------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -111,16 +114,21 @@
         ;; good night: the picture goes dark, and it is another day
         (let [dark (cond (= asleep 0) 0.0 (< asleep 1500) (/ asleep 1500.0) (< asleep 2600) 1.0 :else (math/max 0.0 (- 1.0 (/ (- asleep 2600) 1400.0))))] (js/set! (js/get (el "night") "style") "opacity" (str dark)))
         (when (!= (c 5) ev-seen) (do (when (or (>= ev-seen 0) (> (c 5) 0)) (happened! (c 6) (c 7) (c 8) (c 9))) (set! ev-seen (c 5))))
-        (when (and (> bubble-until 0.0) (or (> t bubble-until) (= (c 29) 0))) (do (set! bubble-until 0.0) (set-hidden! "bubble" true)))))))
+        (when (and (> bubble-until 0.0) (or (> t bubble-until) (= (c 29) 0))) (do (set! bubble-until 0.0) (set-hidden! "bubble" true)))
+        (folk-frame! t)))))
 
 ;; ---- kept in this browser ----------------------------------------------------------------------------------------------------------------------------------------------------
 (defn save! [] : Unit
   (when (and (not (js/null? x)) (= view "play"))
-    (let [a (js/call (js/global "Array") "from" (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 128))] (do (keep! "sg-save" (js/call (js/global "JSON") "stringify" a)) (set! kept? true)))))
+    (let [a (js/call (js/global "Array") "from" (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 128))] (do (keep! "sg-save" (js/call (js/global "JSON") "stringify" a)) (keep-mind!) (set! kept? true)))))
+(defn keep-mind! [] : Unit (keep! "sg-mind" (js/call (js/global "JSON") "stringify" (js/call (js/global "Array") "from" (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_mind") 384)))))
+(defn load-mind! [] : Unit      ; what is in the neighbours' heads. Without it (a village from before) they begin with what they knew of you
+  (let [t (recall "sg-mind" "")]
+    (when (!= t "") (let [a (js/call (js/global "JSON") "parse" t) to (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_mind") 384)] (when (= (js/get a "length") 384) (dotimes [i 384] (js/aset! to i (js/aget a i))))))))
 (defn load! [] : Unit
   (let [t (recall "sg-save" "")]
     (when (!= t "")
       (let [a (js/call (js/global "JSON") "parse" t) to (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 128)]
-        (when (= (js/get a "length") 128) (do (dotimes [i 128] (js/aset! to i (js/aget a i))) (set! kept? true)))))))
+        (when (= (js/get a "length") 128) (do (dotimes [i 128] (js/aset! to i (js/aget a i))) (load-mind!) (set! kept? true)))))))
 (defn home-says! [] : Unit
   (let [s (js/new "Int32Array" (js/get mem "buffer") (js/call x "sp_cozy_save") 4)] (set-text! "btn-play" (if kept? (str "Carry on, day " (js/aget s 1)) "Go home"))))

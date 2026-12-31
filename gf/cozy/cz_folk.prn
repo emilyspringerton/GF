@@ -1,11 +1,13 @@
 ;; gf/cozy/cz_folk.prn -- the neighbours: five of them, who live in the huts and are always glad to see you.
 ;;   0 BARNABY, an old tortoise, fishes off the jetty   1 CLOVER, a rabbit, has the garden   2 PEBBLE, a little penguin, walks the beach
 ;;   3 MABEL, a bear, cooks in the hall                 4 FIDGET, a fox, mends things by the mast
-;; By day each is about his own business, a few steps this way and that; in the evening they come to the fire, all of them.
+;; This is their bodies: where they stand, how they walk and turn. What they want is in cz_mind.prn. In the evening they come to the fire, all of them.
 ;; words (cz-nb i k): 1 x 2 y 3 z, 4 his way, 5 how far he has walked (for his feet), 6 how fast just now, 7 the way he means to look, 8 until when he looks at you, 9 gx 10 gz where to, 11 when he sets off again, 12 stuck
 
-(defn cz-spot! [(i : I32) (n : I32)] : Unit      ; the n-th place he likes to be, into 170 171
-  (let [q (cz-home) late (cz-evening?) (e : F32) (+ 0.9 (* 1.02 (f32 i))) (a : F32) (f32 (- (umod (hash4 (cz (cz-day)) (+ (* n 7) i) 3 77) 9) 4))]
+(defn cz-spot! [(i : I32) (n : I32)] : Unit (cz-spot-at! i n (cz-evening?)))
+(defn cz-spot-day! [(i : I32) (n : I32)] : Unit (cz-spot-at! i n false))
+(defn cz-spot-at! [(i : I32) (n : I32) (late : Bool)] : Unit      ; the n-th place he likes to be, into 170 171
+  (let [q (cz-home) (e : F32) (+ 0.9 (* 1.02 (f32 i))) (a : F32) (f32 (- (umod (hash4 (cz (cz-day)) (+ (* n 7) i) 3 77) 9) 4))]
     (if late (do (cf0! 170 (cz-hu (* 13.5 (cosf e)) (* 13.5 (sinf e)))) (cf0! 171 (cz-hv (* 13.5 (cosf e)) (* 13.5 (sinf e)))))
         (case i
           0 (do (cf0! 170 (+ (qf q (ik-jx0)) (+ 30.0 (* 3.0 (f32 (bit-and n 1)))))) (cf0! 171 (- (qf q (ik-jz)) (* 2.4 (f32 (qi q (ik-jway)))))))
@@ -15,34 +17,66 @@
           (do (cf0! 170 (cz-hu (+ 19.0 (* 1.1 a)) (+ -11.0 (* 0.8 a)))) (cf0! 171 (cz-hv (+ 19.0 (* 1.1 a)) (+ -11.0 (* 0.8 a)))))))))
 (defn cz-off-jetty [] : F32 (yaw-to 0.0 (- 0.0 (f32 (qi (cz-home) (ik-jway))))))      ; the side with no boats on it
 (defn cz-floor [(i : I32) (x : F32) (z : F32)] : F32
-  (let [q (cz-home) (g : F32) (gnd-y x z)] (if (and (and (> x (qf q (ik-jx0))) (< x (+ (qf q (ik-jx1)) 14.0))) (< (fabs (- z (qf q (ik-jz)))) (* 0.5 (jetty-wide)))) (fmax2 g (jetty-y)) g)))
+  (let [q (cz-home) (g : F32) (if (and (= (cz (mi-with)) (+ i 1)) (and (< (cz-to x z) 13.0) (!= (p-on-ground 0) 0))) (fmax2 (p-y 0) (gnd-y x z)) (gnd-y x z))] (if (and (and (> x (qf q (ik-jx0))) (< x (+ (qf q (ik-jx1)) 14.0))) (< (fabs (- z (qf q (ik-jz)))) (* 0.5 (jetty-wide)))) (fmax2 g (jetty-y)) g)))
 (defn cz-folk-home! [] : Unit
   (dotimes [i 5]
     (cz-spot! i 0)
     (cf0! (cz-nb i 1) (cf0 170)) (cf0! (cz-nb i 3) (cf0 171)) (cf0! (cz-nb i 2) (cz-floor i (cf0 170) (cf0 171))) (cf0! (cz-nb i 9) (cf0 170)) (cf0! (cz-nb i 10) (cf0 171))
     (cf0! (cz-nb i 4) (if (= i 0) (cz-off-jetty) (* 72.0 (f32 i)))) (cf0! (cz-nb i 6) 0.0) (cz! (cz-nb i 11) (+ (now) (* 900 (+ i 2)))) (cz! (cz-nb i 8) 0)))
+;; the jetty has one end on land: whoever is on it, or wants to be, goes by that
+(defn cz-on-jetty? [(x : F32) (z : F32)] : Bool (let [q (cz-home)] (and (and (> x (qf q (ik-jx0))) (< x (+ (qf q (ik-jx1)) 10.0))) (< (fabs (- z (qf q (ik-jz)))) (* 0.5 (jetty-wide))))))
+(defn cz-can-step? [(i : I32) (x : F32) (z : F32)] : Bool
+  (and (= (be-box x (cf0 (cz-nb i 2)) z 1.0 4.0) 0) (or (> (cz-floor i x z) 0.2) (< (cz-floor i (mi-x i) (mi-z i)) 0.2))))      ; round things, and not into the sea
 (defn cz-folk-tick! [] : Unit
-  (dotimes [i 5]
-    (let [(x : F32) (cf0 (cz-nb i 1)) (z : F32) (cf0 (cz-nb i 3)) (dx : F32) (- (cf0 (cz-nb i 9)) x) (dz : F32) (- (cf0 (cz-nb i 10)) z) (l : F32) (len2 dx dz) (you : F32) (cz-to x z) looks (< (now) (cz (cz-nb i 8))) (want : F32) (cf0 (cz-nb i 4)) (v : F32) 0.0
-          (pace : F32) (* 0.016 (case i 0 5.0 1 10.0 2 7.0 3 7.0 10.0))]
-      (when (>= (now) (cz (cz-nb i 11)))
-        (cz-spot! i (rr 40)) (cf0! (cz-nb i 9) (cf0 170)) (cf0! (cz-nb i 10) (cf0 171)) (cz! (cz-nb i 11) (+ (now) (if (cz-evening?) 6000 (+ 5000 (rr 9000))))))
-      ;; whoever is on his way and has you in front of him waits a moment
-      (if (and (> l 0.6) (not (or looks (< you 4.5))))
-          (let [(nx : F32) (/ dx l) (nz : F32) (/ dz l) (sx : F32) 0.0 (sz : F32) 0.0 (go : F32) (if (> l 60.0) (* 1.8 pace) pace)]
-            ;; round what is in the way: whichever side has room
-            (if (= (be-box (+ x (* 2.2 nx)) (cf0 (cz-nb i 2)) (+ z (* 2.2 nz)) 1.0 4.0) 0) (do (set! sx nx) (set! sz nz))
-                (let [(s : F32) (if (= (bit-and (cz (cz-nb i 12)) 1) 0) 1.0 -1.0) (ax : F32) (* s nz) (az : F32) (* s (- 0.0 nx))]
-                  (if (= (be-box (+ x (* 1.6 ax)) (cf0 (cz-nb i 2)) (+ z (* 1.6 az)) 1.0 4.0) 0) (do (set! sx ax) (set! sz az)) (cz+! (cz-nb i 12) 1))))
-            (cf0! (cz-nb i 1) (+ x (* go sx))) (cf0! (cz-nb i 3) (+ z (* go sz))) (set! v (* go (len2 sx sz)))
-            (when (> v 0.0) (set! want (yaw-to sx sz))))
-          (cond looks (set! want (cf0 (cz-nb i 7)))
-                (< you 16.0) (set! want (yaw-to (- (p-x 0) x) (- (p-z 0) z)))
-                (cz-evening?) (set! want (yaw-to (- (cz-hu 0.0 0.0) x) (- (cz-hv 0.0 0.0) z)))
-                (= i 0) (set! want (cz-off-jetty))
-                :else unit))
-      (cf0! (cz-nb i 4) (norm-yaw (+ (cf0 (cz-nb i 4)) (clamp-f (arv-dyaw (cf0 (cz-nb i 4)) want) -6.0 6.0))))
-      (cf0! (cz-nb i 6) (+ (cf0 (cz-nb i 6)) (* 0.2 (- v (cf0 (cz-nb i 6)))))) (cf0! (cz-nb i 5) (+ (cf0 (cz-nb i 5)) v))
-      (let [(y : F32) (cz-floor i (cf0 (cz-nb i 1)) (cf0 (cz-nb i 3)))] (cf0! (cz-nb i 2) (+ (cf0 (cz-nb i 2)) (clamp-f (- y (cf0 (cz-nb i 2))) -0.4 0.4))))
-      ;; not through you
-      (when (and (< you 2.6) (> you 0.05)) (cf0! (cz-nb i 1) (- (cf0 (cz-nb i 1)) (* 0.06 (/ (- (p-x 0) x) you)))) (cf0! (cz-nb i 3) (- (cf0 (cz-nb i 3)) (* 0.06 (/ (- (p-z 0) z) you))))))))
+  (do
+    (when (= (cz (cz-demo)) 0) (when (= (cz (mi-off)) 0) (mi-all!)) (mi-picks!))
+    (dotimes [i 5]
+      (when (= (cz (mi-off)) 0) (mi-tick! i))
+      (let [q (cz-home) (x : F32) (mi-x i) (z : F32) (mi-z i) (you : F32) (cz-to x z) looks (or (< (now) (cz (cz-nb i 8))) (< (now) (ms i 16))) talks (< (now) (cz (cz-nb i 8))) act (mi-act i) p (ms i 1) comes (= (cz (mi-with)) (+ i 1))
+            (tx1 : F32) (cf0 (cz-nb i 9)) (tz1 : F32) (cf0 (cz-nb i 10)) via (and (not comes) (and (!= (b2i (cz-on-jetty? x z)) (b2i (cz-on-jetty? tx1 tz1))) (> (len2 (- (+ (qf q (ik-jx1)) 14.0) x) (- (qf q (ik-jz)) z)) 3.0)))
+            (dx : F32) (- (if via (+ (qf q (ik-jx1)) 14.0) tx1) x) (dz : F32) (- (if via (qf q (ik-jz)) tz1) z) (l : F32) (len2 dx dz) (want : F32) (cf0 (cz-nb i 4)) (v : F32) 0.0
+            ;; he trots when it is far, and keeps up with you
+            (pace : F32) (* (* 0.0016 (f32 (mi-tr i 8))) (cond comes (clamp-f (* 0.13 l) 1.0 (if (= i 0) 9.0 5.0)) (> l 70.0) 2.1 (> l 30.0) 1.5 :else 1.0))
+            still (or (or talks (< (now) (ms i 7))) (or (< (now) (ms i 13)) (or (mi-away? i) (= (mi-gest i) 5)))) waits (and (< you 4.2) (and (not comes) (< (- (now) (ms i 11)) 9000))) (near-enough : F32) (if comes 4.5 (if (= act 3) 4.4 0.6))]
+        (if (and (and (= p 0) (> l near-enough)) (not (or still waits)))
+            (let [(nx : F32) (/ dx l) (nz : F32) (/ dz l) (sx : F32) 0.0 (sz : F32) 0.0]
+              ;; round what is in the way: a little to one side, more, back the way he came; and once he has begun to go round he goes on round
+              (let [side (bit-and (cz (cz-nb i 12)) 1) going (< (now) (ms i 29)) found false]
+                (dotimes [k 7]
+                  (when (not found)
+                    (let [turn (if going (case k 0 0 1 1 2 2 3 3 4 4 5 -1 -2) (case k 0 0 1 1 2 -1 3 2 4 -2 5 3 -3)) (a : F32) (* (* 0.6981 (f32 turn)) (if (= side 0) 1.0 -1.0)) (ca : F32) (cosf a) (sa : F32) (sinf a) (ax : F32) (- (* nx ca) (* nz sa)) (az : F32) (+ (* nx sa) (* nz ca))]
+                      (when (cz-can-step? i (+ x (* 2.4 ax)) (+ z (* 2.4 az)))
+                        (set! found true) (set! sx ax) (set! sz az)
+                        (when (!= turn 0) (ms! i 29 (+ (now) 1600)) (when (< turn 0) (cz+! (cz-nb i 12) 1)))))))
+                (when (not found) (when (cz-can-step? i (+ x (* 0.4 nx)) (+ z (* 0.4 nz))) (do (set! sx nx) (set! sz nz)))))
+              (cf0! (cz-nb i 1) (+ x (* pace sx))) (cf0! (cz-nb i 3) (+ z (* pace sz))) (set! v (* pace (len2 sx sz)))
+              (when (> v 0.0) (set! want (yaw-to sx sz)))
+              ;; on the way he looks at you too, without stopping
+              (when (and (< (now) (ms i 16)) (> v 0.0)) (set! want (norm-yaw (+ want (clamp-f (arv-dyaw want (yaw-to (- (p-x 0) x) (- (p-z 0) z))) -38.0 38.0))))))
+            (cond talks (set! want (if (< you 14.0) (yaw-to (- (p-x 0) x) (- (p-z 0) z)) (cf0 (cz-nb i 7))))
+                  (and (= p 2) (> (ms i 17) 0)) (let [j (- (ms i 17) 1)] (set! want (yaw-to (- (mi-x j) x) (- (mi-z j) z))))
+                  (mi-away? i) unit
+                  looks (set! want (yaw-to (- (p-x 0) x) (- (p-z 0) z)))
+                  (= (mi-gest i) 4) (set! want (norm-yaw (+ want (* 9.0 (sinf (* 2.6 (sea-sec)))))))
+                  (= (mi-gest i) 5) (set! want (norm-yaw (+ want 60.0)))
+                  (and (= act 11) (= p 1)) (set! want (yaw-to (- (cz-hu 0.0 0.0) x) (- (cz-hv 0.0 0.0) z)))
+                  (and (= i 0) (and (= act 1) (= p 1))) (set! want (cz-off-jetty))
+                  (or (= act 6) (= act 9)) (set! want (yaw-to (- (p-x 0) x) (- (p-z 0) z)))
+                  :else unit))
+        ;; he turns like somebody with a neck: slowly at first, then quickly, a little too far, and back
+        (let [(w : F32) (clamp-f (+ (* 0.80 (cf0 (mi-s i 12))) (* 0.052 (arv-dyaw (cf0 (cz-nb i 4)) want))) (if (= i 0) -3.4 -7.5) (if (= i 0) 3.4 7.5))] (cf0! (mi-s i 12) w) (cf0! (cz-nb i 4) (norm-yaw (+ (cf0 (cz-nb i 4)) w))))
+        (cf0! (cz-nb i 6) (+ (cf0 (cz-nb i 6)) (* 0.2 (- v (cf0 (cz-nb i 6)))))) (cf0! (cz-nb i 5) (+ (cf0 (cz-nb i 5)) v))
+        (let [(y : F32) (cz-floor i (mi-x i) (mi-z i)) (up : F32) (if comes 1.6 0.4)] (cf0! (cz-nb i 2) (+ (cf0 (cz-nb i 2)) (clamp-f (- y (cf0 (cz-nb i 2))) (- 0.0 up) up))))
+        ;; not through you, nor through each other
+        (when (and (< you 2.6) (> you 0.05)) (cz-shove! i (- x (p-x 0)) (- z (p-z 0)) you))
+        (dotimes [j 5] (when (!= j i) (let [(d : F32) (mi-apart i j)] (when (and (< d 2.8) (> d 0.05)) (cz-shove! i (- x (mi-x j)) (- z (mi-z j)) d)))))
+        (when comes (cz-along! i you))))))
+(defn cz-shove! [(i : I32) (dx : F32) (dz : F32) (d : F32)] : Unit
+  (let [(x : F32) (+ (mi-x i) (* 0.06 (/ dx d))) (z : F32) (+ (mi-z i) (* 0.06 (/ dz d)))] (when (cz-can-step? i x z) (cf0! (cz-nb i 1) x) (cf0! (cz-nb i 3) z))))
+;; whoever comes along: into the boat with you, out of it with you, and if he has lost you he turns up a little later, out of breath
+(defn cz-along! [(i : I32) (you : F32)] : Unit
+  (if (driving?)
+      (when (or (< you 40.0) (= (cz (mi-ride)) 1))
+        (cz! (mi-ride) 1) (cf0! (cz-nb i 1) (- (p-x 0) (* 3.4 (fwd-x (p-yaw 0))))) (cf0! (cz-nb i 3) (- (p-z 0) (* 3.4 (fwd-z (p-yaw 0))))) (cf0! (cz-nb i 2) (p-y 0)) (cf0! (cz-nb i 4) (p-yaw 0)) (cf0! (cz-nb i 6) 0.0))
+      (when (and (not (swimming?)) (and (!= (p-on-ground 0) 0) (or (= (cz (mi-ride)) 1) (> you 85.0))))
+        (cz! (mi-ride) 0) (cf0! (cz-nb i 1) (- (p-x 0) (* 3.6 (fwd-x (p-yaw 0))))) (cf0! (cz-nb i 3) (- (p-z 0) (* 3.6 (fwd-z (p-yaw 0))))) (cf0! (cz-nb i 2) (p-y 0)))))

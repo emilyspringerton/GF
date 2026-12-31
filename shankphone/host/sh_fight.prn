@@ -415,6 +415,8 @@
       51 (do (hiss! 0.05 (* g 0.9) pan 3400.0 "highpass") (tone! (* 240.0 pitch) 70.0 0.09 (* g 1.1) pan "triangle" 0.0) (hiss! 0.08 (* g 0.6) pan 1200.0 "lowpass"))
       ;; the cozy game's: 60 arms round a tree  61 a dandelion  62 water  63 out of it  64 good night  65 something bites  66 the flamethrower  67 dinner  68 popcorn
       66 (do (hiss! 0.34 (* g 0.55) pan 620.0 "lowpass") (hiss! 0.3 (* g 0.16) pan 2100.0 "bandpass"))
+      ;; 69..74 the neighbours' six tunes, hummed
+      69 (hum! g pan 330.0 "0402457") 70 (hum! g pan 294.0 "7752420") 71 (hum! g pan 262.0 "0077997") 72 (hum! g pan 349.0 "024579c") 73 (hum! g pan 220.0 "c975420") 74 (hum! g pan 247.0 "0303757")
       67 (do (tone! 1320.0 1318.0 0.7 (* g 0.4) pan "sine" 0.0) (tone! 660.0 662.0 0.22 (* g 0.4) pan "sine" 0.3) (tone! 784.0 786.0 0.22 (* g 0.4) pan "sine" 0.44) (tone! 988.0 990.0 0.4 (* g 0.4) pan "sine" 0.58))
       68 (do (tone! 900.0 300.0 0.05 (* g 0.7) pan "triangle" 0.0) (tone! 1100.0 350.0 0.05 (* g 0.6) pan "triangle" 0.09) (tone! 800.0 280.0 0.05 (* g 0.6) pan "triangle" 0.16) (hiss! 0.12 (* g 0.4) pan 3000.0 "highpass"))
       60 (do (tone! 262.0 264.0 0.5 (* g 0.5) pan "sine" 0.0) (tone! 330.0 332.0 0.6 (* g 0.45) pan "sine" 0.14) (tone! 392.0 394.0 0.9 (* g 0.45) pan "sine" 0.28) (hiss! 0.5 (* g 0.2) pan 700.0 "lowpass"))
@@ -424,6 +426,10 @@
       64 (do (tone! 392.0 390.0 0.9 (* g 0.5) pan "sine" 0.0) (tone! 330.0 328.0 1.1 (* g 0.5) pan "sine" 0.5) (tone! 262.0 260.0 1.8 (* g 0.55) pan "sine" 1.0))
       65 (do (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.0) (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.2) (hiss! 0.2 (* g 0.5) pan 1800.0 "bandpass"))
       (beach-sound! id g pan pitch))))
+(defn hum! [(g : F64) (pan : F64) (base : F64) (tune : String)] : Unit      ; half steps up from base, one letter each
+  (dotimes [i 7]
+    (let [f (* base (js/call (js/global "Math") "pow" 2.0 (/ (js/call-fn (js/global "parseInt") (js/call tune "charAt" i) 16) 12.0))) long (if (= i 6) 0.6 0.24)]
+      (do (tone! f (* f 1.004) long (* g 0.42) pan "sine" (* 0.26 i)) (tone! (* 2.0 f) (* 2.0 f) long (* g 0.07) pan "triangle" (* 0.26 i))))))
 (defn sounds! [] : Unit
   (let [head (js/call x "sp_snd_head") base (js/call x "sp_snd_addr") v (js/new "DataView" (js/get mem "buffer"))]
     (do (when (> (- head snd-seen) 12) (set! snd-seen (- head 12)))        ; a picture that took long does not play it all at once

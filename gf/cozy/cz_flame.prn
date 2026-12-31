@@ -38,7 +38,7 @@
   (let [want (and (or (!= (cz 162) 0) (or (key-down? (kc-q)) (> (any-trigger 8) 0.25))) (and (= (cz (cz-demo)) 0) (and (= (cz (cz-sleep-at)) 0) (and (= (cz (cz-rod)) 0) (and (not (driving?)) (not (swimming?)))))))]
     (if (not want) (cz! 163 0)
         (do
-          (when (= (cz 163) 0) (cz! 163 1) (cz! 164 (now)) (when (= (cz 102) 0) (cz! 102 1) (cz! 167 (+ (now) 4200)) (cz-say! 26 0 0 0)))
+          (when (= (cz 163) 0) (cz! 163 1) (cz! 164 (now)) (mi-did! 5 -1 6 0 1) (dotimes [i 5] (when (and (< (mi-you i) 46.0) (< (rr 220) (mi-tr i 4))) (when (and (!= (ms i 1) 2) (!= (mi-act i) 10)) (mi-go! i 6 0 (p-x 0) (p-z 0)) (mi-over! i 4 1400) (mi-gest! i 2 520)))) (when (= (cz 102) 0) (cz! 102 1) (cz! 167 (+ (now) 4200)) (cz-say! 26 0 0 0)))
           (cz! 165 (+ (now) 2500))
           (ri! (rw-bite-ms) (- (now) 120))      ; he looks where it goes, with his mouth open
           (when (= (mod (now) 192) 0) (snd-ui! 66))

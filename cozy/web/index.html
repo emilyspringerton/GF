@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SNUGPIT</title>
-<meta name="claude:search" content="A cozy 3D game played in the browser: a raptor lives on a small island village with animal neighbours. Garden, fish, hug trees, kick dandelions, sail to other islands, eat at their restaurants, and toast marshmallows with a flamethrower. Low-poly look, day and night, gentle music. Similar to a life sim or village game.">
+<meta name="claude:search" content="A cozy 3D game played in the browser: a raptor lives on a small island village with animal neighbours. Garden, fish, hug trees, kick dandelions, sail to other islands, eat at their restaurants, and toast marshmallows with a flamethrower. Low-poly look, day and night, gentle music. The neighbours have needs, moods, gossip, crazes and friendships of their own. Similar to a life sim or village game.">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="host.js"></script>
@@ -31,7 +31,7 @@
     <h1>SNUGPIT</h1>
     <p>You are a raptor. You live on an island. There is nothing to win here and nobody to beat. There is a flamethrower.</p>
     <div class="start"><button id="btn-play" class="main" type="button" disabled>Loading</button><button id="btn-settings" class="soft" type="button">Settings</button></div>
-    <p class="keys">W and S walk, A and D turn, Shift runs, Space jumps. <b>E does whatever there is to do. Hold Q for the flamethrower.</b> Drag to look round, V changes the view, Esc stops for a bit. A gamepad works too.</p>
+    <p class="keys">W and S walk, A and D turn, Shift runs, Space jumps. <b>E does whatever there is to do; 1, 2 and 3 when somebody is talking to you. Hold Q for the flamethrower.</b> Drag to look round, V changes the view, Esc stops for a bit. A gamepad works too.</p>
   </div>
   <p id="trouble" role="alert" hidden></p>
 </section>
@@ -47,7 +47,9 @@
   <div class="corner"><button id="btn-view" class="round" type="button" aria-label="Change the view"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="btn-pause" class="round" type="button" aria-label="Stop for a bit"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 
   <p id="tip" role="status" hidden></p>
-  <div id="bubble" role="status" hidden><b id="bubble-who"></b><p id="bubble-says"></p></div>
+  <div id="bubble" role="status" hidden><b id="bubble-who"></b><p id="bubble-says"></p>
+    <div id="picks" role="group" aria-label="What you could say" hidden><button id="pick-0" type="button" data-choose="0"><kbd>1</kbd><span id="pick-w-0"></span></button><button id="pick-1" type="button" data-choose="1"><kbd>2</kbd><span id="pick-w-1"></span></button><button id="pick-2" type="button" data-choose="2"><kbd>3</kbd><span id="pick-w-2"></span></button></div></div>
+  <p id="heard" role="log" hidden></p>
   <p id="prompt" hidden><kbd>E</kbd><span id="does"></span></p>
 
   <ul class="pockets" aria-label="What you carry">
@@ -66,7 +68,8 @@
 <section id="sheet" role="dialog" aria-labelledby="sheet-title" data-kind="settings" hidden>
   <div class="card">
     <h2 id="sheet-title">Settings</h2>
-    <div class="only-pause"><p>Your village is saved in this browser.</p><button id="btn-resume" class="main" type="button">Carry on</button><button id="btn-quit" class="soft" type="button">Back to the front page</button></div>
+    <div class="only-pause"><p>Your village is saved in this browser.</p><button id="btn-resume" class="main" type="button">Carry on</button><button id="btn-quit" class="soft" type="button">Back to the front page</button>
+      <ul id="folk" aria-label="The neighbours"><li><b>Barnaby</b><i id="fl-0"></i><span id="fs-0"></span></li><li><b>Clover</b><i id="fl-1"></i><span id="fs-1"></span></li><li><b>Pebble</b><i id="fl-2"></i><span id="fs-2"></span></li><li><b>Mabel</b><i id="fl-3"></i><span id="fs-3"></span></li><li><b>Fidget</b><i id="fl-4"></i><span id="fs-4"></span></li></ul><p id="folk-more"></p></div>
     <label class="row"><span>Looking round</span><input id="set-look" type="range" min="1" max="10" step="1"></label>
     <div class="row"><span>Read aloud</span><span class="pick"><button type="button" data-aloud="1">On</button><button type="button" data-aloud="0">Off</button></span></div>
     <div class="row"><span>Sounds</span><span class="pick"><button type="button" data-sound="1">On</button><button type="button" data-sound="0">Off</button></span></div>

@@ -48,7 +48,7 @@
     (when (>= paid 0) (cz-give! paid -1))
     (when first (cz! (cz-ate) (bit-or (cz (cz-ate)) (shl 1 k))) (cz+! (cz-ate-n) 1))
     (cz-comfort! (if (>= paid 0) 170 120)) (cz-busy! 3 1500) (cz! 166 (+ (now) 9000)) (cz-hearts! 5 (p-x 0) (+ (p-y 0) 5.0) (p-z 0))
-    (cz-say! 17 k paid (if first (cz (cz-ate-n)) 0)) (snd-ui! 67)))
+    (cz-say! 17 k paid (if first (cz (cz-ate-n)) 0)) (snd-ui! 67) (when (and (= k 0) (>= paid 0)) (mi-put! 3 paid 1)) (mi-ate! k) unit))
 
 ;; ---- what it looks like -------------------------------------------------------------------------------------------------------------------------------------------------
 (defn rs-cook! [(k : I32) (x : F32) (y : F32) (z : F32) (yaw : F32)] : Unit

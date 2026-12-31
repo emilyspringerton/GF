@@ -1,3 +1,13 @@
+## 2026-12-31
+
+- **feat(cozy): the neighbours have lives of their own** (branch `cozy`; `docs/COZY_NORTHSTAR.md`, "The neighbours"; founder: "Start with the neighbors ... really robust", "emergent behavior", "give them each their own personalities").
+  Seven small rules in `gf/cozy/cz_mind.prn` and no scripts: needs, things that are really made and used up, news that grows as it is passed on, crazes, tunes, fondness, and you among them. Feasts, sing-alongs and crazes come out of it.
+  - **Each his own way**, and moving like somebody, not something: hesitating, turning a little too far, changing their minds, miles away, jumping back when you jump. After MISHRI's `HumannessLayer` and `BehaviorOrchestrator`.
+  - **Eleven things to say or do** with them, three at a time; a neighbour can come along, by boat and to a restaurant. Five steps of friendship, a story each in four chapters, presents nobody asked for.
+  - You overhear them. What each is up to is on the page where you stop for a bit. Six tunes, computed like the rest of the sound.
+  - Villages kept before this keep everything, friends too.
+  - `gf/tests/cozy_folk_test.mjs`, 79 checks, in `scripts/gf_test.sh`; the 391 of `cozy_test` still pass, with the neighbours standing still. Played in Chrome with keys and emulated thumbs; not on a real phone, and nobody has listened to the tunes yet.
+
 ## 2026-12-28
 
 - **feat(cozy): SNUGPIT, a cozy game forked from GF** (working title; branch `cozy`; `docs/COZY_NORTHSTAR.md`; founder: "let's take ShankPit GF and we'll fork it into a cozy game"). GF's world with nobody hostile in it:

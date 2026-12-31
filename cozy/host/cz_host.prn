@@ -77,15 +77,15 @@
 
 (defn go-home! [] : Unit
   (do (let-go!) (save!) (set! running false) (set! view "home") (set! sheet "")
-      (js/call x "sp_attract") (js/call x "sp_pause" 0) (shell! "play" 0) (hush!) (home-says!) (paint-state!)))
+      (js/call x "sp_attract") (js/call x "sp_pause" 0) (shell! "play" 0) (hush!) (folk-hush!) (home-says!) (paint-state!)))
 (defn go-play! [] : Unit
-  (do (let-go!) (ensure-audio!) (set! view "play") (set! sheet "") (set! running true) (set! shown (js/obj)) (set! ev-seen -1)
+  (do (let-go!) (ensure-audio!) (set! view "play") (set! sheet "") (set! running true) (set! shown (js/obj)) (set! ev-seen -1) (folk-hush!)
       (js/call x "sp_play") (js/call x "sp_lock" 1) (js/call x "sp_pause" 0) (shell! "play" 1) (paint-state!)
       (say! (if told "Welcome back." "This is home. Go and say hello to somebody.") 5200.0)
       (when (not told) (do (set! told true) (keep! "sg-told" "1")))))
 (defn open-sheet! [(kind : String)] : Unit
   (do (let-go!) (set! sheet kind)
-      (when (= view "play") (do (js/call x "sp_pause" 1) (save!)))
+      (when (= view "play") (do (js/call x "sp_pause" 1) (save!) (paint-folk!)))
       (paint-state!)
       (js/call (el (if (= kind "pause") "btn-resume" "btn-done")) "focus")))
 (defn close-sheet! [] : Unit
@@ -104,7 +104,7 @@
 (defn on-play [(e : Any)] : Unit (when (not (js/null? x)) (go-play!)))
 (def sure false)
 (defn on-over [(e : Any)] : Unit      ; everything from the beginning: asked twice
-  (if sure (do (set! sure false) (js/call x "sp_cozy_new") (set! told false) (set! kept? false) (js/call (js/get (win) "localStorage") "removeItem" "sg-save") (set-text! "btn-over" "Start over") (set! sheet "") (go-play!))
+  (if sure (do (set! sure false) (js/call x "sp_cozy_new") (set! told false) (set! kept? false) (js/call (js/get (win) "localStorage") "removeItem" "sg-save") (js/call (js/get (win) "localStorage") "removeItem" "sg-mind") (set-text! "btn-over" "Start over") (set! sheet "") (go-play!))
       (do (set! sure true) (set-text! "btn-over" "Really start over? Press again"))))
 (defn on-settings [(e : Any)] : Unit (when (not (js/null? x)) (open-sheet! "settings")))
 (defn on-pause [(e : Any)] : Unit (open-sheet! "pause"))
@@ -329,7 +329,7 @@
     (on! "btn-over" "click" (callback on-over))
     (on! "btn-quit" "click" (callback on-quit))
     (on! "set-look" "input" (callback on-look-speed))
-    (on! "sheet" "click" (callback on-pick))
+    (on! "sheet" "click" (callback on-pick)) (on! "picks" "pointerdown" (callback on-choose))
     (hold! "btn-jump") (hold! "btn-do") (hold! "btn-flame") (hold! "btn-run")
     (on! "zone-stick" "pointerdown" (callback on-stick-down)) (on! "zone-stick" "pointermove" (callback on-stick-move))
     (on! "zone-stick" "pointerup" (callback on-stick-up)) (on! "zone-stick" "pointercancel" (callback on-stick-up))
