@@ -1,4 +1,5 @@
 > **SNUGPIT is in here too** (working title): GF's cozy game, a game of its own beside ARCADE. SHANKPIT has its own SNUGPIT, written separately in C. A raptor, an island village, five neighbours who run on needs, gossip, crazes and friendships and no scripts, a garden, restaurants, and a flamethrower for marshmallows.
+> **Play it: <https://emilyspringerton.github.io/GF/>.** It is the front page of GF since 2026-12-31; ARCADE is at [`/GF/arcade/`](https://emilyspringerton.github.io/GF/arcade/).
 > [`docs/COZY_NORTHSTAR.md`](docs/COZY_NORTHSTAR.md) says what it is; `scripts/cozy_web.sh <dir>` builds the page. What follows is the rest of GF.
 
 > **This repository is GF** (`github.com/emilyspringerton/GF`): SHANKPIT rewritten in PARENA, starting from release `460`, with a
@@ -6,7 +7,7 @@
 > remote is `gary`. **Plan of record: [`docs/GF_REWRITE_PLAN.md`](docs/GF_REWRITE_PLAN.md). Agents start at [`FREEBUFF.md`](FREEBUFF.md).**
 > The new game lives in `gf/`. `scripts/gf_test.sh` is the bar. The text below this box describes SHANKPIT as it was when it was forked.
 >
-> **Play it in a browser: <https://emilyspringerton.github.io/GF/>** (phone, tablet or keyboard and mouse; published by
+> **Play ARCADE in a browser: <https://emilyspringerton.github.io/GF/arcade/>** (phone, tablet or keyboard and mouse; published by
 > `.github/workflows/pages.yml` on every push that changes the game).
 >
 > **Play it on an Android phone or tablet: [SHANKPHONE-GF.apk](https://github.com/emilyspringerton/GF/releases/download/shankphone-latest/SHANKPHONE-GF.apk).**

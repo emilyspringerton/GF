@@ -1,6 +1,6 @@
 name: Pages
 
-# ARCADE in a browser: https://emilyspringerton.github.io/GF/
+# The cozy game in a browser: https://emilyspringerton.github.io/GF/   and ARCADE: https://emilyspringerton.github.io/GF/arcade/
 #
 # Built from source on every push that changes the game, checked, then deployed whole; if anything fails the last good one stays up.
 # (This file used to publish SHANKPIT's project page, which came along with the fork. That one lives at /SHANKPIT/, from the SHANKPIT repo.)
@@ -13,6 +13,8 @@ on:
     paths:
       - 'gf/**'
       - 'shankphone/**'
+      - 'cozy/**'
+      - 'scripts/cozy_web.sh'
       - 'scripts/gf_build.sh'
       - 'scripts/shankphone_web.sh'
       - 'scripts/pages_site.sh'
@@ -56,7 +58,9 @@ jobs:
           set -euo pipefail
           make -C ../PARENA .parena-bootstrap >/dev/null
           scripts/pages_site.sh "$RUNNER_TEMP/site" "${GITHUB_SHA::7}"
-          node gf/tests/arcade_run_test.mjs "$RUNNER_TEMP/site/arcade.wasm"
+          node gf/tests/arcade_run_test.mjs "$RUNNER_TEMP/site/arcade/arcade.wasm"
+          node gf/tests/cozy_test.mjs "$RUNNER_TEMP/site/cozy.wasm"
+          node gf/tests/cozy_folk_test.mjs "$RUNNER_TEMP/site/cozy.wasm" "$RUNNER_TEMP/site/host.js"
       - uses: actions/upload-pages-artifact@v3
         with: { path: '${{ runner.temp }}/site' }
       - name: Is Pages switched on?

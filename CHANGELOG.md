@@ -1,5 +1,7 @@
 ## 2026-12-31
 
+- **feat(pages): GF's web page is the cozy game.** Founder: "you can make just GF the cozy game". <https://emilyspringerton.github.io/GF/> opens it; ARCADE moved to `/GF/arcade/`, with a link on the front page, and what a
+  player has kept there is kept. The Android app is ARCADE as before. `scripts/pages_site.sh`; the Pages workflow runs the cozy tests too. The `cozy` branch is on `master`.
 - **feat(cozy): the neighbours have lives of their own** (branch `cozy`; `docs/COZY_NORTHSTAR.md`, "The neighbours"; founder: "Start with the neighbors ... really robust", "emergent behavior", "give them each their own personalities").
   Seven small rules in `gf/cozy/cz_mind.prn` and no scripts: needs, things that are really made and used up, news that grows as it is passed on, crazes, tunes, fondness, and you among them. Feasts, sing-alongs and crazes come out of it.
   - **Each his own way**, and moving like somebody, not something: hesitating, turning a little too far, changing their minds, miles away, jumping back when you jump. After MISHRI's `HumannessLayer` and `BehaviorOrchestrator`.
