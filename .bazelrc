@@ -6,3 +6,7 @@
 build --copt=-O2
 build --copt=-Wall
 build --copt=-D_REENTRANT
+# The C here is C99 to C17, PARENA's above all. Newer compilers take C23 unless told (GCC 15, on CI's image since Ubuntu 26.04), and that has names
+# of its own in <math.h>: fsqrt is one of physics.prn's.
+build --conlyopt=-std=gnu17
+build --host_conlyopt=-std=gnu17
