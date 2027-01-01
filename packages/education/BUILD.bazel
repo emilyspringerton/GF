@@ -19,7 +19,8 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
 )
-parena_stdlib_module(name = "eduvm", module = "eduvm")
+# what it calls is the host's: declared first (GCC 14 insists)
+parena_stdlib_module(name = "eduvm", module = "eduvm", copts = ["-include", "packages/education/eduvm_host.h"])
 
 sh_test(
     name = "education_more_emitted_test",

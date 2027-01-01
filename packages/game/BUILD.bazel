@@ -15,6 +15,7 @@ parena_module(
 parena_module(
     name = "render_plan",
     src = "render_plan.prn",
+    calls = [":core_loop"],
 )
 
 parena_module(
@@ -25,6 +26,7 @@ parena_module(
 parena_module(
     name = "gameplay_mod",
     src = "gameplay_mod.prn",
+    calls = ["//packages/sim:hit_rules", "//packages/sim:combat_api"],
 )
 
 # The core per-level REFLUX module registry: which modules a level runs. Its C host

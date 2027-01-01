@@ -2,7 +2,8 @@
 
 - **fix(ci): the builds pass.** Founder: "fix the build before you do anything else". Four workflows had never passed in this repository: they came along with the fork and built SHANKPIT's C, which GF deleted on
   2026-11-05 (45a4eda). `tests.yml` now runs GF's own bar, `scripts/gf_test.sh`, and the Go servers' tests. `release.yml` (that C client, released) and `deploy.yml` (that server's image, to a Google Cloud project that is gone) are
-  removed; the games, the app and `apps/game` are published by `pages.yml`, `shankphone.yml` and `game-factory.yml` as before. Bazel: a library took every `.c` in `packages/simulation`, a test with it.
+  removed; the games, the app and `apps/game` are published by `pages.yml`, `shankphone.yml` and `game-factory.yml` as before. Bazel: a library took every `.c` in `packages/simulation`, a test with it;
+  and a PARENA module that calls another now includes what that one exports (`calls` in `bazel/parena.bzl`), which GCC 14 insists on.
 - feat(level): **ARCADE in its cabinet has its sound, and takes thumbs.** Founder: "ok fill in the gaps". `gf/level/ar_level_sound.prn` is the page's recipes (`sh_fight.prn`, `sh_beach.prn`, the lift of
   `sh_beat.prn`) on PARENA's `stdlib/arcade/cab_sound.prn`; the soundtrack is played by SHANKPIT, which has it (`level-music`). Thumbs: fire, jump, crouch, G, the ultimate, and the spells on their bar.
   The page and the phone are as they were. Measured, not listened to.

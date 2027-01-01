@@ -68,6 +68,7 @@ sh_test(
 parena_module(
     name = "combat_api",
     src = "combat_api.prn",
+    calls = [":shield_rules", ":hit_rules"],
 )
 
 sh_test(

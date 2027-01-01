@@ -20,6 +20,29 @@ have no business needing them.
 
 load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
 
+def _header_of(label):
+    """packages/sim/shield_rules_gen.h for ":shield_rules" here or "//packages/sim:shield_rules" from anywhere"""
+    l = native.package_relative_label(label)
+    return "%s/%s_gen.h" % (l.package, l.name)
+
+def _calls_steps(out, calls):
+    """The genrule's last steps: what the module calls is included from the callees' headers."""
+    return ["sed -i 's|^#include <math.h>$$|&\\n#include \"%s\"|' $(location :%s)" % (_header_of(c), out) for c in calls]
+
+def _header(name, out):
+    """A rule for `name`_gen.h: what the module exports, declared.
+
+    `parena build` declares a module's own functions and no others, so one that calls another module's compiled only because older compilers
+    guessed (`int f()`); GCC 14 does not. Name the callees in `calls`."""
+    native.genrule(
+        name = name + "_header",
+        srcs = [":" + out],
+        outs = [name + "_gen.h"],
+        cmd = "sed -n '/^[a-z][A-Za-z0-9_ *]*([^;{]*);$$/p' $< > $@",
+        visibility = ["//visibility:private"],
+    )
+    return ":" + name + "_gen.h"
+
 def parena_module(
         name,
         src,
@@ -27,7 +50,8 @@ def parena_module(
         copts = [],
         visibility = None,
         strip_runtime = True,
-        runtime_deps = []):
+        runtime_deps = [],
+        calls = []):
     if not src.endswith(".prn"):
         fail("parena_module(%s): src must be a .prn, got %s" % (name, src))
 
@@ -37,6 +61,9 @@ def parena_module(
         steps.append(
             "sed -i 's|^#include \"parena_runtime.h\"$$|/* %s: scalar-only, runtime not needed */|' $(location :%s)" % (src, out),
         )
+
+    steps += _calls_steps(out, calls)
+    header = _header(name, out)
 
     native.genrule(
         name = name + "_from_prn",
@@ -50,9 +77,9 @@ def parena_module(
     cc_library(
         name = name,
         srcs = [":" + out],
-        hdrs = native.glob(["*.h"], allow_empty = True),
+        hdrs = native.glob(["*.h"], allow_empty = True) + [header],
         copts = copts,
-        deps = deps + runtime_deps,
+        deps = deps + runtime_deps + calls,
         visibility = visibility or ["//visibility:public"],
     )
 
@@ -63,7 +90,8 @@ def parena_stdlib_module(
         copts = [],
         visibility = None,
         strip_runtime = True,
-        subdir = "shankpit"):
+        subdir = "shankpit",
+        calls = []):
     """Compile a PARENA stdlib module (`@parena//stdlib:<subdir>/<module>.prn`) into this package.
 
     Same shape as parena_module, but the source of truth is PARENA's own stdlib rather than a copy:
@@ -78,6 +106,9 @@ def parena_stdlib_module(
         steps.append(
             "sed -i 's|^#include \"parena_runtime.h\"$$|/* %s: scalar-only, runtime not needed */|' $(location :%s)" % (module, out),
         )
+    steps += _calls_steps(out, calls)
+    header = _header(name, out)
+
     native.genrule(
         name = name + "_from_prn",
         srcs = [src],
@@ -89,9 +120,9 @@ def parena_stdlib_module(
     cc_library(
         name = name,
         srcs = [":" + out],
-        hdrs = native.glob(["*.h"], allow_empty = True),
+        hdrs = native.glob(["*.h"], allow_empty = True) + [header],
         copts = copts,
-        deps = deps,
+        deps = deps + calls,
         visibility = visibility or ["//visibility:public"],
     )
 
