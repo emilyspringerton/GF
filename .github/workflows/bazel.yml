@@ -15,8 +15,7 @@ name: SHANKPIT Bazel
 # undefined references on the server, 411 plus a vec_i32_at collision on the lobby), so
 # `bazel build //...` here would be red on arrival and teach nobody anything. //packages/... is
 # the part that is real and green today; widen this the moment the app targets have source-list
-# parity with the Makefile. The Makefile path itself is untouched and still what tests.yml /
-# release.yml build.
+# parity with the Makefile. (tests.yml runs the game's own tests, scripts/gf_test.sh.)
 
 on:
   push:

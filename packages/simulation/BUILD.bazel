@@ -117,7 +117,7 @@ cc_library(
     # compiling each package in the sandbox: e.g. packages/render/retro_sky.h needs
     # retro_sky_eval.h, which was never declared). Tighten to per-target lists once every
     # target here is known to build; the glob keeps the real compile inputs visible today.
-    srcs = glob(["*.c"], allow_empty = True),
+    srcs = glob(["*.c"], exclude = ["*_test.c"], allow_empty = True),
     hdrs = glob(["*.h"], allow_empty = True),
     deps = [
         "//packages/common:common_headers",  # food_items.h
@@ -155,7 +155,7 @@ cc_library(
     # compiling each package in the sandbox: e.g. packages/render/retro_sky.h needs
     # retro_sky_eval.h, which was never declared). Tighten to per-target lists once every
     # target here is known to build; the glob keeps the real compile inputs visible today.
-    srcs = glob(["*.c"], allow_empty = True),
+    srcs = glob(["*.c"], exclude = ["*_test.c"], allow_empty = True),
     hdrs = glob(["*.h"], allow_empty = True),
     deps = [
         "//packages/goldenband",
