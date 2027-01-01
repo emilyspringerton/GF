@@ -17,6 +17,7 @@
 (def look-speed 5)
 (def buzz true)
 (def side "left")
+(def told-swim false)           ; how to swim has been said
 (def told false)                ; the one thing there is to say has been said
 
 (def stick-id -1)               ; the finger on the stick
@@ -285,6 +286,7 @@
 (defn words! [(t : F64)] : Unit
   (let [run (js/call x "sp_running")]
     (do (when (!= run shown-run) (do (set! shown-run run) (class! "btn-run" "on" (= run 1))))
+        (when (and (not told-swim) (!= (c 27) 0)) (do (set! told-swim true) (say! (if (= (js/get (js/get (body) "dataset") "hands") "touch") "You swim where you look. Jump takes you up." "You swim where you look. Space up, C down.") 5200.0)))
         (when (and (> tip-until 0.0) (> t tip-until)) (do (set! tip-until 0.0) (set-hidden! "tip" true))))))
 
 ;; how long the wasm takes over a picture, as it goes: a machine that cannot keep up gets floors without their reflections

@@ -11,6 +11,8 @@
 (defn sw-under [] : I32 765)       ; your head is under it
 (defn sw-hint [] : I32 766)        ; you have been told about boats
 (defn sw-splash [] : I32 767)
+(defn sw-stay [] : I32 768)        ; you went down because you wanted to: you stay where you stop
+(defn sw-spl-at [] : I32 769)      ; your last splash
 (defn swimming? [] : Bool (= (ri (sw-was)) 2))
 (defn under? [] : Bool (and (rw-on?) (!= (ri (sw-under)) 0)))
 
@@ -43,23 +45,29 @@
     (ri! (sw-up) (b2i up))
     (cond
       (not (or (>= deep (sw-from)) (and (= was 2) (>= deep (if bed (sw-hang) (sw-stand))))))
-        (do (ri! (sw-was) (if (and bed (> deep 0.4)) 1 0)) (ri! (sw-under) 0))
+        (do (ri! (sw-stay) 0) (ri! (sw-was) (if (and bed (> deep 0.4)) 1 0)) (ri! (sw-under) 0))
       (and (= was 2) (and up-now (<= deep (+ (sw-hang) 0.6))))      ; at the top, and again: out of the water
-        (do (set-p-vy! 0 (mu (water-leap-mu))) (set-p-x! 0 (+ px (rf (sw-vx)))) (set-p-y! 0 (+ py (mu (water-leap-mu)))) (set-p-z! 0 (+ pz (rf (sw-vz)))) (ri! (sw-was) 0) (ri! (sw-under) 0) (splash! px pz 0.5))
+        (do (ri! (sw-stay) 0) (set-p-vy! 0 (mu (water-leap-mu))) (set-p-x! 0 (+ px (rf (sw-vx)))) (set-p-y! 0 (+ py (mu (water-leap-mu)))) (set-p-z! 0 (+ pz (rf (sw-vz)))) (ri! (sw-was) 0) (ri! (sw-under) 0) (splash! px pz 0.5))
       :else
         (do
           (when (!= was 2)
             (rf! (sw-vx) (* 0.5 (p-vx 0))) (rf! (sw-vz) (* 0.5 (p-vz 0))) (rf! (sw-vy) (fmax2 -1.2 (p-vy 0)))
-            (when (< (p-vy 0) -0.25) (splash! (p-x 0) (p-z 0) (fmin2 1.4 (+ 0.45 (* 0.5 (- 0.0 (p-vy 0)))))))
+            (when (and (< (p-vy 0) -0.25) (> (- (now) (ri (sw-spl-at))) 900)) (ri! (sw-spl-at) (now)) (splash! (p-x 0) (p-z 0) (fmin2 1.4 (+ 0.45 (* 0.5 (- 0.0 (p-vy 0)))))))
             (set! px (p-x 0)) (set! py (p-y 0)) (set! pz (p-z 0)))
           (let [(wx : F32) (ar-way-x 0) (wz : F32) (ar-way-z 0) (l : F32) (len2 wx wz) (gain : F32) (mu (water-swim-gain-mu)) (fast : F32) (* (stride-dry) (* (mu (water-swim-mu)) (if (!= (abi 0 (ab-key-run)) 0) 1.35 1.0)))
-                (look : F32) (p-pitch 0) dives (and (> (p-in-fwd 0) 0.1) (> (fabs look) (if (arv-tp?) 30.0 (f32 (water-look-dive-deg))))) (r : F32) (* look 0.0174533) (level : F32) (if dives (cosf r) 1.0) (climb : F32) (if dives (sinf r) 0.0)
+                ;; you go where you look: past what is still straight ahead (from behind him one looks down at him: a little more), and from nothing
+                (look : F32) (p-pitch 0) (top-flat : F32) (f32 (water-look-dive-deg)) (flat : F32) (+ (if (arv-tp?) 10.0 0.0) (+ top-flat (* (- (f32 (water-look-level-deg)) top-flat) (clamp-f (* 0.5 (- deep (sw-hang))) 0.0 1.0)))) (past : F32) (- (fmin2 89.0 (fabs look)) flat)
+                dives (and (> (fabs (p-in-fwd 0)) 0.1) (> past 0.0)) (r : F32) (* 1.5533 (/ past (- 89.0 flat))) (level : F32) (if dives (cosf r) 1.0) (climb : F32) (if dives (* (if (> (p-in-fwd 0) 0.0) 1.0 -1.0) (if (< look 0.0) (- 0.0 (sinf r)) (sinf r))) 0.0)
                 at-top (<= deep (+ (sw-hang) 0.35)) down (!= (p-crouching 0) 0) (want : F32) (cond down (- 0.0 (mu (water-dive-mu))) up (mu (water-rise-mu)) :else (* climb fast)) asked (or down (or up (and (!= climb 0.0) (not (and at-top (> climb 0.0))))))]
             (if (> l 0.05)
                 (let [(k : F32) (/ (* fast level) (fmax2 1.0 l))] (sw-near! (sw-vx) (* wx k) gain) (sw-near! (sw-vz) (* wz k) gain))
                 (do (rf! (sw-vx) (* (rf (sw-vx)) (mu (water-coast-pm)))) (rf! (sw-vz) (* (rf (sw-vz)) (mu (water-coast-pm))))))
+            (when (and asked (< want 0.0)) (ri! (sw-stay) 1))
             (if (and asked (not (and at-top (> want 0.0)))) (sw-near! (sw-vy) want gain)
-                (rf! (sw-vy) (* (+ (rf (sw-vy)) (* (clamp-f (- deep (sw-hang)) -1.2 2.5) (mu (water-buoy-pm)))) (mu (water-damp-pm)))))      ; it carries you back to where you float
+                ;; it carries you back to where you float; or, once you have dived, holds you where you are
+                (let [(all : F32) (cu (water-lift-all-cu)) (none : F32) (cu (water-lift-none-cu)) (k : F32) (if (= (ri (sw-stay)) 0) 1.0 (clamp-f (/ (- none (- deep (sw-hang))) (- none all)) 0.0 1.0))]
+                  (rf! (sw-vy) (* (+ (rf (sw-vy)) (* k (* (clamp-f (- deep (sw-hang)) -1.2 2.5) (mu (water-buoy-pm))))) (mu (water-damp-pm))))))
+            (when (and at-top (and (>= (rf (sw-vy)) 0.0) (not down))) (ri! (sw-stay) 0))
             (let [(left : F32) (fmax2 0.0 (+ (* 0.35 (- deep (sw-hang))) 0.10))] (when (and (> (rf (sw-vy)) left) (< deep (+ (sw-hang) 1.5))) (rf! (sw-vy) left)))
             ;; where that takes you: past what stands in the water, not through it
             (let [(nx : F32) (+ px (rf (sw-vx))) (nz : F32) (+ pz (rf (sw-vz))) (y1 : F32) (+ py (rf (sw-vy))) (high : F32) 4.0]

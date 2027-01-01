@@ -57,6 +57,12 @@
             (ra-hold! p (rc-jump) (+ 1050.0 (* 450.0 (clamp-f (/ (- t 0.6) 0.4) 0.0 1.0)))))
       (= st (st-pounce))      ; off both feet, claws first; nose up on the way up, down on the way down
         (do (ra-hold! p (rc-attack3) (+ 330.0 (* 590.0 t))) (set! tip (* 0.42 (- 0.5 t))))
+      ;; in the water he swims: lies along the way he goes, and paddles with what he runs on; still, he treads water
+      (and (= p 0) (and (rw-on?) (swimming?)))
+        (let [(go : F32) (len2 speed (rf (sw-vy))) (bob : F32) (sinf (* 0.0021 (+ (f32 (bit-and (now) 65535)) (* 16.0 (gf (g-arv-alpha))))))]
+          (if (> go 0.06) (ra-run! p (rc-run) (+ 0.30 (* 1.1 go))) (ra-run! p (rc-walk) 0.42))
+          (set! tip (+ (* 0.035 bob) (if (> go 0.06) (clamp-f (- (* 0.9 (atan2f (rf (sw-vy)) (fmax2 0.12 speed))) (if (under?) 0.20 0.02)) -1.1 0.9) 0.10)))
+          (set! lift (+ (if (under?) 0.0 0.35) (* 0.16 bob))))
       (> (abi p (ab-air)) 2)
         (let [(v : F32) (p-vy p)]
           (ra-hold! p (rc-jump) (if (> v 0.0) (- 760.0 (* 260.0 (clamp-f (/ v 0.95) 0.0 1.0))) (+ 760.0 (* 230.0 (clamp-f (/ v -1.4) 0.0 1.0)))))

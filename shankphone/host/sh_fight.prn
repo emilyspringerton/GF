@@ -363,6 +363,14 @@
   (let [t (js/get actx "currentTime") s (js/call actx "createBufferSource") f (js/call actx "createBiquadFilter")]
     (do (js/set! s "buffer" noise-buf) (js/set! f "type" kind) (js/call (js/get f "frequency") "setValueAtTime" cutoff t)
         (js/call s "connect" f) (js/call f "connect" (out-node gain pan t dur)) (js/call s "start" t) (js/call s "stop" (+ t (+ dur 0.03))))))
+;; water: it swells (rise, seconds) and darkens from hz0 to hz1 as it closes
+(defn wash! [(dur : F64) (gain : F64) (pan : F64) (hz0 : F64) (hz1 : F64) (rise : F64) (delay : F64)] : Unit
+  (let [t (+ (js/get actx "currentTime") delay) s (js/call actx "createBufferSource") f (js/call actx "createBiquadFilter") g (js/call actx "createGain") p (js/call actx "createStereoPanner") a (js/get g "gain")]
+    (do (js/set! s "buffer" noise-buf) (js/set! f "type" "lowpass") (js/call (js/get f "frequency") "setValueAtTime" hz0 t) (js/call (js/get f "frequency") "exponentialRampToValueAtTime" hz1 (+ t dur))
+        (js/call a "setValueAtTime" 0.0001 t) (js/call a "linearRampToValueAtTime" gain (+ t rise)) (js/call a "exponentialRampToValueAtTime" 0.0001 (+ t dur))
+        (js/set! (js/get p "pan") "value" pan) (js/call s "connect" f) (js/call f "connect" g) (js/call g "connect" p) (js/call p "connect" (js/get actx "destination"))
+        (js/call s "start" t) (js/call s "stop" (+ t (+ dur 0.03))))))
+(defn drop! [(hz : F64) (gain : F64) (pan : F64) (delay : F64)] : Unit (tone! hz (* 1.5 hz) 0.08 gain pan "sine" delay))
 (defn sound! [(id : I32) (gain0 : F64) (pan : F64) (pitch : F64)] : Unit
   (let [g (* gain0 0.22)]
     (case id
@@ -392,7 +400,7 @@
       32 (do (tone! (* 210.0 pitch) 96.0 0.24 (* g 0.7) pan "sawtooth" 0.0) (hiss! 0.2 (* g 0.7) pan 1600.0 "bandpass"))
       33 (do (hiss! 0.10 (* g 0.9) pan 5200.0 "highpass") (hiss! 0.42 (* g 0.45) pan 7000.0 "bandpass")      ; glass
              (tone! (* 2900.0 pitch) 2700.0 0.16 (* g 0.34) pan "triangle" 0.02) (tone! (* 3900.0 pitch) 3600.0 0.22 (* g 0.26) pan "triangle" 0.09) (tone! (* 4700.0 pitch) 4500.0 0.18 (* g 0.2) pan "sine" 0.2) (tone! (* 3300.0 pitch) 3200.0 0.2 (* g 0.14) pan "sine" 0.34))
-      31 (do (hiss! 0.34 (* g 0.9) pan 1500.0 "lowpass") (hiss! 0.12 (* g 0.4) pan 4200.0 "highpass"))
+      31 (do (wash! 0.9 (* g 0.55) pan 1100.0 260.0 0.05 0.0) (wash! 0.7 (* g 0.25) pan 700.0 240.0 0.09 0.17) (drop! 430.0 (* g 0.05) pan 0.26) (drop! 620.0 (* g 0.045) pan 0.41))      ; (a swell of water, not a crack)
       ;; the raptor's cold: 34 it begins to cast  35 the bolt goes  36 the wand  37 an ice lance  38 ice on somebody  39 it shatters  40 Cone of Cold  41 Frost Nova  42 Blink  43 Blizzard  44 Glacial Prison
       34 (do (tone! 300.0 620.0 1.3 (* g 0.34) pan "sine" 0.0) (tone! 452.0 936.0 1.3 (* g 0.2) pan "triangle" 0.05) (hiss! 1.2 (* g 0.16) pan 5200.0 "bandpass"))
       35 (do (hiss! 0.3 (* g 0.8) pan 2600.0 "bandpass") (tone! 760.0 190.0 0.28 (* g 0.7) pan "triangle" 0.0) (tone! 1800.0 900.0 0.12 (* g 0.3) pan "sine" 0.0))
@@ -421,8 +429,8 @@
       68 (do (tone! 900.0 300.0 0.05 (* g 0.7) pan "triangle" 0.0) (tone! 1100.0 350.0 0.05 (* g 0.6) pan "triangle" 0.09) (tone! 800.0 280.0 0.05 (* g 0.6) pan "triangle" 0.16) (hiss! 0.12 (* g 0.4) pan 3000.0 "highpass"))
       60 (do (tone! 262.0 264.0 0.5 (* g 0.5) pan "sine" 0.0) (tone! 330.0 332.0 0.6 (* g 0.45) pan "sine" 0.14) (tone! 392.0 394.0 0.9 (* g 0.45) pan "sine" 0.28) (hiss! 0.5 (* g 0.2) pan 700.0 "lowpass"))
       61 (do (hiss! 0.34 (* g 0.5) pan 5200.0 "highpass") (tone! 1040.0 1560.0 0.2 (* g 0.18) pan "sine" 0.03) (tone! 1310.0 1900.0 0.26 (* g 0.13) pan "sine" 0.12))
-      62 (do (hiss! 0.22 (* g 0.7) pan 1500.0 "bandpass") (tone! 420.0 190.0 0.16 (* g 0.5) pan "sine" 0.02) (tone! 760.0 380.0 0.1 (* g 0.25) pan "sine" 0.09))
-      63 (do (hiss! 0.4 (* g 0.9) pan 1200.0 "bandpass") (tone! 240.0 720.0 0.3 (* g 0.5) pan "sine" 0.0))
+      62 (do (wash! 0.45 (* g 0.4) pan 1100.0 360.0 0.05 0.0) (drop! 470.0 (* g 0.12) pan 0.07) (drop! 690.0 (* g 0.08) pan 0.17))
+      63 (do (wash! 0.7 (* g 0.5) pan 1200.0 300.0 0.05 0.0) (drop! 430.0 (* g 0.12) pan 0.12) (drop! 640.0 (* g 0.10) pan 0.24))
       64 (do (tone! 392.0 390.0 0.9 (* g 0.5) pan "sine" 0.0) (tone! 330.0 328.0 1.1 (* g 0.5) pan "sine" 0.5) (tone! 262.0 260.0 1.8 (* g 0.55) pan "sine" 1.0))
       65 (do (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.0) (tone! 300.0 130.0 0.14 (* g 0.9) pan "sine" 0.2) (hiss! 0.2 (* g 0.5) pan 1800.0 "bandpass"))
       (beach-sound! id g pan pitch))))

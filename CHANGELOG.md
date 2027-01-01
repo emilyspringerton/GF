@@ -1,5 +1,9 @@
 ## 2026-12-31
 
+- **fix(sea): swimming is swimming**, in ARCADE and the cozy game. Founder: "There's no way to swim forward. It like either makes you swim up or down. If you like stop, you like kind of float back up."
+  - Forward is straight ahead unless you look well up or down, and comes on from nothing (past 18 degrees it used to turn into a dive at once). Once you have dived you stay where you stop; whoever falls in still comes up.
+  - The raptor lies along the way he swims and paddles; he used to walk. Said once, the first time in the cozy game: Space up, C down.
+  - "The sounds ... like very loud and sound like a crash": a splash is a swell of water now (`wash!`, `drop!`), not a burst of noise, and bobbing is not one splash after another. Measured in SHANKPIT, where the rules and the fix are the same; not listened to.
 - **feat(pages): GF's web page is the cozy game.** Founder: "you can make just GF the cozy game". <https://emilyspringerton.github.io/GF/> opens it; ARCADE moved to `/GF/arcade/`, with a link on the front page, and what a
   player has kept there is kept. The Android app is ARCADE as before. `scripts/pages_site.sh`; the Pages workflow runs the cozy tests too. The `cozy` branch is on `master`.
 - **feat(cozy): the neighbours have lives of their own** (branch `cozy`; `docs/COZY_NORTHSTAR.md`, "The neighbours"; founder: "Start with the neighbors ... really robust", "emergent behavior", "give them each their own personalities").
