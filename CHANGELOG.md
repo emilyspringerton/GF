@@ -1,3 +1,9 @@
+## 2027-01-01
+
+- feat(level): **ARCADE in its cabinet has its sound, and takes thumbs.** Founder: "ok fill in the gaps". `gf/level/ar_level_sound.prn` is the page's recipes (`sh_fight.prn`, `sh_beach.prn`, the lift of
+  `sh_beat.prn`) on PARENA's `stdlib/arcade/cab_sound.prn`; the soundtrack is played by SHANKPIT, which has it (`level-music`). Thumbs: fire, jump, crouch, G, the ultimate, and the spells on their bar.
+  The page and the phone are as they were. Measured, not listened to.
+
 ## 2026-12-31
 
 - feat(level): **ARCADE in an arcade cabinet, in the arcades of SHANKPIT's own city.** Founder: "make sure ShankPit GF is in there too. It'll be like the same game itself as in itself."

@@ -10,7 +10,7 @@ The plan of record is `../docs/GF_REWRITE_PLAN.md`.
 | `modes/modes.prn` | The mode registry (id, name, description, needs-network, start) the menu reads |
 | `modes/portals.prn` | The legacy Osaka garage portal ring and vehicle pads, as data (V1) |
 | `modes/construct/` | CONSTRUCT: `garage.prn` (V1), `voxworld.prn` (V2) and `construct.prn` (the mode, V3) |
-| `level/` | ARCADE as a SHANKPIT level: the SHANKPIT GF machine in the arcades of SHANKPIT's city (`ar_level.prn` draws the page's screens into the picture) |
+| `level/` | ARCADE as a SHANKPIT level: the SHANKPIT GF machine in the arcades of SHANKPIT's city (`ar_level.prn` draws the page's screens into the picture, `ar_level_sound.prn` makes the page's sounds) |
 | `ref/` | The 460 C reference used by the parity test (see `ref/README.md`) |
 | `tests/` | parity, engine, soak, survival, router, modes, portals, voxworld, construct |
 | `gf.modules` | The unified build: engine + every mode + router + `sp_main` |

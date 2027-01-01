@@ -63,7 +63,7 @@
       (= at 1) (do (cb! (cb-left) 1) (sp-fire 1))
       (= at 2) (dotimes [k 3] (when (and (= (lv-at) 2) (and (>= (ri (+ (rw-choice) k)) 0) (lv-in? (lv-card-x k) 100 200 170))) (sp-choose k)))
       (= at 3) (when (lv-in? 240 262 160 28) (lv-run!))
-      :else (do (dotimes [k 3] (when (lv-in? (lv-who-x k) 196 134 26) (do (cb! (cb-who) k) (sp-who k))))
+      :else (do (dotimes [k 3] (when (lv-in? (lv-who-x k) 196 134 26) (do (snd-ui! 15) (cb! (cb-who) k) (sp-who k))))
                 (when (lv-in? 250 262 140 30) (lv-run!))))))
 
 ;; ---- the keys: the page's (sh_fight.prn fight-key!) ------------------------------------------------------------------------------------
@@ -76,8 +76,8 @@
 (defn lv-title-key! [(k : I32)] : Unit
   (let [w (cb (cb-who))]
     (cond (or (= k 13) (= k 32)) (lv-run!)
-          (or (= k 37) (= k 65)) (do (cb! (cb-who) (mod (+ w 2) 3)) (sp-who (cb (cb-who))))
-          (or (= k 39) (= k 68)) (do (cb! (cb-who) (mod (+ w 1) 3)) (sp-who (cb (cb-who))))
+          (or (= k 37) (= k 65)) (do (snd-ui! 15) (cb! (cb-who) (mod (+ w 2) 3)) (sp-who (cb (cb-who))))
+          (or (= k 39) (= k 68)) (do (snd-ui! 15) (cb! (cb-who) (mod (+ w 1) 3)) (sp-who (cb (cb-who))))
           :else unit)))
 (defn lv-down! [(k : I32)] : Unit
   (let [at (lv-at)]
@@ -94,6 +94,14 @@
     (= down 0) (do (when (= (cb (cb-spent)) code) (cb! (cb-spent) 0)) (in-key! code 0))
     (or (= (cb (cb-spent)) code) (key-down? code)) unit      ; a key that is held is not pressed anew
     :else (lv-down! code)))
+
+;; ---- thumbs (stdlib/arcade/cab_level.prn has what the numbers are): FIRE, JUMP and CROUCH are the pad's, USE is G, GUARD the ultimate; with ----
+;; the raptor's guns RELOAD reloads, and the two who have spells tap them on their bar
+(defn level-touch [(k : I32)] : I32
+  (case k 0 (b2i (cab-captive?)) 1 1 3 17 4 (+ 0 (shl 1 8)) 5 (+ 1 (shl 2 8)) 6 (+ 71 (shl 3 8)) 7 (+ 90 (shl 10 8)) 8 (if (= (cb (cb-who)) 0) (+ 2 (shl 5 8)) -1) -1))
+(defn level-key-at [(x : I32) (y : I32)] : I32
+  (let [n (bv 1) x0 (- 320 (* n 37)) k (if (< x x0) -1 (/ (- x x0) 74))]
+    (if (and (= (lv-at) 1) (and (and (>= k 0) (< k n)) (and (>= y 314) (< (- x (+ x0 (* k 74))) 70)))) (+ 49 k) 0)))
 
 ;; ---- the words -----------------------------------------------------------------------------------------------------------------------------
 (defn lw-who [(k : I32)] : String (case k 1 "RAPTOR, FROST" 2 "LAND SHARK" "RAPTOR, GUNS"))

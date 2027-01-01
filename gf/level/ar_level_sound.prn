@@ -1,0 +1,185 @@
+;; gf/level/ar_level_sound.prn -- GF's ARCADE in a cabinet, to listen to. The page's sounds (shankphone/host/sh_fight.prn sound!, sh_beach.prn,
+;; the lift's tune of sh_beat.prn), number for number, made by PARENA's stdlib/arcade/cab_sound.prn instead of by a browser: what happened is
+;; in the engine's ring (gf/engine/sp_fx.prn), what goes on is sp-ear's. Change a sound there and change it here.
+
+(defn gs-drop! [(hz : F32) (gain : F32) (pan : F32) (delay : F32)] : Unit (so-tone! hz (* 1.5 hz) 0.08 gain pan 1 delay))
+(defn gs-sound! [(id : I32) (gain0 : F32) (pan : F32) (pitch : F32)] : Unit
+  (let [g (* gain0 0.22)]
+    (case id
+      0 (do (so-tone! (* 190.0 pitch) 55.0 0.13 g pan 1 0.0) (so-hiss! 0.06 (* g 0.7) pan 1800.0 5))
+      1 (do (so-tone! (* 240.0 pitch) 90.0 0.07 (* g 0.8) pan 2 0.0) (so-hiss! 0.04 (* g 0.5) pan 2600.0 5))
+      2 (do (so-hiss! 0.2 g pan 900.0 5) (so-tone! (* 120.0 pitch) 40.0 0.18 g pan 1 0.0))
+      3 (do (so-tone! (* 150.0 pitch) 38.0 0.34 g pan 1 0.0) (so-hiss! 0.12 (* g 0.8) pan 1400.0 5))
+      4 (so-tone! (* 700.0 pitch) 180.0 0.16 (* g 0.7) pan 3 0.0)
+      5 (do (so-tone! 900.0 700.0 0.03 (* g 0.5) pan 4 0.0) (so-tone! 700.0 500.0 0.03 (* g 0.5) pan 4 0.28))
+      6 (so-hiss! 0.14 (* g 0.7) pan 2200.0 6)
+      7 (so-tone! 220.0 880.0 0.28 (* g 0.6) pan 1 0.0)
+      8 (so-tone! 1200.0 1000.0 0.018 (* g 0.5) pan 4 0.0)
+      12 (do (so-tone! 160.0 90.0 0.16 (* g 1.4) pan 1 0.0) (so-hiss! 0.05 (* g 0.6) pan 700.0 5))
+      15 (so-tone! 700.0 760.0 0.04 (* g 0.8) pan 1 0.0)
+      18 (so-tone! 880.0 884.0 0.18 g pan 1 0.0)
+      20 (do (so-tone! 440.0 436.0 0.2 g pan 2 0.0) (so-tone! 330.0 326.0 0.3 g pan 2 0.2) (so-tone! 220.0 160.0 0.7 g pan 2 0.42))
+      21 (do (so-tone! 523.0 526.0 0.12 g pan 2 0.0) (so-tone! 784.0 788.0 0.24 g pan 2 0.1))
+      22 (do (so-tone! 90.0 360.0 0.5 (* g 1.3) pan 3 0.0) (so-hiss! 0.5 (* g 0.7) pan 1200.0 5) (so-tone! 660.0 1320.0 0.4 (* g 0.6) pan 1 0.12))
+      23 (so-tone! 880.0 1320.0 0.07 (* g 0.7) pan 1 0.0)
+      24 (so-tone! 1900.0 620.0 0.09 (* g 0.34) pan 4 0.0)
+      25 (do (so-tone! 1200.0 90.0 0.28 (* g 0.7) pan 3 0.0) (so-hiss! 0.12 (* g 0.6) pan 3000.0 6))
+      26 (do (so-tone! 146.0 140.0 0.5 g pan 3 0.0) (so-tone! 110.0 104.0 0.8 g pan 3 0.34))
+      27 (do (so-tone! (* 620.0 pitch) 1400.0 0.18 (* g 0.9) pan 3 0.0) (so-tone! (* 1400.0 pitch) 420.0 0.34 (* g 0.9) pan 3 0.18))
+      28 (do (so-tone! (* 110.0 pitch) 28.0 0.7 (* g 1.7) pan 1 0.0) (so-hiss! 0.5 (* g 1.3) pan 700.0 5))
+      29 (do (so-hiss! 0.09 (* g 0.7) pan 500.0 5) (so-tone! (* 130.0 pitch) 60.0 0.1 (* g 0.7) pan 2 0.0))
+      30 (do (so-hiss! 0.16 g pan 1100.0 5) (so-tone! (* 90.0 pitch) 40.0 0.2 g pan 1 0.0))
+      32 (do (so-tone! (* 210.0 pitch) 96.0 0.24 (* g 0.7) pan 3 0.0) (so-hiss! 0.2 (* g 0.7) pan 1600.0 7))
+      33 (do (so-hiss! 0.10 (* g 0.9) pan 5200.0 6) (so-hiss! 0.42 (* g 0.45) pan 7000.0 7)      ; glass
+             (so-tone! (* 2900.0 pitch) 2700.0 0.16 (* g 0.34) pan 2 0.02) (so-tone! (* 3900.0 pitch) 3600.0 0.22 (* g 0.26) pan 2 0.09) (so-tone! (* 4700.0 pitch) 4500.0 0.18 (* g 0.2) pan 1 0.2) (so-tone! (* 3300.0 pitch) 3200.0 0.2 (* g 0.14) pan 1 0.34))
+      31 (do (so-wash! 0.9 (* g 0.55) pan 1100.0 260.0 0.05 0.0) (so-wash! 0.7 (* g 0.25) pan 700.0 240.0 0.09 0.17) (gs-drop! 430.0 (* g 0.05) pan 0.26) (gs-drop! 620.0 (* g 0.045) pan 0.41))      ; (a swell of water, not a crack)
+      ;; the raptor's cold: 34 it begins to cast  35 the bolt goes  36 the wand  37 an ice lance  38 ice on somebody  39 it shatters  40 Cone of Cold  41 Frost Nova  42 Blink  43 Blizzard  44 Glacial Prison
+      34 (do (so-tone! 300.0 620.0 1.3 (* g 0.34) pan 1 0.0) (so-tone! 452.0 936.0 1.3 (* g 0.2) pan 2 0.05) (so-hiss! 1.2 (* g 0.16) pan 5200.0 7))
+      35 (do (so-hiss! 0.3 (* g 0.8) pan 2600.0 7) (so-tone! 760.0 190.0 0.28 (* g 0.7) pan 2 0.0) (so-tone! 1800.0 900.0 0.12 (* g 0.3) pan 1 0.0))
+      36 (do (so-tone! (* 980.0 pitch) 420.0 0.13 (* g 0.6) pan 2 0.0) (so-tone! (* 1960.0 pitch) 1200.0 0.07 (* g 0.25) pan 1 0.0))
+      37 (do (so-tone! 2100.0 700.0 0.12 (* g 0.55) pan 2 0.0) (so-hiss! 0.1 (* g 0.6) pan 6000.0 6))
+      38 (do (so-hiss! 0.09 (* g 0.8) pan 4200.0 6) (so-tone! (* 1500.0 pitch) 800.0 0.09 (* g 0.4) pan 2 0.0) (so-tone! (* 150.0 pitch) 70.0 0.1 (* g 0.8) pan 1 0.0))
+      39 (do (so-hiss! 0.16 (* g 1.1) pan 5000.0 6) (so-tone! 2700.0 2300.0 0.2 (* g 0.45) pan 2 0.0) (so-tone! 3500.0 3100.0 0.26 (* g 0.32) pan 2 0.05) (so-tone! 4400.0 4000.0 0.2 (* g 0.22) pan 1 0.11) (so-tone! 210.0 60.0 0.16 (* g 1.1) pan 1 0.0))
+      40 (do (so-hiss! 0.6 (* g 1.2) pan 2100.0 7) (so-hiss! 0.42 (* g 0.5) pan 6200.0 6) (so-tone! 420.0 150.0 0.5 (* g 0.4) pan 3 0.0))
+      41 (do (so-tone! 120.0 42.0 0.45 (* g 1.5) pan 1 0.0) (so-hiss! 0.5 (* g 0.9) pan 3200.0 7) (so-tone! 1240.0 2480.0 0.3 (* g 0.3) pan 2 0.03) (so-tone! 1660.0 3320.0 0.34 (* g 0.22) pan 1 0.1))
+      42 (do (so-tone! 260.0 1900.0 0.16 (* g 0.6) pan 1 0.0) (so-hiss! 0.2 (* g 0.7) pan 3800.0 7) (so-tone! 1500.0 520.0 0.18 (* g 0.4) pan 2 0.09))
+      43 (do (so-hiss! 1.6 (* g 0.7) pan 900.0 7) (so-hiss! 1.2 (* g 0.4) pan 4800.0 6) (so-tone! 196.0 392.0 0.9 (* g 0.4) pan 2 0.0))
+      44 (do (so-hiss! 0.4 (* g 0.9) pan 3600.0 6) (so-tone! 880.0 220.0 0.4 (* g 0.7) pan 2 0.0) (so-tone! 1320.0 330.0 0.5 (* g 0.4) pan 1 0.04))
+      45 (so-tone! 190.0 150.0 0.09 (* g 0.55) pan 4 0.0)      ; not now
+      ;; the shark's: 46 off he goes, wheels on the street  47 Mortal Strike  48 Thunderclap  49 Whirlwind  50 Berserk  51 teeth, or claws
+      46 (do (so-hiss! 0.5 (* g 1.1) pan 1500.0 7) (so-tone! 70.0 260.0 0.42 (* g 0.8) pan 3 0.0) (so-tone! 420.0 900.0 0.3 (* g 0.2) pan 4 0.06))
+      47 (do (so-hiss! 0.09 (* g 1.1) pan 3000.0 6) (so-tone! 160.0 36.0 0.32 (* g 1.6) pan 1 0.03) (so-tone! 520.0 120.0 0.16 (* g 0.6) pan 3 0.02) (so-hiss! 0.22 (* g 0.8) pan 800.0 5))
+      48 (do (so-tone! 96.0 27.0 0.8 (* g 1.9) pan 1 0.0) (so-hiss! 0.16 (* g 1.2) pan 2400.0 7) (so-hiss! 0.7 (* g 0.9) pan 500.0 5) (so-tone! 220.0 60.0 0.2 (* g 0.6) pan 4 0.0))
+      49 (do (so-hiss! 0.4 (* g 0.8) pan 2600.0 7) (so-tone! 240.0 620.0 0.34 (* g 0.3) pan 2 0.0) (so-hiss! 0.24 (* g 0.5) pan 900.0 7))
+      50 (do (so-tone! 118.0 74.0 0.8 (* g 0.9) pan 3 0.0) (so-tone! 177.0 104.0 0.7 (* g 0.5) pan 3 0.03) (so-hiss! 0.7 (* g 0.5) pan 700.0 7))
+      51 (do (so-hiss! 0.05 (* g 0.9) pan 3400.0 6) (so-tone! (* 240.0 pitch) 70.0 0.09 (* g 1.1) pan 2 0.0) (so-hiss! 0.08 (* g 0.6) pan 1200.0 5))
+      (when (> id 51) (gs-once! id (* 2.0 g) pan pitch)))))
+(defn gs-near [(pan : F32)] : F32 (so-clamp (+ pan (- (so-dice) 0.5)) -1.0 1.0))
+(defn gs-gull! [(k : I32) (g : F32) (pan : F32) (pitch : F32)] : Unit
+  (let [(d : F32) (* (f32 k) (+ 0.24 (* 0.05 (f32 k)))) (top : F32) (* pitch (- 1500.0 (* (f32 k) 60.0)))]
+    (do (so-tone! (* 0.75 top) top 0.06 (* g 0.10) pan 2 d) (so-tone! top (* 0.62 top) 0.22 (* g 0.16) pan 2 (+ d 0.05)) (so-tone! (* 2.01 top) (* 1.25 top) 0.18 (* g 0.045) pan 3 (+ d 0.05)))))
+(defn gs-cheer! [(g : F32) (pan : F32)] : Unit
+  (do (dotimes [k 7] (let [(f : F32) (+ 260.0 (* 330.0 (so-dice))) (d : F32) (* 0.35 (so-dice))] (so-tone! f (* f (+ 1.15 (* 0.4 (so-dice)))) (+ 0.4 (* 0.5 (so-dice))) (* g 0.13) (gs-near pan) 3 d)))
+      (dotimes [k 14] (so-puff! 0.03 (* g (* 0.3 (so-dice))) (gs-near pan) (+ 1100.0 (* 1400.0 (so-dice))) 7 (+ 0.15 (* 1.1 (so-dice)))))))
+;; what happens once on the beach: 52 a gull  53 a volleyball  54 iron on iron  55 iron on the floor  56 a cheer  57 a shriek  58 a whistle
+(defn gs-once! [(id : I32) (g : F32) (pan : F32) (pitch : F32)] : Unit
+  (case id
+    52 (dotimes [k (+ 2 (i32 (* 3.0 (so-dice))))] (gs-gull! k g pan pitch))
+    53 (do (so-tone! (* 330.0 pitch) 170.0 0.09 (* g 0.8) pan 2 0.0) (so-puff! 0.03 (* g 0.6) pan 1500.0 7 0.0))
+    54 (do (so-tone! (* 1310.0 pitch) (* 1300.0 pitch) 0.16 (* g 0.12) pan 2 0.0) (so-tone! (* 2170.0 pitch) (* 2160.0 pitch) 0.1 (* g 0.09) pan 4 0.0) (so-tone! (* 3320.0 pitch) (* 3300.0 pitch) 0.06 (* g 0.06) pan 2 0.0) (so-puff! 0.02 (* g 0.3) pan 3000.0 7 0.0))
+    55 (do (so-tone! 96.0 40.0 0.2 (* g 1.2) pan 1 0.0) (so-puff! 0.08 (* g 0.7) pan 700.0 5 0.0) (so-tone! 870.0 860.0 0.2 (* g 0.14) pan 2 0.01) (so-tone! 1490.0 1480.0 0.12 (* g 0.08) pan 4 0.09))
+    56 (gs-cheer! g pan)
+    57 (do (so-tone! (* 760.0 pitch) (* 1240.0 pitch) 0.13 (* g 0.3) pan 3 0.0) (so-tone! (* 1240.0 pitch) (* 700.0 pitch) 0.38 (* g 0.45) pan 3 0.09) (so-tone! (* 2480.0 pitch) (* 1400.0 pitch) 0.3 (* g 0.08) pan 2 0.09))
+    58 (dotimes [k 3] (dotimes [q 5] (let [up (= (mod q 2) 0)] (so-tone! (if up 2650.0 2380.0) (if up 2380.0 2650.0) 0.05 (* g 0.3) pan 4 (+ (* 0.3 (f32 k)) (* 0.032 (f32 q)))))))
+    unit))
+
+;; ---- the beach: what goes on and on is the game's own account of it (gf/arcade/ar_beach_sound.prn sp-ear), as the page has it (sh_beach.prn) ------
+(defn gs-ear [(k : I32)] : F32 (* 0.001 (f32 (load32 (+ (ear-at) (shl k 2))))))
+;; 0 the sea's weight, 1 the wave that breaks, 2 the water running back; 3 to 6 people, who cannot be made out
+(defn cab-sound-start! [] : Unit
+  (do (so-bed-new! 0 (so-low) 260.0 1.0) (so-bed-new! 1 (so-low) 900.0 1.0) (so-bed-new! 2 (so-high) 3200.0 1.0)
+      (so-bed-new! 3 (so-band) 330.0 3.0) (so-bed-new! 4 (so-band) 520.0 4.0) (so-bed-new! 5 (so-band) 760.0 5.0) (so-bed-new! 6 (so-band) 1180.0 6.0)
+      (so! (gs-drum) -1) (so! (gs-stage) -1)))
+(defn gs-drum [] : I32 8) (defn gs-stage [] : I32 9) (defn gs-talk [] : I32 10) (defn gs-lift [] : I32 11) (defn gs-lift-at [] : I32 12)
+;; who plays what: B the middle of the skin, T the edge, S a slap, by sixteenths. The first two talk, the third is the big drum, the fourth a bell, the fifth shakes something
+(defn gs-part [(j : I32)] : String (case j 0 "B..TS..TB..TS.TT" 1 "S..SB.TTS..S..TT" 2 "B.....B.B...B..." 3 "x..x..x...x.x..." "xoXoxoXoxoXoxoXo"))
+(defn gs-drum! [(j : I32) (c : I32) (g : F32) (pan : F32) (delay : F32)] : Unit      ; c: a letter
+  (let [(v : F32) (* g (+ 0.82 (* 0.3 (so-dice)))) (up : F32) (if (= j 1) 1.18 1.0)]
+    (case j
+      2 (when (= c 66) (do (so-tone! 96.0 58.0 0.42 (* v 0.62) pan 1 delay) (so-puff! 0.03 (* v 0.2) pan 500.0 5 delay)))
+      3 (when (= c 120) (do (so-tone! 1180.0 1172.0 0.13 (* v 0.045) pan 4 delay) (so-tone! 1767.0 1760.0 0.09 (* v 0.04) pan 2 delay)))
+      4 (so-puff! (if (= c 88) 0.07 0.04) (* v (if (= c 88) 0.11 0.05)) pan 6200.0 6 delay)
+      (cond (= c 66) (do (so-tone! (* up 118.0) (* up 74.0) 0.26 (* v 0.5) pan 1 delay) (so-puff! 0.025 (* v 0.14) pan 900.0 5 delay))
+            (= c 84) (do (so-tone! (* up 262.0) (* up 236.0) 0.13 (* v 0.26) pan 2 delay) (so-puff! 0.018 (* v 0.12) pan 2600.0 7 delay))
+            (= c 83) (do (so-puff! 0.055 (* v 0.42) pan 2300.0 7 delay) (so-tone! (* up 430.0) (* up 370.0) 0.06 (* v 0.15) pan 2 delay))
+            :else unit))))
+(defn gs-hertz [(m : I32)] : F32 (* 440.0 (so-pow2 (/ (f32 (- m 69)) 12.0))))
+(defn gs-letter [(s : String) (k : I32)] : I32 (load8 (+ (str-addr s) k)))
+;; the stage: four bars of our own, for speakers on sand
+(defn gs-bass [] : String "A..A..H.M..H..KHI..I..M.I...H..ID..D..H.K..H..DFK..K..F.K..F..CF")      ; a letter is a note, A the lowest A of a bass
+(defn gs-root [(bar : I32)] : I32 (case bar 0 57 1 53 2 60 55))
+(defn gs-chord! [(bar : I32) (g : F32) (pan : F32) (delay : F32)] : Unit
+  (dotimes [k 3] (let [(c : F32) (gs-hertz (+ (gs-root bar) (case k 0 0 1 (if (= bar 0) 3 4) 7)))] (so-tone! c c 0.16 (* g 0.07) pan 3 delay))))
+(defn gs-stage! [(step : I32) (g : F32) (pan : F32) (delay : F32)] : Unit
+  (let [q (mod step 16) b (mod step 4) m (- (gs-letter (gs-bass) step) 32)]
+    (do
+      (when (= b 0) (do (so-tone! 150.0 44.0 0.22 (* g 0.55) pan 1 delay) (so-puff! 0.012 (* g 0.16) pan 2500.0 5 delay)))
+      (when (= b 2) (so-puff! 0.075 (* g 0.13) pan 7600.0 6 delay))
+      (when (or (= q 4) (= q 12)) (so-puff! 0.12 (* g 0.26) pan 1700.0 7 delay))
+      (when (> m 32) (let [(c : F32) (gs-hertz m)] (so-tone! c c 0.2 (* g 0.24) pan 2 delay)))
+      (when (or (= q 3) (or (= q 6) (or (= q 11) (= q 14)))) (gs-chord! (/ step 16) g pan delay)))))
+;; the next sixteenth, once, as soon as it is the next: ms is where the game is in its bar, and the note waits for its own moment
+(defn gs-next? [(w : I32) (ms : I32) (most : I32)] : Bool
+  (let [at (mod (+ (/ ms 150) 1) most)] (if (= at (so w)) false (do (so! w at) true))))
+(defn gs-wait [(ms : I32)] : F32 (* 0.001 (f32 (- 150 (mod ms 150)))))
+(defn gs-band! [] : Unit
+  (let [(drums : F32) (gs-ear 6) (stage : F32) (gs-ear 9) ms (load32 (+ (ear-at) 32)) sm (load32 (+ (ear-at) 44)) bits (load32 (+ (ear-at) 20))]
+    (do
+      (if (< drums 0.012) (so! (gs-drum) -1)
+          (when (gs-next? (gs-drum) ms 16)
+            (dotimes [j 5] (when (= (bit-and (shr bits j) 1) 1)
+              (gs-drum! j (gs-letter (gs-part j) (so (gs-drum))) (* 0.95 drums) (so-clamp (+ (gs-ear 7) (* 0.16 (f32 (- j 2)))) -1.0 1.0) (+ (gs-wait ms) (* 0.008 (so-dice))))))))
+      (if (< stage 0.012) (so! (gs-stage) -1)
+          (when (gs-next? (gs-stage) sm 64) (gs-stage! (so (gs-stage)) (* 0.8 stage) (gs-ear 10) (gs-wait sm)))))))
+(defn gs-voices! [(talk : F32)] : Unit      ; a syllable here, a syllable there
+  (when (>= (so 3) (so (gs-talk)))
+    (let [who (i32 (* 3.99 (so-dice))) (loud : F32) (so-dice)]
+      (do (so! (gs-talk) (+ (so 3) (i32 (* 22050.0 (+ 0.05 (* 0.07 (so-dice)))))))
+          (dotimes [k 4]
+            (let [(most : F32) (* talk (case k 0 0.52 1 0.46 2 0.34 0.17)) (side : F32) (+ (gs-ear 4) (* 0.35 (- (f32 k) 1.5)))]
+              (if (= k who) (so-bed! (+ 3 k) (* most (+ 0.25 (* 0.9 loud))) 0.0 side 0.03) (so-bed! (+ 3 k) (* most 0.22) 0.0 side 0.09))))))))
+(defn gs-sea! [(surf : F32) (up : F32) (side : F32)] : Unit
+  (do (so-bed! 0 (* surf (+ 0.18 (* 0.14 up))) 0.0 (* 0.6 side) 0.15)
+      (so-bed! 1 (* surf (+ 0.03 (* 0.22 (* up up)))) (+ 500.0 (* 1500.0 up)) side 0.12)
+      (so-bed! 2 (* surf (+ 0.01 (* 0.055 (so-max 0.0 (- up 0.25))))) 0.0 side 0.3)))
+
+;; ---- the lifts of Newell University: eight bars, ours, round and round, while the doors are shut behind you (sh_beat.prn) ---------------------
+(defn gs-lift-line [] : String "M..J..HJ..J.G.J.K..H..FH..H.E.H.H..E.AEHJ.G..CGJKJH.F.ECF.......")
+(defn gs-lift-root [(bar : I32) (late : Bool)] : I32 (case bar 0 53 1 50 2 55 3 48 4 57 5 50 6 (if late 48 55) 53))
+(defn gs-lift-chord [(bar : I32) (late : Bool) (k : I32)] : I32
+  (case bar 0 (case k 0 57 1 60 64) 2 (case k 0 58 1 62 65) 3 (case k 0 58 1 62 64) 4 (case k 0 55 1 60 64) 6 (case k 0 58 1 62 (if late 64 65)) 7 (case k 0 57 1 60 62) (case k 0 54 1 60 64)))
+(defn gs-lift-note! [(step : I32) (delay : F32)] : Unit
+  (let [bar (/ step 8) q (mod step 8) late (> q 3) m (- (gs-letter (gs-lift-line) step) 5) root (gs-lift-root bar late) (h : F32) (gs-hertz m)]
+    (do
+      (when (> m 50) (do (so-tone! h (* 0.999 h) 0.75 0.11 0.12 1 delay) (so-tone! (* 4.0 h) (* 4.0 h) 0.13 0.022 0.12 1 delay)))
+      (when (or (= q 0) (or (= q 3) (or (= q 4) (= q 7)))) (let [(b : F32) (gs-hertz (if (or (= q 0) (= q 7)) root (+ root 7)))] (so-tone! b b (if (= q 0) 0.5 0.26) 0.11 -0.1 2 delay)))
+      (when (if (= (mod bar 2) 0) (or (= q 0) (or (= q 3) (= q 6))) (or (= q 2) (= q 5))) (dotimes [k 3] (let [(c : F32) (gs-hertz (gs-lift-chord bar late k))] (so-tone! c c 0.24 0.036 -0.3 2 delay))))
+      (when (= (mod q 2) 1) (so-tone! 7200.0 6400.0 0.025 0.012 0.4 4 delay)))))
+(defn gs-lift! [(in : Bool)] : Unit
+  (if (not in) (so! (gs-lift) -1)
+      (do
+        (when (< (so (gs-lift)) 0) (do (so! (gs-lift) 0) (so! (gs-lift-at) (+ (so 3) 6600))))
+        (when (< (so (gs-lift-at)) (+ (so 3) 1024))
+          (do (gs-lift-note! (so (gs-lift)) (/ (f32 (max-i 0 (- (so (gs-lift-at)) (so 3)))) 22050.0))
+              (so! (gs-lift) (mod (+ (so (gs-lift)) 1) 64))
+              (so! (gs-lift-at) (+ (so (gs-lift-at)) 4675)))))))
+
+;; ---- before every block of sound --------------------------------------------------------------------------------------------------------------
+(defn gs-on? [] : Bool (and (= (cb (cb-asked)) 0) (= (lv-at) 1)))
+;; behind the title the city goes on by itself, and nobody is to hear it: there, only what the title does
+(defn gs-heard? [(id : I32)] : Bool (or (!= (lv-at) 0) (or (= id 15) (= id 21))))
+(defn gs-ring! [] : Unit
+  (let [head (gi (g-snd-head))]
+    (do
+      (when (> (- head (so 2)) 12) (so! 2 (- head 12)))
+      (when (> (so 2) head) (so! 2 head))
+      (loop [i (so 2)]
+        (when (< i head)
+          (do (let [a (snd-slot i)] (when (gs-heard? (load32 a)) (gs-sound! (load32 a) (loadf32 (+ a 4)) (loadf32 (+ a 8)) (loadf32 (+ a 12)))))
+              (recur (+ i 1)))))
+      (so! 2 head))))
+(defn cab-loud [] : F32 2.0)
+(defn cab-sounds! [] : Unit
+  (let [on (gs-on?)]
+    (do
+      (gs-ring!)
+      (if on (do (sp-ear) unit) (dotimes [k 16] (ear! k 0)))
+      (gs-sea! (gs-ear 0) (gs-ear 2) (gs-ear 1)) (gs-voices! (gs-ear 3)) (gs-band!)
+      (gs-lift! (and on (> (hv 109) 0))))))
+
+;; The soundtrack is SHANKPIT's own (Meadow, and then Zombie Night), which the game around the cabinet has with it: which track, 0 for none,
+;; 100 more while something is after you, and a thousand times how loud in a hundred. It makes room for the surf and the drums, and for the lift
+(defn level-music [] : I32
+  (if (or (!= (cb (cb-asked)) 0) (or (= (lv-at) 0) (= (lv-at) 3))) 0
+      (let [(room : F32) (so-max (* 0.35 (gs-ear 0)) (* 0.75 (so-min 1.0 (* 1.6 (so-max (gs-ear 6) (gs-ear 9)))))) loud (if (> (hv 109) 0) 4 (i32 (* 55.0 (- 1.0 room))))]
+        (+ (hv 89) (* 1000 loud)))))
