@@ -1,5 +1,9 @@
 ## 2026-12-31
 
+- feat(level): **ARCADE in an arcade cabinet, in the arcades of SHANKPIT's own city.** Founder: "make sure ShankPit GF is in there too. It'll be like the same game itself as in itself."
+  `gf/level/ar_level.prn` is ARCADE as a SHANKPIT level, and draws what the page draws elsewhere: the title, who you are, the cards, the bars, the pause, the last screen. Mouse and keyboard, or a
+  controller. No rule of the game changed, and neither did the page's or the phone's build. Built by PARENA's `scripts/build_level_wasm.sh gf/level/level.manifest`; SHANKPIT ships the module.
+
 - **fix(sea): swimming is swimming**, in ARCADE and the cozy game. Founder: "There's no way to swim forward. It like either makes you swim up or down. If you like stop, you like kind of float back up."
   - Forward is straight ahead unless you look well up or down, and comes on from nothing (past 18 degrees it used to turn into a dive at once). Once you have dived you stay where you stop; whoever falls in still comes up.
   - The raptor lies along the way he swims and paddles; he used to walk. Said once, the first time in the cozy game: Space up, C down.

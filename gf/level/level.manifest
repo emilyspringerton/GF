@@ -1,0 +1,123 @@
+# gf/level/level.manifest -- GF's ARCADE as a SHANKPIT level: the cabinet in the arcade of SHANKPIT's city.
+# Built by PARENA/scripts/build_level_wasm.sh (format: PARENA/stdlib/brawlpit/level.manifest). The sources are arcade.modules' plus the
+# surface; paths are from this repo, those that start with @ from PARENA. data-base: as arcade.modules' global-base.
+
+name gf_arcade_level
+root ../..
+data-base 5242880
+entry gf/level/ar_level.prn
+
+src gf/engine/sp_mem.prn
+src gf/engine/sp_fields.prn
+src gf/engine/sp_map.prn
+src gf/engine/sp_map_data.prn
+src gf/engine/sp_map_w77.prn
+src gf/engine/sp_map_dust.prn
+src gf/engine/sp_phys.prn
+src gf/engine/sp_fx.prn
+src gf/engine/sp_net.prn
+src gf/engine/sp_ai.prn
+src gf/engine/sp_gfx.prn
+src gf/engine/sp_3d.prn
+src gf/engine/sp_view.prn
+src gf/engine/sp_input.prn
+src gf/engine/sp_hud.prn
+src gf/engine/sp_sim.prn
+src gf/engine/sp_rules.prn
+src gf/engine/sp_ui.prn
+src gf/arcade/shared/ease.prn
+src gf/arcade/shared/zoom_cam_mod.prn
+src gf/arcade/shared/click_move_mod.prn
+src gf/arcade/shared/cover_rules.prn
+src gf/arcade/rules/bigo_city_rules.prn
+src gf/arcade/rules/bigo_run_rules.prn
+src gf/arcade/rules/bigo_rig_rules.prn
+src gf/arcade/rules/bigo_duck_rules.prn
+src gf/arcade/rules/bigo_hound_rules.prn
+src gf/arcade/rules/bigo_raptor_rules.prn
+src gf/arcade/rules/bigo_rival_rules.prn
+src gf/arcade/rules/taxi_rules.prn
+src gf/arcade/rules/zombie_director_rules.prn
+src gf/arcade/rules/bow_rules.prn
+src gf/arcade/rules/bigo_water_rules.prn
+src gf/arcade/rules/bigo_isle_rules.prn
+src gf/arcade/rules/street_car_rules.prn
+src gf/arcade/rules/bigo_fleet_rules.prn
+src gf/arcade/ar_mem.prn
+src gf/arcade/ar_store.prn
+src gf/arcade/ar_rules.prn
+src gf/arcade/ar_world.prn
+src gf/arcade/ar_city.prn
+src gf/arcade/ar_ground.prn
+src gf/arcade/ar_isles.prn
+src gf/arcade/ar_town.prn
+src gf/arcade/ar_newell.prn
+src gf/arcade/ar_newell_rooms.prn
+src gf/arcade/ar_newell_lift.prn
+src gf/arcade/ar_newell_glass.prn
+src gf/arcade/ar_newell_people.prn
+src gf/arcade/ar_newell_show.prn
+src gf/arcade/ar_run.prn
+src gf/arcade/ar_climb.prn
+src gf/arcade/ar_pounce.prn
+src gf/arcade/ar_cover.prn
+src gf/arcade/ar_move.prn
+src gf/arcade/ar_camera.prn
+src gf/arcade/ar_body.prn
+src gf/arcade/raptor_data.prn
+src gf/arcade/shark_data.prn
+src gf/arcade/ar_model.prn
+src gf/arcade/ar_raptor.prn
+src gf/arcade/ar_skater.prn
+src gf/arcade/ar_beings.prn
+src gf/arcade/ar_rogue.prn
+src gf/arcade/ar_fight.prn
+src gf/arcade/ar_kit_rules.prn
+src gf/arcade/ar_kit.prn
+src gf/arcade/ar_frost.prn
+src gf/arcade/ar_shark.prn
+src gf/arcade/ar_foes.prn
+src gf/arcade/ar_hide.prn
+src gf/arcade/ar_cars.prn
+src gf/arcade/ar_sea.prn
+src gf/arcade/ar_fleet.prn
+src gf/arcade/ar_beach.prn
+src gf/arcade/ar_beach_sound.prn
+src gf/arcade/ar_bosses.prn
+src gf/arcade/ar_carbody.prn
+src gf/arcade/ar_show.prn
+src gf/arcade/ar_fleet_show.prn
+src gf/arcade/ar_beach_show.prn
+src gf/arcade/ar_tools.prn
+src gf/arcade/ar_kit_show.prn
+src gf/arcade/ar_page.prn
+src gf/arcade/ar_mode.prn
+src gf/engine/sp_main.prn
+src gf/arcade/shared/term_font.prn
+src @stdlib/reflux/cursor.prn
+src @stdlib/arcade/cab_level.prn
+src gf/level/ar_level.prn
+
+export level_api i()
+export level_enter i()
+export level_poll i(i)
+export level_tick v()
+export level_render v()
+export level_exit v()
+export level_seed v(i)
+export level_key v(ii)
+export level_pointer v(iii)
+export level_blur v()
+export level_fb_addr i()
+export level_fb_w i()
+export level_fb_h i()
+export level_asset_addr i(i)
+export level_asset_set v(ii)
+export level_lost_rows i()
+export level_mouse v(ii)
+export level_button v(ii)
+export level_wheel v(i)
+export level_wants_lock i()
+export level_pad v(iiiiiii)
+
+import env.reflux_host_total_dispatched i()

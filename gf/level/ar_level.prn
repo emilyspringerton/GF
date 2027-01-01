@@ -1,0 +1,261 @@
+;; gf/level/ar_level.prn -- GF's ARCADE in an arcade cabinet, in the arcade of SHANKPIT's own city: the game inside the game.
+;;
+;; Founder 2026-12-31: "make sure ShankPit GF is in there too. It'll be like the same game itself as in itself."
+;;
+;; On the web and on the phone the page draws the title, the cards, the bars and the last screen (shankphone/host/). A cabinet has no page,
+;; so this file draws them into the picture, from the same numbers the page reads (ar_page.prn sp-hud, ar_kit.prn sp-bar). The words are
+;; the page's (sh_fight.prn). Nothing here changes a rule of the game. The rest of the level surface is PARENA/stdlib/arcade/cab_level.prn.
+
+(defn cb-who [] : I32 8) (defn cb-best [] : I32 9) (defn cb-spent [] : I32 10)      ; cb-spent: a key that chose a card, until it is let go
+(defn cb-left [] : I32 11)
+
+(defn hv [(k : I32)] : I32 (load32 (+ (hud-at) (shl k 2))))
+(defn bv [(k : I32)] : I32 (load32 (+ (bar-at) (shl k 2))))
+
+;; 0 the title, 1 playing, 2 cards, 3 it is over
+(defn lv-at [] : I32 (if (not (rw-on?)) 0 (case (ri (rw-phase)) 0 2 1 1 2 2 3)))
+
+(defn lv-title! [] : Unit (do (sp-who (cb (cb-who))) (sp-attract) (cb! (cb-asked) 0)))
+(defn cab-enter! [] : Unit (do (sp-init) (cb! (cb-who) 1) (lv-title!)))
+
+(defn lv-run! [] : Unit
+  (do
+    (cb! (cb-asked) 0) (cb! (cb-left) 0)
+    (sp-who (cb (cb-who)))
+    (sp-run-start (+ 1 (bit-and (+ (cb (cb-seed)) (* 7919 (cb (cb-ticks)))) 1073741823)) -1 (cb (cb-best)))
+    (sp-lock 1) (sp-pause 0)
+    (if (> (cb (cb-who)) 0) (sp-touch 1 15) (sp-touch 0 6))))
+
+;; a controller: its sticks, triggers and A, B are the engine's; the rest, and everything that is not the run itself, is here
+(defn lv-pad! [] : Unit
+  (let [at (lv-at)]
+    (cond
+      (!= (cb (cb-asked)) 0) (cond (or (any-pad-hit? (pb-start)) (any-pad-hit? (pb-a))) (lv-go-on!) (any-pad-hit? (pb-b)) (lv-title!) :else unit)
+      (= at 0) (cond (any-pad-hit? 14) (lv-title-key! 37) (any-pad-hit? 15) (lv-title-key! 39) (or (any-pad-hit? (pb-a)) (any-pad-hit? (pb-start))) (lv-run!) :else unit)
+      (= at 2) (cond (any-pad-hit? (pb-x)) (do (sp-choose 0) unit) (any-pad-hit? (pb-a)) (do (sp-choose 1) unit) (any-pad-hit? (pb-b)) (do (sp-choose 2) unit) (any-pad-hit? (pb-start)) (cab-let-go!) :else unit)
+      (= at 3) (cond (any-pad-hit? (pb-a)) (lv-run!) (any-pad-hit? (pb-b)) (lv-title!) :else unit)
+      :else (cond (any-pad-hit? (pb-start)) (cab-let-go!) (any-pad-hit? (pb-y)) (do (sp-use) unit) (any-pad-hit? (pb-up)) (do (sp-ult) unit) (any-pad-hit? (pb-down)) (do (sp-raise) unit) :else unit))))
+(defn cab-step! [] : Unit
+  (do
+    (lv-pad!)
+    (step-once!)
+    (gi! (g-want-queue) 0) (gi! (g-q-state) 0)
+    (let [hold (b2i (cab-captive?))] (sp-cam-hold hold) (sp-cam-steer hold))      ; the mouse is the camera's, and he looks where you look
+    (when (= (lv-at) 3) (cb! (cb-best) (max-i (cb (cb-best)) (ri (rw-score)))))))
+
+(defn cab-captive? [] : Bool (and (= (lv-at) 1) (= (cb (cb-asked)) 0)))
+(defn lv-go-on! [] : Unit (do (cb! (cb-asked) 0) (sp-pause 0)))
+(defn cab-let-go! [] : Unit (do (sp-fire 0) (when (or (= (lv-at) 1) (= (lv-at) 2)) (do (cb! (cb-asked) 1) (sp-pause 1)))))
+(defn cab-wheel! [(dir : I32)] : Unit (when (= (lv-at) 1) (if (= (cb (cb-who)) 0) (sp-weapon (mod (+ (+ (p-weapon 0) dir) 8) 8)) (sp-zoom (- 0 dir)))))
+
+;; ---- where things are --------------------------------------------------------------------------------------------------------------
+(defn lv-in? [(x : I32) (y : I32) (w : I32) (h1 : I32)] : Bool
+  (and (and (>= (pointer-x) x) (< (pointer-x) (+ x w))) (and (>= (pointer-y) y) (< (pointer-y) (+ y h1)))))
+(defn lv-who-x [(k : I32)] : I32 (+ 113 (* k 140)))
+(defn lv-card-x [(k : I32)] : I32 (+ (if (< (ri (+ (rw-choice) 2)) 0) 117 14) (* k 206)))      ; two of them stand in the middle
+
+(defn cab-press! [(b : I32) (down : I32)] : Unit
+  (let [at (lv-at)]
+    (cond
+      (= down 0) (when (= b 0) (do (cb! (cb-left) 0) (sp-fire 0)))
+      (!= (cb (cb-asked)) 0) (lv-go-on!)
+      (!= b 0) unit
+      (= at 1) (do (cb! (cb-left) 1) (sp-fire 1))
+      (= at 2) (dotimes [k 3] (when (and (= (lv-at) 2) (and (>= (ri (+ (rw-choice) k)) 0) (lv-in? (lv-card-x k) 100 200 170))) (sp-choose k)))
+      (= at 3) (when (lv-in? 240 262 160 28) (lv-run!))
+      :else (do (dotimes [k 3] (when (lv-in? (lv-who-x k) 196 134 26) (do (cb! (cb-who) k) (sp-who k))))
+                (when (lv-in? 250 262 140 30) (lv-run!))))))
+
+;; ---- the keys: the page's (sh_fight.prn fight-key!) ------------------------------------------------------------------------------------
+(defn lv-run-key [(k : I32)] : I32      ; 1: it was one of these
+  (cond
+    (= k 90) (do (sp-ult) 1) (= k 66) (do (sp-raise) 1) (= k 71) (do (sp-use) 1) (= k 88) (do (sp-rocket) 1) (= k 84) (do (sp-special) 1)
+    (and (or (= k 33) (= k 34)) (> (hv 109) 0)) (do (sp-lift-go (clamp-i (+ (hv 113) (if (= k 33) 1 -1)) (hv 111) (- (hv 112) 1))) 1)
+    (and (= (cb (cb-who)) 0) (or (= k 55) (= k 56))) (do (sp-weapon (- k 49)) 1)
+    :else 0))
+(defn lv-title-key! [(k : I32)] : Unit
+  (let [w (cb (cb-who))]
+    (cond (or (= k 13) (= k 32)) (lv-run!)
+          (or (= k 37) (= k 65)) (do (cb! (cb-who) (mod (+ w 2) 3)) (sp-who (cb (cb-who))))
+          (or (= k 39) (= k 68)) (do (cb! (cb-who) (mod (+ w 1) 3)) (sp-who (cb (cb-who))))
+          :else unit)))
+(defn lv-down! [(k : I32)] : Unit
+  (let [at (lv-at)]
+    (cond
+      (!= (cb (cb-asked)) 0) (cond (or (= k 27) (= k 13)) (lv-go-on!) (= k 8) (lv-title!) :else unit)
+      (and (= k 27) (or (= at 1) (= at 2))) (cab-let-go!)
+      (and (= at 2) (and (>= k 49) (<= k 51))) (do (sp-choose (- k 49)) (cb! (cb-spent) k))
+      (= at 3) (cond (= k 13) (lv-run!) (or (= k 27) (= k 8)) (lv-title!) :else unit)
+      (= at 0) (lv-title-key! k)
+      (= at 1) (if (= (lv-run-key k) 1) (cb! (cb-spent) k) (in-key! k 1))
+      :else unit)))
+(defn level-key [(code : I32) (down : I32)] : Unit
+  (cond
+    (= down 0) (do (when (= (cb (cb-spent)) code) (cb! (cb-spent) 0)) (in-key! code 0))
+    (or (= (cb (cb-spent)) code) (key-down? code)) unit      ; a key that is held is not pressed anew
+    :else (lv-down! code)))
+
+;; ---- the words -----------------------------------------------------------------------------------------------------------------------------
+(defn lw-who [(k : I32)] : String (case k 1 "RAPTOR, FROST" 2 "LAND SHARK" "RAPTOR, GUNS"))
+(defn lw-who-says [(k : I32)] : String
+  (case k 1 "Frost magic: six spells on a bar. Stand still to cast Frostbolt." 2 "A shark on a skateboard. Charge, spin and slam." "Six guns, a bow, a hammer, and its own teeth."))
+(defn lw-who-keys [(k : I32)] : String
+  (case k 1 "1-6 cast   left button or F: the wand" 2 "1-5 strike   left button or F: Mortal Strike" "left button fires   T pounce   1-8 weapons"))
+(defn lw-cell [(k : I32)] : String
+  (if (= (cb (cb-who)) 2) (case k 0 "Charge" 1 "Strike" 2 "Clap" 3 "Whirl" 4 "Berserk" "Attack") (case k 0 "Blink" 1 "Frostbolt" 2 "Cone" 3 "Nova" 4 "Lance" "Wand")))
+(defn lw-gun [(w : I32)] : String (case w 0 "Claws" 1 "Magnum" 2 "Rifle" 3 "Shotgun" 4 "Sniper" 5 "Katana" 6 "Bow" "Hammer"))
+(defn lw-ult [(u : I32)] : String (case u 0 "Final Spark" 1 "Glacial Prison" 2 "Unbreakable Will" 3 "Requiem" 4 "Wish" 6 "Blizzard" 7 "Glacial Prison" 8 "Grand Slam" "Monsoon"))
+(defn lw-ult-says [(u : I32)] : String
+  (case u 0 "A beam down your aim. At 300 Flow, a wall of light." 1 "Freezes everybody around you. At 300 they shatter." 2 "Nothing hurts you for a while. At 200 it heals, at 300 what hits you dies."
+          3 "Hurts everybody near you, through anything. At 300, all of them." 4 "Heals you. At 300, all the way."
+          6 "Ice falls round where you stand for 8 seconds, and halves their speed." 7 "You're frozen solid, and nothing hurts you. At 200 it heals, at 300 it ends in a Frost Nova."
+          "Throws everybody near you away, and hurts them."))
+(defn lw-part [(p : I32)] : String
+  (case p 0 "Pulse Laser" 1 "Railgun" 2 "Siege Cannon" 3 "Generator" 4 "Amplifier" 5 "Titanium Beam" 6 "Bulwark Plate" 7 "Mender" 8 "Battery" 9 "Aether Ore" 10 "Cryo-Vent" 11 "Clone Vat" "Crypt"))
+(defn lw-part-says [(p : I32)] : String
+  (case p 0 "A beam at the nearest. Each level is faster, or one more beam." 1 "A slug through a whole line of them." 2 "A shell into the thickest crowd." 3 "Every weapon in the pack hits 12% harder." 4 "Every weapon in the pack fires 8% faster."
+          5 "Every weapon in the pack reaches 10% further." 6 "Turns aside 12% of every hit." 7 "Heals you 1 every second." 8 "25% more Flow from every kill." 9 "15% more XP." 10 "What the pack hits slows down." 11 "Grows a zombie that fights for you." "Some of the ones you kill rise again, yours."))
+(defn lw-power [(c : I32)] : String
+  (case c 0 "Last Round" 1 "Deadeye" 2 "Shark" 3 "Butcher" 4 "Borrowed Time" 5 "Breaker" 6 "Blood Price" 7 "Cold Blood" 8 "Gravedigger" 9 "Public Enemy" 10 "Getaway" 11 "Car Bomb" "Meteor"))
+(defn lw-power-says [(c : I32)] : String
+  (case c 0 "The last bullet in your magazine is a siege shell." 1 "Stand still a moment: your next one goes through all of them." 2 "At a run the pack fires three times as fast." 3 "A kill at arm's reach heals you."
+          4 "Death waits 6 seconds. Kill four and it lets go." 5 "When your shield breaks it takes everybody near with it." 6 "Your ultimate always works." 7 "Hold fire 3 seconds: the next shot is 8 beams at triple damage."
+          8 "Every fifth kill rises, yours, and goes for what you aim at." 9 "Every one of The Men after you is one more laser beam." 10 "Running them down mends your car. Crashes barely hurt it." 11 "Get out and the car drives on until it hits something." "You land like a shell. The higher, the harder."))
+(defn lw-power-costs [(c : I32)] : String
+  (case c 0 "The laser is gone." 1 "No laser, and moving, the pack is silent." 2 "Slow down and it stops." 3 "The pack only reaches 30 m." 4 "Each time takes 20 health for good." 5 "It does not recharge. Ten kills bring it back." 6 "Without Flow it costs 35 health."
+          7 "Every shot wakes the whole street." 8 "Every squad of The Men has one more." 9 "The Men come now, and twice as often." 10 "On foot you bleed." 11 "Every car you leave goes up." "The pack is silent in the air."))
+(defn lw-killer [(k : I32)] : String
+  (case k 1 "The horde got you." 2 "A giant bug got you." 4 "The Men silenced you." 5 "A scientist got you." 6 "BIG RIG stood on you." 7 "THE DUCK got you." 8 "The robot dogs got you." 9 "The raptors got you." 10 "A baby dragon got you." "You blew up."))
+;; what just happened; a number goes with the ones lw-toast-n? names
+(defn lw-toast [(id : I32)] : String
+  (cond
+    (and (>= id 40) (< id 49)) (lw-ult (- id 40))
+    (and (>= id 60) (< id 73)) (lw-part (- id 60))
+    (and (>= id 80) (< id 93)) (lw-power (- id 80))
+    :else (case id 1 "Level" 2 "+60 Flow" 3 "Ambush ready" 4 "Borrowed time: kill four" 5 "It lets go" 6 "Not enough blood" 7 "Scrap: XP" 8 "A shrine. Choose a power" 9 "Shield full" 10 "The rocket launcher. X fires it; hold jump for its jets"
+            11 "The Men have come to silence you" 12 "More of The Men are coming" 13 "Giant bug down" 14 "An enemy scientist is in the city" 15 "His notes: choose a power" 16 "Risen for you:" 17 "Your horde is full"
+            18 "Take more biomatter from the dead. Needed:" 19 "Biomatter: B raises a horde of your own" 20 "Frost is in you: your pack slows them" 21 "Rot is in you: your pack rots them" 22 "Jitter is in you: you run faster" 23 "Titan is in you: there is more of you"
+            24 "Climber is in you: hold jump against a wall" 25 "BIG RIG lives here" 26 "BIG RIG is down. Take a part" 27 "Something heard your horde" 28 "THE DUCK. Do not step on the eggs" 29 "THE DUCK bows" 30 "Raptors. Not friends of yours" 31 "Robot dogs"
+            32 "They're in. Seconds:" 33 "Thank you! XP:" 34 "Too late: they got out" 35 "The car is on fire. Get out" 36 "Petrol. Get back" 37 "A bug molted. It's bigger" 38 "A blade of legend" 50 "You moved: no tower" 51 "Stand still: a tower" 52 "An island" 53 "Buried treasure! Its crew wants it back"
+            54 "A map in a bottle. The X is on your map" 55 "Your car is in the water" 56 "A paper: choose a power" 57 "A boat. Get in and make for an island" 58 "Autorun" 59 "It's out, and it hunts with you" 101 "She's going down. Get clear" 102 "She won't go there: too shallow" 103 "The Men have boats" "")))
+(defn lw-toast-n? [(id : I32)] : Bool (or (or (= id 1) (and (>= id 60) (< id 73))) (or (or (= id 16) (= id 18)) (or (= id 32) (= id 33)))))
+
+;; ---- drawing ----------------------------------------------------------------------------------------------------------------------------------
+(defn li-white [] : I32 (rgb 244 240 228)) (defn li-dim [] : I32 (rgb 190 186 178)) (defn li-gold [] : I32 (rgb 250 204 90)) (defn li-ice [] : I32 (rgb 140 210 250)) (defn li-red [] : I32 (rgb 250 104 84)) (defn li-dark [] : I32 (rgb 18 18 26))
+
+(defn lv-bar! [(x : I32) (y : I32) (w : I32) (h1 : I32) (v : I32) (most : I32) (c : I32)] : Unit
+  (do (fill-rect-a x y w h1 (li-dark) 170) (fill-rect-a x y (/ (* w (clamp-i v 0 (max-i 1 most))) (max-i 1 most)) h1 c 235) (rect-outline-a x y w h1 (rgb 0 0 0) 150)))
+
+;; words in a column `most` characters wide, broken at spaces; how far down it came
+(defn lv-wrap! [(s : String) (x : I32) (y0 : I32) (most : I32) (c : I32)] : I32
+  (let [a (str-addr s) n (str-len s)]
+    (loop [i 0 y y0]
+      (if (>= i n) y
+          (let [end (if (<= (- n i) most) n
+                        (loop [j (+ i most)] (if (or (<= j i) (= (load8 (+ a j)) 32)) (if (<= j i) (+ i most) j) (recur (- j 1)))))]
+            (dotimes [k (- end i)] (draw-glyph (glyph-idx (load8 (+ a (+ i k)))) (+ x (* k 7)) y 1 c))
+            (recur (if (and (< end n) (= (load8 (+ a end)) 32)) (+ end 1) end) (+ y 16)))))))
+
+(defn lv-draw-title! [] : Unit
+  (let [w (cb (cb-who))]
+    (fill-rect-a 0 0 640 360 (rgb 20 18 40) 96)
+    (draw-text-c "SHANKPIT GF" 320 52 5 (li-white))
+    (draw-text-c "ARCADE" 320 132 2 (li-gold))
+    (dotimes [k 3]
+      (do (card (lv-who-x k) 196 134 26 (li-dark) (if (= k w) 235 150) (if (= k w) (li-gold) (rgb 120 116 130)) (if (= k w) 255 90))
+          (draw-text-c (lw-who k) (+ (lv-who-x k) 67) 201 1 (if (= k w) (li-white) (li-dim)))))
+    (draw-text-c (lw-who-says w) 320 230 1 (li-white))
+    (card 250 262 140 30 (rgb 196 60 44) 235 (li-white) (if (lv-in? 250 262 140 30) 220 90))
+    (draw-text-c "PLAY" 320 262 2 (li-white))
+    (draw-text-c "arrows or the mouse pick, Enter plays" 320 304 1 (li-dim))
+    (draw-text-c (lw-who-keys w) 320 326 1 (li-dim))))
+
+(defn lv-draw-card! [(k : I32) (c : I32)] : Unit
+  (let [x (lv-card-x k) hot (lv-in? x 100 200 170) power (< c 13) have (if (and (>= c 13) (< c 100)) (hv (+ 45 (- c 13))) 0)]
+    (card x 100 200 170 (li-dark) (if hot 245 225) (if power (li-red) (if (>= c 100) (li-gold) (li-ice))) (if hot 255 130))
+    (draw-int (+ k 1) (+ x 10) 106 2 (li-gold))
+    (draw-text-r (cond (>= c 100) "Ultimate" power "Power" (> have 0) "Part, a level up" :else "New part") (+ x 190) 110 1 (li-dim))
+    (draw-text (cond (>= c 100) (lw-ult (- c 100)) power (lw-power c) :else (lw-part (- c 13))) (+ x 10) 142 1 (li-white))
+    (let [y (lv-wrap! (cond (>= c 100) (lw-ult-says (- c 100)) power (lw-power-says c) :else (lw-part-says (- c 13))) (+ x 10) 164 26 (li-dim))]
+      (when power (do (lv-wrap! (lw-power-costs c) (+ x 10) (+ y 4) 26 (li-red)) unit)))))
+(defn lv-draw-cards! [] : Unit
+  (do (fill-rect-a 0 0 640 360 (rgb 10 10 22) 130)
+      (draw-text-c (cond (= (ri (rw-phase)) 0) "PICK AN ULTIMATE" (= (hv 25) 1) "A SHRINE" (= (hv 25) 2) "HIS NOTES" (and (= (hv 25) 3) (= (hv 105) 1)) "BURIED TREASURE" (= (hv 25) 3) "WHAT'S LEFT OF BIG RIG" :else "A LEVEL UP") 320 50 2 (li-white))
+      (dotimes [k 3] (when (>= (hv (+ 22 k)) 0) (lv-draw-card! k (hv (+ 22 k)))))
+      (draw-text-c "1, 2 or 3, or click one   (pad: X, A, B)" 320 290 1 (li-dim))))
+
+(defn lv-draw-cells! [] : Unit
+  (let [n (bv 1) x0 (- 320 (* n 37))]
+    (dotimes [k n]
+      (let [x (+ x0 (* k 74)) left (max-i (bv (+ 20 k)) (if (= k 5) 0 (bv 2))) most (max-i 1 (if (> (bv (+ 20 k)) 0) (bv (+ 26 k)) (bv 3))) ok (= (bv (+ 32 k)) 0) casting (= (bv 4) (+ k 1))]
+        (card x 322 70 30 (li-dark) 190 (if casting (li-gold) (if ok (li-ice) (rgb 110 108 120))) (if ok 220 110))
+        (when (> left 0) (fill-rect-a x 322 (/ (* 70 (clamp-i left 0 most)) most) 30 (rgb 0 0 0) 150))
+        (draw-int (+ k 1) (+ x 4) 322 1 (li-gold))
+        (draw-text-c (lw-cell k) (+ x 35) 335 1 (if (and ok (= left 0)) (li-white) (rgb 140 138 146)))))
+    (when (> (bv 4) 0) (lv-bar! 260 300 120 7 (bv 5) (bv 6) (li-ice)))))
+
+(defn lv-draw-left! [] : Unit      ; health, shield, the level
+  (do
+    (lv-bar! 12 12 170 14 (hv 1) (hv 2) (if (< (* 4 (hv 1)) (hv 2)) (li-red) (rgb 96 200 110)))
+    (draw-int-s (hv 1) 18 11 1 (li-white))
+    (lv-bar! 12 29 170 6 (hv 3) 100 (li-ice))
+    (lv-bar! 12 38 170 5 (hv 8) (hv 9) (li-gold))
+    (draw-text-s "LEVEL" 12 46 1 (li-dim)) (draw-int-s (hv 10) 54 46 1 (li-white))
+    (when (> (hv 15) 0) (do (draw-text-s "BIOMATTER" 12 62 1 (li-dim)) (draw-int-s (hv 15) 82 62 1 (rgb 150 230 90))))
+    (when (> (hv 16) 0) (do (draw-text-s "YOUR HORDE" 12 78 1 (li-dim)) (draw-int-s (hv 16) 89 78 1 (rgb 90 240 190))))))
+(defn lv-draw-right! [] : Unit      ; the score, the ultimate, what is in your hands
+  (let [flow (hv 11)]
+    (draw-int-r (hv 33) 628 8 2 (li-white))
+    (draw-text-r "KILLS" 596 42 1 (li-dim)) (draw-int-r (hv 13) 628 42 1 (li-white))
+    (when (> (hv 32) 0) (do (draw-text-r "THE MEN" 612 58 1 (li-red)) (draw-int-r (hv 32) 628 58 1 (li-red))))
+    (lv-bar! 498 300 130 6 (mod flow 100) 100 (if (>= flow 100) (li-gold) (rgb 200 120 220)))
+    (draw-text-s (lw-ult (hv 12)) 512 282 1 (if (>= flow 100) (li-gold) (li-dim))) (draw-text-s "Z" 500 282 1 (li-white))
+    (when (= (bv 1) 0)
+      (do (draw-text-s (lw-gun (hv 4)) 500 322 1 (li-white))
+          (when (>= (hv 5) 0) (if (> (hv 7) 0) (draw-text-s "reloading" 500 336 1 (li-gold)) (draw-int-s (hv 5) 500 334 1 (li-white))))))))
+(defn lv-draw-middle! [] : Unit
+  (do
+    (draw-clock-c (hv 14) 320 6 2 (li-white))
+    (when (> (hv 30) 0)
+      (do (lv-bar! 200 44 240 9 (hv 31) 100 (li-red)) (draw-text-c (case (hv 30) 6 "BIG RIG" 7 "THE DUCK" "BOSS") 320 54 1 (li-white))))
+    (when (and (!= (hv 29) 0) (> (hv 26) 0))
+      (if (lw-toast-n? (hv 26))
+          (let [s (lw-toast (hv 26)) x (- 320 (/ (+ (text-width s 1) (+ 7 (num-width (hv 28) 1))) 2))] (draw-text-s s x 84 1 (li-gold)) (draw-int-s (hv 28) (+ x (+ (text-width s 1) 7)) 84 1 (li-white)))
+          (draw-text-c (lw-toast (hv 26)) 320 84 1 (li-gold))))
+    (when (> (hv 40) 0) (do (draw-text-s "FARE" 296 102 1 (rgb 90 230 140)) (draw-int-s (max-i 0 (hv 41)) 330 102 1 (li-white))))
+    (cond
+      (= (hv 19) 2) (do (draw-text-c "G: get out" 320 284 1 (li-dim)) (draw-int-r (hv 20) 316 262 2 (li-white)) (draw-text-s "km/h" 322 270 1 (li-dim)) (lv-bar! 270 300 100 6 (hv 21) 100 (rgb 96 200 110)))
+      (= (hv 19) 1) (draw-text-c (if (= (hv 107) 1) "G: take the boat" "G: take the car") 320 284 1 (li-white))
+      (> (hv 102) 0) (draw-text-c "G: dig" 320 284 1 (li-white))
+      (> (hv 109) 0) (draw-text-c "Page Up, Page Down: the lift" 320 284 1 (li-white))
+      :else unit)
+    (when (!= (hv 17) 0) (draw-text-r "X: rocket" 628 262 1 (if (= (hv 90) 1) (li-gold) (li-dim))))))
+(defn lv-draw-dot! [] : Unit (do (fill-rect-a 318 179 5 3 (rgb 0 0 0) 120) (fill-rect-a 319 180 3 1 (li-white) 220)))
+(defn lv-draw-paused! [] : Unit
+  (do (fill-rect-a 0 0 640 360 (rgb 10 10 22) 120)
+      (card 170 116 300 120 (li-dark) 235 (li-gold) 160)
+      (draw-text-c "PAUSED" 320 126 2 (li-white))
+      (draw-text-c "click, or Enter: play on" 320 166 1 (li-dim))
+      (draw-text-c "Backspace: back to the title" 320 184 1 (li-dim))
+      (draw-text-c "Shift+M: step back from the machine" 320 210 1 (li-gold))))
+(defn lv-draw-over! [] : Unit
+  (do (fill-rect-a 0 0 640 360 (rgb 30 8 12) 150)
+      (draw-text-c (lw-killer (hv 35)) 320 70 2 (li-white))
+      (draw-text-c "SCORE" 320 122 1 (li-dim)) (draw-int-c (hv 33) 320 138 3 (li-gold))
+      (draw-text-c (if (>= (hv 33) (cb (cb-best))) "your best run yet" "your best on this machine is higher") 320 196 1 (li-dim))
+      (draw-text-r "time" 280 220 1 (li-dim)) (draw-clock (hv 14) 288 220 1 (li-white)) (draw-text-r "kills" 380 220 1 (li-dim)) (draw-int (hv 13) 388 220 1 (li-white))
+      (card 240 262 160 28 (rgb 196 60 44) 235 (li-white) (if (lv-in? 240 262 160 28) 220 90))
+      (draw-text-c "AGAIN" 320 268 1 (li-white))
+      (draw-text-c "Enter: again     Backspace: the title" 320 304 1 (li-dim))))
+
+(defn cab-draw! [] : Unit
+  (let [at (lv-at)]
+    (mod-atmo-tick!)
+    (ui-render!)
+    (when (!= at 0) (do (sp-hud) (sp-bar)))
+    (cond
+      (= at 0) (lv-draw-title!)
+      (= at 3) (lv-draw-over!)
+      :else (do (lv-draw-left!) (lv-draw-right!) (lv-draw-middle!) (when (> (bv 1) 0) (lv-draw-cells!))
+                (if (= at 2) (lv-draw-cards!) (when (= (cb (cb-who)) 0) (lv-draw-dot!)))))
+    (when (!= (cb (cb-asked)) 0) (lv-draw-paused!))))
